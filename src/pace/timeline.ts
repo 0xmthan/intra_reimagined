@@ -132,7 +132,9 @@ const plural = (n: number, unit: string) => `${n} ${unit}${n === 1 ? '' : 's'}`;
 function durationLine(from: number, to: number, done: boolean) {
   if (done) return `Took: ${plural(Math.round((to - from) / DAY_MS), 'day')}`;
   const now = Date.now();
-  if (now >= from && now < to) return plural(Math.ceil((to - now) / DAY_MS), 'day') + ' left';
+  // The current one: how long it's taken so far, then what's left (two tooltip lines, split on '|').
+  if (now >= from && now < to)
+    return `Took so far: ${plural(Math.floor((now - from) / DAY_MS), 'day')}|${plural(Math.ceil((to - now) / DAY_MS), 'day')} left on this pace`;
   return `Duration: ${plural(Math.round((to - from) / DAY_MS), 'day')}`;
 }
 
@@ -202,7 +204,7 @@ export function paceTrackHtml(pace: PaceProfile, { yearMarks = false } = {}) {
 /** v3-style hover boxes on the milestone bars. */
 export function bindPaceTooltips(root: ParentNode) {
   for (const seg of root.querySelectorAll<HTMLElement>('.ir-pace-seg')) {
-    addTooltip(seg, [`Begin at: ${seg.dataset.begin}`, `End at: ${seg.dataset.end}`, seg.dataset.took!], {
+    addTooltip(seg, [`Begin at: ${seg.dataset.begin}`, `End at: ${seg.dataset.end}`, ...seg.dataset.took!.split('|')], {
       placement: 'bottom',
       style: 'v3',
     });
