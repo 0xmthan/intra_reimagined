@@ -631,6 +631,60 @@ button.icon-btn {
 .together.muted {
   opacity: 0.8;
 }
+button.together {
+  display: block;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 13.5px;
+  text-align: left;
+  cursor: pointer;
+}
+button.together:hover {
+  color: var(--text);
+}
+.tg-caret {
+  font-size: 11px;
+  opacity: 0.7;
+}
+.tg-pop {
+  /* A popover: top layer, so the card's and the header's clipping don't apply. */
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  max-height: 280px;
+  overflow-y: auto;
+  padding: 6px 12px;
+  color: var(--text);
+  font-family: var(--font);
+  background: rgba(18, 20, 26, 0.97);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 12px;
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.5);
+}
+.tg-pop .tg-row:last-child {
+  border-bottom: 0;
+}
+.tg-row {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  gap: 10px;
+  padding: 5px 2px;
+  font-size: 12.5px;
+  color: var(--muted);
+  text-decoration: none;
+  border-bottom: 1px solid var(--line);
+}
+a.tg-row:hover {
+  color: var(--text);
+}
+.tg-proj {
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 
 .evlegend {
   display: flex;

@@ -188,6 +188,8 @@ export function mountHero() {
   // Piscine chip → everyone from that piscine; "Connect" → login with 42 for our server.
   hero.addEventListener('click', (e) => {
     if ((e.target as Element).closest('[data-act="connect"]')) return void connect();
+    const together = (e.target as Element).closest<HTMLElement>('[data-act="together"]');
+    if (together) return void toggleTogether(together);
     if ((e.target as Element).closest('[data-act="banner"]')) {
       return void openBannerEditor({
         current: state.banner ?? null,
@@ -369,11 +371,60 @@ function togetherHtml(login: string, t?: EvalStats['together']) {
   const times = (k: number) => (k === 1 ? 'once' : k === 2 ? 'twice' : `${k} times`);
   const you = t.youEvaluatedThem ? `You evaluated them ${times(t.youEvaluatedThem)}` : 'You never evaluated them';
   const they = t.theyEvaluatedYou ? `they evaluated you ${times(t.theyEvaluatedYou)}` : 'they never evaluated you';
-  // Then each evaluation on a line of its own, newest first: the project, who evaluated whom, when.
   const when = (at: number) => new Date(at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
-  const lines = t.evals.map((e) => `${e.project} · ${e.you ? 'you evaluated them' : 'they evaluated you'} · ${when(e.at)}`);
-  const tip = esc([`${you} · ${they}`, ...lines].join('\n'));
-  return `<div class="together" data-tip="${tip}">You and <b>${esc(login)}</b> had <b>${n}</b> evaluation${n === 1 ? '' : 's'} together</div>`;
+  const me = myLogin();
+  // The evaluated one is them when you were the evaluator, you otherwise.
+  const href = (e: NonNullable<EvalStats['together']>['evals'][number]) => {
+    const who = e.you ? login : me;
+    return e.slug && who ? `https://projects.intra.42.fr/${encodeURIComponent(e.slug)}/${encodeURIComponent(who)}` : '';
+  };
+  const rows = t.evals.map((e) => {
+    const url = href(e);
+    const inner = `<span class="tg-proj">${esc(e.project)}</span><span class="tg-dir">${e.you ? 'you evaluated them' : 'they evaluated you'}</span><span class="tg-when">${when(e.at)}</span>`;
+    return url ? `<a class="tg-row" href="${esc(url)}" target="_blank" rel="noopener">${inner}</a>` : `<div class="tg-row">${inner}</div>`;
+  });
+  const line = `You and <b>${esc(login)}</b> had <b>${n}</b> evaluation${n === 1 ? '' : 's'} together`;
+  // No rows (the server couldn't name every project): just the line, nothing to unfold.
+  if (!rows.length) return `<div class="together" data-tip="${esc(`${you} · ${they}`)}">${line}</div>`;
+  // The list floats over the page (a popover, in the top layer) instead of stretching the card.
+  return `<button type="button" class="together btn-plain" data-act="together" aria-expanded="false" data-tip="${esc(`${you} · ${they}`)}">${line} <span class="tg-caret">▾</span></button><div class="tg-pop" popover>${rows.join('')}</div>`;
+}
+
+/** Opens (under the line) or closes the "evaluations together" list. */
+function toggleTogether(button: HTMLElement) {
+  const pop = button.nextElementSibling as HTMLElement | null;
+  if (!pop?.classList.contains('tg-pop')) return;
+  if (pop.matches(':popover-open')) return pop.hidePopover();
+  const r = button.getBoundingClientRect();
+  const width = Math.min(Math.max(r.width, 340), window.innerWidth - 16);
+  pop.style.width = `${width}px`;
+  pop.style.left = `${Math.min(Math.max(8, r.left), window.innerWidth - width - 8)}px`;
+  pop.style.top = `${r.bottom + 6}px`;
+  pop.style.maxHeight = `${Math.max(160, window.innerHeight - r.bottom - 20)}px`; // stays on screen; scrolls inside
+  // It sits above everything (the search overlay too) and doesn't follow the page, so anything
+  // else (a key pressed outside it, e.g. the search shortcut; scrolling; resizing) closes it.
+  const close = (e: Event) => {
+    if (e.composedPath().includes(pop)) return; // keys and scrolling inside the list itself
+    pop.hidePopover();
+  };
+  const events = ['keydown', 'scroll', 'resize'] as const;
+  if (!pop.dataset.wired) {
+    pop.dataset.wired = '1';
+    // Closed by a click elsewhere or Escape too: keep the caret in step.
+    pop.addEventListener('toggle', (e) => {
+      const open = (e as ToggleEvent).newState === 'open';
+      button.setAttribute('aria-expanded', String(open));
+      button.querySelector('.tg-caret')!.textContent = open ? '▴' : '▾';
+    });
+  }
+  const done = (e: Event) => {
+    if ((e as ToggleEvent).newState !== 'closed') return; // 'toggle' fires on opening too
+    pop.removeEventListener('toggle', done);
+    for (const t of events) window.removeEventListener(t, close, true);
+  };
+  pop.addEventListener('toggle', done);
+  for (const t of events) window.addEventListener(t, close, true);
+  pop.showPopover();
 }
 
 function render(hero: HTMLElement, { data: d, goals, goalsLoaded, serverWeeks, logWeeks, pace, coal, piscine, piscineLabel, evals, banner, irUser }: State) {
