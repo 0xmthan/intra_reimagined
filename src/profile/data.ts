@@ -791,3 +791,121 @@ export async function fetchEvalStats(login: string, viewer?: string): Promise<Ev
   };
   return { total: j.total, failed: j.failed, outstanding: j.outstanding, together };
 }
+
+// ---------- project comments (server: /v1/projects/:slug/comments, comments.ts) ----------
+
+export type Standing = { kind: 'validated' | 'failed'; mark: number } | { kind: 'doing' } | { kind: 'none' };
+export interface ProjectComment {
+  id: number;
+  parent: number | null;
+  login: string | null; // null once deleted
+  body: string; // Markdown
+  standing: Standing | null;
+  evaluated: number;
+  at: number;
+  editedAt: number | null;
+  deleted: boolean;
+  helpful: number;
+  voted: boolean;
+  mine: boolean;
+}
+export interface CommentsPage {
+  project: { id: number; name: string };
+  me: { login: string; standing: Standing | null; evaluated: number; admin: boolean };
+  comments: ProjectComment[];
+}
+
+const standingOf = (v: unknown): Standing | null => {
+  const s = v as Record<string, unknown> | null;
+  if (!s || typeof s !== 'object') return null;
+  if ((s.kind === 'validated' || s.kind === 'failed') && Number.isFinite(s.mark)) return { kind: s.kind, mark: s.mark as number };
+  return s.kind === 'doing' || s.kind === 'none' ? { kind: s.kind } : null;
+};
+
+const commentOf = (v: unknown): ProjectComment | undefined => {
+  const c = v as Record<string, unknown> | null;
+  if (!c || typeof c !== 'object' || !Number.isInteger(c.id)) return undefined;
+  const login = typeof c.login === 'string' && LOGIN_RE.test(c.login) ? c.login : null;
+  return {
+    id: c.id as number,
+    parent: Number.isInteger(c.parent) ? (c.parent as number) : null,
+    login,
+    body: typeof c.body === 'string' ? c.body : '',
+    standing: standingOf(c.standing),
+    evaluated: Number.isInteger(c.evaluated) ? (c.evaluated as number) : 0,
+    at: Number.isFinite(c.at) ? (c.at as number) : 0,
+    editedAt: Number.isFinite(c.editedAt) ? (c.editedAt as number) : null,
+    deleted: c.deleted === true || !login,
+    helpful: Number.isInteger(c.helpful) ? (c.helpful as number) : 0,
+    voted: c.voted === true,
+    mine: c.mine === true,
+  };
+};
+
+/** A project page's comments, and where you stand on it; 'auth' = not signed in. */
+export async function fetchComments(slug: string): Promise<CommentsPage | 'auth' | undefined> {
+  if (!IR_API) return undefined;
+  const j = await irGet<Record<string, unknown>>(`/v1/projects/${encodeURIComponent(slug)}/comments`, 'no-store');
+  if (!j || j === 'auth') return j;
+  const p = j.project as Record<string, unknown> | undefined;
+  const me = j.me as Record<string, unknown> | undefined;
+  if (!p || !Number.isInteger(p.id) || !me || typeof me.login !== 'string' || !Array.isArray(j.comments)) return undefined;
+  return {
+    project: { id: p.id as number, name: typeof p.name === 'string' ? p.name : '' },
+    me: { login: me.login, standing: standingOf(me.standing), evaluated: Number(me.evaluated) || 0, admin: me.admin === true },
+    comments: j.comments.map(commentOf).filter((c): c is ProjectComment => !!c),
+  };
+}
+
+/** A write to the comment routes: the JSON answer, or a message to show. */
+async function commentWrite(method: string, path: string, body?: BodyInit, type = 'application/json'): Promise<{ data: Record<string, unknown> } | { error: string }> {
+  const token = await getToken();
+  if (!IR_API || !token) return { error: 'Log in with 42 first.' };
+  try {
+    const res = await fetch(`${IR_API}${path}`, {
+      method,
+      credentials: 'omit',
+      headers: { Authorization: `Bearer ${token}`, ...(body ? { 'Content-Type': type } : {}) },
+      body,
+    });
+    const j = (await res.json().catch(() => ({}))) as Record<string, unknown>;
+    if (res.status === 401) dropToken();
+    if (!res.ok) return { error: typeof j.error === 'string' ? j.error : `Couldn't save (${res.status}).` };
+    return { data: j };
+  } catch {
+    return { error: "Couldn't reach the server. Try again." };
+  }
+}
+
+const savedComment = (r: { data: Record<string, unknown> } | { error: string }): ProjectComment | { error: string } =>
+  'error' in r ? r : (commentOf(r.data.comment) ?? { error: 'Unexpected answer from the server.' });
+
+export const postComment = async (slug: string, body: string, parent?: number) =>
+  savedComment(await commentWrite('POST', `/v1/projects/${encodeURIComponent(slug)}/comments`, JSON.stringify({ body, parent })));
+
+export const editComment = async (id: number, body: string) => savedComment(await commentWrite('PUT', `/v1/comments/${id}`, JSON.stringify({ body })));
+
+export async function deleteComment(id: number): Promise<{ ok: true } | { error: string }> {
+  const r = await commentWrite('DELETE', `/v1/comments/${id}`);
+  return 'error' in r ? r : { ok: true };
+}
+
+export async function voteComment(id: number, on: boolean): Promise<{ helpful: number; voted: boolean } | { error: string }> {
+  const r = await commentWrite(on ? 'PUT' : 'DELETE', `/v1/comments/${id}/helpful`);
+  return 'error' in r ? r : { helpful: Number(r.data.helpful) || 0, voted: r.data.voted === true };
+}
+
+export const COMMENT_IMAGE_MAX_BYTES = 5 * 1024 * 1024; // same as server/comments.ts MAX_IMAGE
+const COMMENT_IMAGE_PATH = /^\/comment-images\/[a-f0-9]{64}\.(png|jpg|gif|webp)$/;
+
+/** Uploads an image for a comment; returns its public URL. */
+export async function uploadCommentImage(file: Blob): Promise<{ url: string } | { error: string }> {
+  if (file.size > COMMENT_IMAGE_MAX_BYTES) return { error: 'Images up to 5 MB.' };
+  const r = await commentWrite('POST', '/v1/comment-images', file, file.type || 'application/octet-stream');
+  if ('error' in r) return r;
+  const url = r.data.url;
+  return typeof url === 'string' && COMMENT_IMAGE_PATH.test(url) ? { url: `${IR_API}${url}` } : { error: 'Unexpected answer from the server.' };
+}
+
+/** Images in comments are shown only from our own server. */
+export const isCommentImage = (url: string) => !!IR_API && url.startsWith(`${IR_API}/comment-images/`) && COMMENT_IMAGE_PATH.test(url.slice(IR_API.length));

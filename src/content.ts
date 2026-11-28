@@ -30,6 +30,7 @@ import { initUserTooltips } from './user-tooltip';
 import { reworkAchievements } from './profile/achievements';
 import { reworkAchievementsPage } from './profile/achievements-page';
 import { initClusterZoom } from './clusters-zoom';
+import { addProjectComments } from './project-comments';
 import { initNews } from './news';
 import { initFriends } from './friends';
 import { NEEDS_LOGIN, connect, consumeAuthRedirect, getToken, loginHint, setLoginHint } from './auth';
@@ -146,6 +147,7 @@ async function build(): Promise<'leaving' | void> {
   reworkSlotsPage();
   reworkAchievementsPage();
   initClusterZoom();
+  addProjectComments(); // student comments on projects.intra.42.fr/projects/<slug>
   if (location.origin === V2_ORIGIN && location.pathname === '/') {
     addHomePatronages();
     addFinishedProjects();
