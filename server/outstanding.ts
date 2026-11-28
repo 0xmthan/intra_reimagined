@@ -91,9 +91,10 @@ export class OutstandingService {
   /** Stored counts right away (refreshed in the background when stale); fetched on first ask. */
   async get(login: string): Promise<Outstanding> {
     const stored = (await this.#db?.getOutstanding(login)) ?? this.#memory.get(login);
-    // Rows saved before givers were kept: read again now, so the stars can say who gave them.
-    if (!stored?.givers) return this.#refresh(login).catch((e) => (stored ? stored : Promise.reject(e)));
-    if (Date.now() - stored.refreshedAt.getTime() > OUTSTANDING_STALE_MS) {
+    if (!stored) return this.#refresh(login);
+    // Rows saved before givers were kept are served as they are and read again behind, like stale
+    // ones: nobody waits on 42 for them, and a failing 42 doesn't slow every request down.
+    if (!stored.givers || Date.now() - stored.refreshedAt.getTime() > OUTSTANDING_STALE_MS) {
       this.#refresh(login).catch((e) => console.error('outstanding refresh failed', login, e));
     }
     return stored;
