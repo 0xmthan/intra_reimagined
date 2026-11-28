@@ -784,7 +784,7 @@ html.ir-embed .page-content .container-item {
   grid-template-columns: repeat(3, minmax(0, 1fr));
   /* Evaluations is a full-width strip that sizes to its content (auto row). Achievements reaches up
      into Projects' column (rows 4–5), so pinned ones and the list fit. */
-  grid-template-rows: 356px auto 280px 130px 430px;
+  grid-template-rows: 356px auto 200px 210px 430px;
   grid-auto-rows: 430px;
   grid-template-areas:
     'projects logtime logtime'
@@ -1946,6 +1946,14 @@ html.ir-dark .page-content:has(.ir-home-grid) { background-color: transparent !i
 }
 .ir-retries svg { width: 11px; height: 11px; }
 .pull-right.ir-starred::before { display: none !important; } /* the ✓: the stars take its place */
+/* A student's project page (project-outstanding.ts): under the mark, and on the evaluations that gave one. */
+.ir-outstanding.ir-outstanding-box { display: block; margin: 2px 0 0; font-size: 22px; letter-spacing: 3px; text-align: center; color: #fff; cursor: default; }
+/* intra's mark box has a fixed height: it grows for the stars, so they don't sit on its edge. */
+.project-status-box:has(> .ir-outstanding-box) { height: auto !important; min-height: 170px; padding-bottom: 16px !important; }
+.ir-outstanding-tag {
+  display: inline-block; margin-left: 8px; padding: 1px 8px; border-radius: 999px;
+  font-size: 12px; font-weight: 600; letter-spacing: 0; text-transform: none; color: #f5c451; background: rgba(245, 196, 81, 0.14);
+}
 .ir-outstanding {
   margin-right: 6px;
   letter-spacing: 1px;
