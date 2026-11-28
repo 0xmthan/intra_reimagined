@@ -26,6 +26,9 @@ export function primeUserTip(info: Info) {
   if (!memo.has(info.login)) memo.set(info.login, Promise.resolve(info));
 }
 
+/** A student's photo (the hover card's lookup, cached the same way), or undefined. */
+export const userPhoto = (login: string) => load(login, location.origin).then((i) => i?.image);
+
 const plain = (html: string) => new DOMParser().parseFromString(html, 'text/html').body.textContent?.trim() ?? '';
 
 function load(login: string, base: string) {

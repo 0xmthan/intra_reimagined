@@ -5,6 +5,7 @@
 // opens the panel, which lists everyone.
 // The tooltip lives in its own shadow root on <body>, so the card's overflow never clips it.
 import { myLogin } from '../me';
+import { userPhoto } from '../user-tooltip';
 import { fetchEventFeedbacks, fetchEventUsers, type CampusEvent } from './data';
 
 const DAY = 86_400_000;
@@ -324,7 +325,8 @@ function feedbackList(e: PanelInfo) {
   const list = el('div', 'ir-event-fb-list loading');
   for (let i = 0; i < 2; i++) list.append(el('div', 'ir-event-fb-item'));
   box.append(head, list);
-  Promise.all([fetchEventFeedbacks(e.id), e.subscribers ? fetchEventUsers(e.id) : undefined]).then(([feedbacks, users]) => {
+  // Photos come from the subscriber list (fetched whether or not the panel shows a seat count).
+  Promise.all([fetchEventFeedbacks(e.id), fetchEventUsers(e.id)]).then(([feedbacks, users]) => {
     list.classList.remove('loading');
     if (!feedbacks) return list.replaceChildren(el('span', 'ir-event-subs-none', "Couldn't load the feedback."));
     if (!feedbacks.length) return list.replaceChildren(el('span', 'ir-event-subs-none', 'No feedback yet.'));
@@ -342,15 +344,18 @@ function feedbackList(e: PanelInfo) {
         const who = el('a', 'ir-event-fb-who');
         who.href = `/users/${encodeURIComponent(f.login)}`;
         who.dataset.tooltipLogin = f.login;
-        const face = el('span', 'ir-event-sub-face', photos.get(f.login) ? undefined : f.login.slice(0, 2));
-        const src = photos.get(f.login);
-        if (src) {
+        const face = el('span', 'ir-event-sub-face', f.login.slice(0, 2));
+        const setPhoto = (src: string | undefined) => {
+          if (!src) return;
           const img = el('img', '');
           img.src = src;
           img.alt = '';
           img.loading = 'lazy';
-          face.append(img);
-        }
+          face.replaceChildren(img);
+        };
+        // Not in the subscriber list (or no photo there): look them up like the hover card does.
+        if (photos.get(f.login)) setPhoto(photos.get(f.login));
+        else void userPhoto(f.login).then(setPhoto);
         who.append(face, el('b', '', f.login));
         if (f.login === me) who.append(el('span', 'ir-event-fb-you', 'You'));
         const top = el('div', 'ir-event-fb-top');
