@@ -3,7 +3,7 @@
 // families to the ones with a matching login and marks them. Everyone links to their profile.
 // Data from our server (GET /v1/patronages, server/family.ts); the tree layout is family.ts's.
 import { fetchCampusFamilies, type Family } from './data';
-import { TREE_CSS, layout } from './family';
+import { TREE_CSS, dragToPan, layout } from './family';
 
 const HOST = 'ir-families';
 
@@ -100,6 +100,7 @@ export function openFamilies(me: string) {
       const tree = layout(f, { avatars });
       tree.nodes.get(me)?.classList.add('me');
       scroll.append(tree.canvas);
+      dragToPan(scroll); // moves only this family, sideways; the list itself isn't dragged
       card.append(label, scroll);
       grid.append(card);
       return { card, logins: [...f.people.keys()], nodes: tree.nodes };
@@ -111,6 +112,7 @@ export function openFamilies(me: string) {
       for (const c of cards) {
         const scroll = c.card.querySelector<HTMLElement>('.scroll')!;
         if (scroll.scrollWidth <= scroll.clientWidth) continue;
+        scroll.classList.add('pannable');
         const n = c.nodes.get(me) ?? c.nodes.get(c.logins[0])!;
         scroll.scrollLeft = n.offsetLeft + n.offsetWidth / 2 - scroll.clientWidth / 2;
       }
@@ -191,6 +193,8 @@ const CSS = `
 .root { font-size: 12px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: rgba(var(--ir-ink-text), 0.45); }
 .count { font-size: 12px; color: rgba(var(--ir-ink-text), 0.45); }
 .scroll { overflow-x: auto; scrollbar-width: thin; scrollbar-color: rgba(var(--ir-ink), 0.15) transparent; }
+.scroll.pannable { cursor: grab; }
+.scroll.dragging { cursor: grabbing; user-select: none; }
 .node.me .avatar { box-shadow: 0 0 0 2px var(--tree-bg), 0 0 0 4px var(--ir-accent); }
 .node.me .login { color: var(--ir-accent); font-weight: 600; }
 .node.hit .avatar { box-shadow: 0 0 0 2px var(--tree-bg), 0 0 0 4px #f5c451, 0 0 18px rgba(245, 196, 81, 0.35); }

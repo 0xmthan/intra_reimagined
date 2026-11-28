@@ -48,6 +48,8 @@ interface Prompt {
   body: string;
   primary: string;
   secondary: string;
+  /** An extra choice between the two buttons that just goes to a page. */
+  link?: { label: string; href: string };
   /** Small print under the buttons. */
   note?: string;
 }
@@ -86,12 +88,12 @@ const CSS = `
 h2 { margin: 0 0 6px; font-size: 19px; font-weight: 600; line-height: 1.3; }
 p { margin: 0; color: var(--muted); }
 .actions { display: flex; flex-direction: column; gap: 8px; margin-top: 22px; }
-button {
-  font: inherit; font-weight: 600; cursor: pointer;
+button, .actions a {
+  font: inherit; font-weight: 600; cursor: pointer; text-align: center; text-decoration: none;
   padding: 11px 16px; border-radius: 10px; border: 0;
   transition: background 120ms, filter 120ms;
 }
-button:focus-visible { outline: 2px solid #00babc; outline-offset: 2px; }
+button:focus-visible, .actions a:focus-visible { outline: 2px solid #00babc; outline-offset: 2px; }
 .primary { background: #00babc; color: #fff; }
 .primary:hover { filter: brightness(1.08); }
 .secondary { background: var(--ghost); color: var(--text); }
@@ -117,6 +119,7 @@ export function ask(p: Prompt): Promise<boolean> {
           <p id="d">${esc(p.body)}</p>
           <div class="actions">
             <button class="primary" data-v="1">${esc(p.primary)}</button>
+            ${p.link ? `<a class="secondary" href="${esc(p.link.href)}">${esc(p.link.label)}</a>` : ''}
             <button class="secondary" data-v="0">${esc(p.secondary)}</button>
           </div>
           ${p.note ? `<div class="note">${esc(p.note)}</div>` : ''}
