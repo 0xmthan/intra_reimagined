@@ -648,11 +648,23 @@ button.together:hover {
   font-size: 11px;
   opacity: 0.7;
 }
-.tg-list {
-  margin-top: 6px;
-  max-height: 180px;
+.tg-pop {
+  /* A popover: top layer, so the card's and the header's clipping don't apply. */
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  max-height: 280px;
   overflow-y: auto;
-  border-top: 1px solid var(--line);
+  padding: 6px 12px;
+  color: var(--text);
+  font-family: var(--font);
+  background: rgba(18, 20, 26, 0.97);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 12px;
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.5);
+}
+.tg-pop .tg-row:last-child {
+  border-bottom: 0;
 }
 .tg-row {
   display: grid;

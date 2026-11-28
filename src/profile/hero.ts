@@ -66,8 +66,6 @@ interface State {
   banner?: string | null;
   /** They use Intra Reimagined (and didn't hide it): shows the badge next to the name. */
   irUser?: boolean;
-  /** The "evaluations together" list is unfolded. */
-  togetherOpen?: boolean;
 }
 
 // Last known custom banner per login, so it shows from the first paint instead of swapping in
@@ -190,10 +188,8 @@ export function mountHero() {
   // Piscine chip → everyone from that piscine; "Connect" → login with 42 for our server.
   hero.addEventListener('click', (e) => {
     if ((e.target as Element).closest('[data-act="connect"]')) return void connect();
-    if ((e.target as Element).closest('[data-act="together"]')) {
-      state.togetherOpen = !state.togetherOpen;
-      return void paint();
-    }
+    const together = (e.target as Element).closest<HTMLElement>('[data-act="together"]');
+    if (together) return void toggleTogether(together);
     if ((e.target as Element).closest('[data-act="banner"]')) {
       return void openBannerEditor({
         current: state.banner ?? null,
@@ -368,7 +364,7 @@ function spanHtml(fromMs: number, toMs: number) {
 }
 
 /** "You and ybarut had 4 evaluations together", with the split on hover. */
-function togetherHtml(login: string, t?: EvalStats['together'], open = false) {
+function togetherHtml(login: string, t?: EvalStats['together']) {
   if (!t) return '';
   const n = t.youEvaluatedThem + t.theyEvaluatedYou;
   if (!n) return `<div class="together muted">You and ${esc(login)} haven't evaluated each other yet</div>`;
@@ -387,11 +383,51 @@ function togetherHtml(login: string, t?: EvalStats['together'], open = false) {
     const inner = `<span class="tg-proj">${esc(e.project)}</span><span class="tg-dir">${e.you ? 'you evaluated them' : 'they evaluated you'}</span><span class="tg-when">${when(e.at)}</span>`;
     return url ? `<a class="tg-row" href="${esc(url)}" target="_blank" rel="noopener">${inner}</a>` : `<div class="tg-row">${inner}</div>`;
   });
-  const list = open && rows.length ? `<div class="tg-list">${rows.join('')}</div>` : '';
-  return `<button type="button" class="together btn-plain" data-act="together" aria-expanded="${open}" data-tip="${esc(`${you} · ${they}`)}">You and <b>${esc(login)}</b> had <b>${n}</b> evaluation${n === 1 ? '' : 's'} together <span class="tg-caret">${open ? '▴' : '▾'}</span></button>${list}`;
+  const line = `You and <b>${esc(login)}</b> had <b>${n}</b> evaluation${n === 1 ? '' : 's'} together`;
+  // No rows (the server couldn't name every project): just the line, nothing to unfold.
+  if (!rows.length) return `<div class="together" data-tip="${esc(`${you} · ${they}`)}">${line}</div>`;
+  // The list floats over the page (a popover, in the top layer) instead of stretching the card.
+  return `<button type="button" class="together btn-plain" data-act="together" aria-expanded="false" data-tip="${esc(`${you} · ${they}`)}">${line} <span class="tg-caret">▾</span></button><div class="tg-pop" popover>${rows.join('')}</div>`;
 }
 
-function render(hero: HTMLElement, { data: d, goals, goalsLoaded, serverWeeks, logWeeks, pace, coal, piscine, piscineLabel, evals, banner, irUser, togetherOpen }: State) {
+/** Opens (under the line) or closes the "evaluations together" list. */
+function toggleTogether(button: HTMLElement) {
+  const pop = button.nextElementSibling as HTMLElement | null;
+  if (!pop?.classList.contains('tg-pop')) return;
+  if (pop.matches(':popover-open')) return pop.hidePopover();
+  const r = button.getBoundingClientRect();
+  const width = Math.min(Math.max(r.width, 340), window.innerWidth - 16);
+  pop.style.width = `${width}px`;
+  pop.style.left = `${Math.min(Math.max(8, r.left), window.innerWidth - width - 8)}px`;
+  pop.style.top = `${r.bottom + 6}px`;
+  pop.style.maxHeight = `${Math.max(160, window.innerHeight - r.bottom - 20)}px`; // stays on screen; scrolls inside
+  // It sits above everything (the search overlay too) and doesn't follow the page, so anything
+  // else (a key pressed outside it, e.g. the search shortcut; scrolling; resizing) closes it.
+  const close = (e: Event) => {
+    if (e.composedPath().includes(pop)) return; // keys and scrolling inside the list itself
+    pop.hidePopover();
+  };
+  const events = ['keydown', 'scroll', 'resize'] as const;
+  if (!pop.dataset.wired) {
+    pop.dataset.wired = '1';
+    // Closed by a click elsewhere or Escape too: keep the caret in step.
+    pop.addEventListener('toggle', (e) => {
+      const open = (e as ToggleEvent).newState === 'open';
+      button.setAttribute('aria-expanded', String(open));
+      button.querySelector('.tg-caret')!.textContent = open ? '▴' : '▾';
+    });
+  }
+  const done = (e: Event) => {
+    if ((e as ToggleEvent).newState !== 'closed') return; // 'toggle' fires on opening too
+    pop.removeEventListener('toggle', done);
+    for (const t of events) window.removeEventListener(t, close, true);
+  };
+  pop.addEventListener('toggle', done);
+  for (const t of events) window.addEventListener(t, close, true);
+  pop.showPopover();
+}
+
+function render(hero: HTMLElement, { data: d, goals, goalsLoaded, serverWeeks, logWeeks, pace, coal, piscine, piscineLabel, evals, banner, irUser }: State) {
   // Coalition look for the selected cursus. Until that cursus's data has loaded, keep showing the
   // previous one as a whole (intra's banner may be half-switched), never a mix of the two.
   const c = goalsLoaded
@@ -540,7 +576,7 @@ function render(hero: HTMLElement, { data: d, goals, goalsLoaded, serverWeeks, l
               </div>
             </div>` : ''}
           </div>
-          ${togetherHtml(d.login, evals.together, togetherOpen)}` : evals === null ? '<div class="big muted">—</div><div class="sub">Not available right now</div>' : '<div class="skeleton"></div>'}
+          ${togetherHtml(d.login, evals.together)}` : evals === null ? '<div class="big muted">—</div><div class="sub">Not available right now</div>' : '<div class="skeleton"></div>'}
         </div>
         <div class="card deadline ${danger ? 'danger' : ''}${frozen ? ' frozen' : ''}${bh ? ' bh' : ''}">
           ${bh ? `<canvas class="bh-canvas" aria-hidden="true" data-days="${bh.days}" data-gone="${bh.gone ? 1 : 0}"></canvas>` : ''}
