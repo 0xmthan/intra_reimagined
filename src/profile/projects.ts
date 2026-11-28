@@ -36,23 +36,27 @@ function ago(at: number) {
   return '';
 }
 
+let projectsHome: Promise<Document | undefined> | undefined;
+
+/** projects.intra.42.fr's home page (fetched once per page load; side-menu.ts reads its menu too). */
+export function fetchProjectsHome(): Promise<Document | undefined> {
+  return (projectsHome ??= fetch(`${PROJECTS}/`, { credentials: 'include', headers: { Accept: 'text/html' } })
+    .then(async (res) => (res.ok ? new DOMParser().parseFromString(await res.text(), 'text/html') : undefined))
+    .catch(() => undefined));
+}
+
 /** "Some recommended projects" from projects.intra.42.fr's home page: name and link. */
-async function fetchRecommended(): Promise<{ name: string; href: string }[]> {
-  try {
-    const res = await fetch(`${PROJECTS}/`, { credentials: 'include', headers: { Accept: 'text/html' } });
-    if (!res.ok) return [];
-    const doc = new DOMParser().parseFromString(await res.text(), 'text/html');
-    const h = [...doc.querySelectorAll('h2')].find((e) => /recommended/i.test(e.textContent ?? ''));
-    const row = h?.nextElementSibling;
-    if (!row?.classList.contains('row')) return [];
-    return [...row.querySelectorAll<HTMLAnchorElement>('a[href]')].flatMap((a) => {
-      const name = a.querySelector('b')?.textContent?.trim();
-      const href = new URL(a.getAttribute('href')!, `${PROJECTS}/`);
-      return name && href.origin === PROJECTS ? [{ name, href: href.href }] : [];
-    });
-  } catch {
-    return [];
-  }
+export async function fetchRecommended(): Promise<{ name: string; href: string }[]> {
+  const doc = await fetchProjectsHome();
+  if (!doc) return [];
+  const h = [...doc.querySelectorAll('h2')].find((e) => /recommended/i.test(e.textContent ?? ''));
+  const row = h?.nextElementSibling;
+  if (!row?.classList.contains('row')) return [];
+  return [...row.querySelectorAll<HTMLAnchorElement>('a[href]')].flatMap((a) => {
+    const name = a.querySelector('b')?.textContent?.trim();
+    const href = new URL(a.getAttribute('href')!, `${PROJECTS}/`);
+    return name && href.origin === PROJECTS ? [{ name, href: href.href }] : [];
+  });
 }
 
 /** Up to REC_SHOWN recommended projects, then a button for the rest. */

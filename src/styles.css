@@ -2065,3 +2065,85 @@ html[data-ir-mode='light'] :is(.ir-agenda .event-item, #smartModal) {
   padding: 1px 7px; border-radius: 999px; font-size: 10.5px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase;
   background: color-mix(in srgb, var(--accent, var(--ir-accent)) 22%, transparent); color: var(--accent-ink, var(--accent, var(--ir-accent)));
 }
+
+/* ---------- project pages: intra's stats charts folded away (project-charts.ts) ---------- */
+details.ir-charts > summary {
+  display: flex; align-items: center; gap: 10px; cursor: pointer; list-style: none;
+  font-size: 20px; font-weight: 500; color: var(--ir-text); padding: 4px 0;
+}
+details.ir-charts > summary::-webkit-details-marker { display: none; }
+details.ir-charts > summary::after {
+  content: ''; width: 8px; height: 8px; margin-top: -4px;
+  border-right: 2px solid var(--ir-muted); border-bottom: 2px solid var(--ir-muted);
+  transform: rotate(45deg); transition: transform 150ms;
+}
+details.ir-charts[open] > summary::after { transform: rotate(-135deg); margin-top: 4px; }
+details.ir-charts > summary:hover { color: var(--ir-accent); }
+details.ir-charts[open] > summary { margin-bottom: 12px; }
+
+/* ---------- the Projects panel (side-menu.ts) ---------- */
+/* From every page's Projects icon, with the sidebar tools on. On the projects site it's intra's own
+   column restyled in place (ir-menu-inplace); elsewhere a copy of it. Only #ir-side-menu: other
+   sites' second menus (meta's) are left alone. */
+@media (min-width: 769px) {
+  /* In place, the page gets the column's width back: the sidebar and its spacer shrink to the icon bar. */
+  html.ir-no-topbar.ir-menu-inplace :is(.page-sidebar, .left-sidebar-fix) {
+    width: var(--ir-nav-w, 80px) !important;
+    min-width: var(--ir-nav-w, 80px) !important;
+    flex: 0 0 var(--ir-nav-w, 80px) !important;
+  }
+  html.ir-no-topbar.ir-menu-panel #ir-side-menu {
+    /* Where the Friends panel goes, with its shape. */
+    position: fixed !important; z-index: 2500; top: 12px; bottom: 12px; left: calc(var(--ir-nav-w, 80px) + 12px);
+    width: 300px; max-width: calc(100vw - var(--ir-nav-w, 80px) - 24px); height: auto !important;
+    overflow-y: auto; padding: 8px 22px 18px !important;
+    /* Solid: a backdrop blur doesn't work inside intra's fixed sidebar, and see-through without one
+       shows the page's text and colours under the links. */
+    background: rgb(var(--ir-glass-rgb)) !important;
+    border: 1px solid rgba(var(--ir-ink), 0.09); border-radius: 18px;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5);
+    pointer-events: auto;
+    display: none !important;
+  }
+  html.ir-no-topbar.ir-menu-panel.ir-menu-open #ir-side-menu {
+    display: block !important;
+    animation: ir-menu-in 0.16s ease-out;
+  }
+}
+@keyframes ir-menu-in { from { opacity: 0; transform: translateX(-12px); } }
+/* Phones: the column stays hidden (see the bottom tab bar), and opens like Friends does there: the
+   whole screen above the bottom bar, whose Projects icon closes it again. */
+@media (max-width: 768px) {
+  html.ir-no-topbar.ir-menu-panel #ir-side-menu { display: none !important; }
+  html.ir-no-topbar.ir-menu-panel.ir-menu-open #ir-side-menu {
+    display: block !important;
+    position: fixed !important; z-index: 2500;
+    top: 0; left: 0; right: 0; bottom: calc(56px + env(safe-area-inset-bottom));
+    width: auto !important; height: auto !important; max-width: none;
+    overflow-y: auto; -webkit-overflow-scrolling: touch;
+    padding: 18px 22px 24px !important;
+    background: rgb(var(--ir-glass-rgb)) !important;
+    border-bottom: 1px solid rgba(var(--ir-ink), 0.09);
+    pointer-events: auto;
+    animation: ir-menu-up 0.16s ease-out;
+  }
+  /* Room to tap: the lists are made for a mouse. */
+  html.ir-menu-open #ir-side-menu .project-item.sidebar-item { padding-top: 9px !important; padding-bottom: 9px !important; font-size: 17px; }
+}
+@keyframes ir-menu-up { from { opacity: 0; transform: translateY(12px); } }
+/* Its look, the same on every site (other sites don't style the projects column). */
+#ir-side-menu { font-family: futura-pt, Futura, 'Trebuchet MS', system-ui, sans-serif; color: var(--ir-text); text-align: left; }
+#ir-side-menu .marked-title { margin: 18px 0 6px; font-size: 13px; font-weight: 700; color: var(--ir-text); }
+#ir-side-menu .marked-title:first-child { margin-top: 10px; }
+#ir-side-menu .projects-menu-list { display: flex; flex-direction: column; }
+#ir-side-menu .project-item.sidebar-item {
+  display: flex; align-items: center; gap: 12px; padding: 6px 0; font-size: 16px;
+  color: var(--ir-muted) !important; text-decoration: none !important; border: 0 !important; background: none !important;
+}
+#ir-side-menu .project-item.sidebar-item:hover { color: var(--ir-text) !important; }
+#ir-side-menu .project-status-icon { font-size: 20px; width: 22px; color: var(--ir-faint); }
+#ir-side-menu .ir-menu-note { margin: 14px 0; color: var(--ir-muted); font-size: 14px; }
+/* Its project lists: names only (no status icons), the current page's project picked out. */
+#ir-side-menu .ir-menu-projects .project-status-icon { display: none !important; }
+#ir-side-menu .ir-menu-projects > a { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#ir-side-menu .ir-menu-projects > a.ir-current { color: var(--ir-accent) !important; font-weight: 600; }

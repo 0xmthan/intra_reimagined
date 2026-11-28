@@ -31,6 +31,8 @@ import { reworkAchievements } from './profile/achievements';
 import { reworkAchievementsPage } from './profile/achievements-page';
 import { initClusterZoom } from './clusters-zoom';
 import { addProjectComments } from './project-comments';
+import { foldProjectCharts } from './project-charts';
+import { initSideMenu } from './side-menu';
 import { initNews } from './news';
 import { initFriends } from './friends';
 import { NEEDS_LOGIN, connect, consumeAuthRedirect, getToken, loginHint, setLoginHint } from './auth';
@@ -134,6 +136,7 @@ async function build(): Promise<'leaving' | void> {
   addSettingsButton();
   setSidebarTools(true);
   document.documentElement.classList.remove(TOOLS_PENDING);
+  initSideMenu(); // intra's second sidebar column (projects pages) → a panel from the tools
   if (NEEDS_LOGIN) initFriends();
   if (location.origin === V2_ORIGIN && isProfilePage()) {
     mountHero();
@@ -147,6 +150,7 @@ async function build(): Promise<'leaving' | void> {
   reworkSlotsPage();
   reworkAchievementsPage();
   initClusterZoom();
+  foldProjectCharts(); // a project page's stats charts, folded away
   addProjectComments(); // student comments on projects.intra.42.fr/projects/<slug>
   if (location.origin === V2_ORIGIN && location.pathname === '/') {
     addHomePatronages();
