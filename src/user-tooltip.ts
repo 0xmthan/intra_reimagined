@@ -27,7 +27,7 @@ export function primeUserTip(info: Info) {
 }
 
 /** A student's photo (the hover card's lookup, cached the same way), or undefined. */
-export const userPhoto = (login: string) => load(login, location.origin).then((i) => i?.image);
+export const userPhoto = (login: string) => load(login, location.origin === PROFILE ? location.origin : PROFILE).then((i) => i?.image);
 
 const plain = (html: string) => new DOMParser().parseFromString(html, 'text/html').body.textContent?.trim() ?? '';
 

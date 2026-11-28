@@ -6,6 +6,7 @@
 import { connect } from './auth';
 import { setHTML } from './html';
 import { renderMarkdown } from './markdown';
+import { userPhoto } from './user-tooltip';
 import {
   deleteComment,
   editComment,
@@ -45,20 +46,55 @@ function ago(at: number) {
   return '';
 }
 
-function chips(standing: Standing | null, evaluated: number) {
-  const box = el('div', 'chips');
-  const chip = (cls: string, text: string, title: string) => {
-    const c = el('span', `chip ${cls}`, text);
-    c.title = title;
-    box.append(c);
-  };
-  if (standing?.kind === 'validated') chip('ok', `✓ Validated · ${standing.mark}`, 'Validated when they wrote this');
-  else if (standing?.kind === 'failed') chip('ko', `✗ Failed · ${standing.mark}`, 'Failed when they wrote this');
-  else if (standing?.kind === 'doing') chip('doing', 'In progress', 'Working on it when they wrote this');
-  else if (standing) chip('muted', 'Hasn’t done it', 'Hadn’t done it when they wrote this');
-  if (evaluated > 0) chip('eval', `Evaluated it ${evaluated}×`, 'Evaluations they had done on this project, as a corrector');
-  else chip('muted', 'Never evaluated it', 'Hadn’t evaluated this project when they wrote this');
-  return box;
+const SVG = 'http://www.w3.org/2000/svg';
+
+/** A small stroke icon: a check (validated) or a cross (failed). */
+function icon(kind: 'ok' | 'ko') {
+  const svg = document.createElementNS(SVG, 'svg');
+  svg.setAttribute('viewBox', '0 0 16 16');
+  svg.setAttribute('aria-hidden', 'true');
+  const path = document.createElementNS(SVG, 'path');
+  path.setAttribute('d', kind === 'ok' ? 'M3.5 8.5l3 3 6-7' : 'M4.5 4.5l7 7m0-7l-7 7');
+  svg.append(path);
+  return svg;
+}
+
+/**
+ * Where they stood on the project when they wrote, as plain text for the line with their name:
+ * the mark (green or red, like intra's) or "in progress", then how often they had corrected it.
+ */
+function standingParts(standing: Standing | null, evaluated: number): HTMLElement[] {
+  const parts: HTMLElement[] = [];
+  if (standing?.kind === 'validated' || standing?.kind === 'failed') {
+    const ok = standing.kind === 'validated';
+    const mark = el('span', `mark ${ok ? 'ok' : 'ko'}`);
+    mark.append(icon(ok ? 'ok' : 'ko'), String(standing.mark));
+    mark.title = `${ok ? 'Validated' : 'Failed'} with ${standing.mark} when they wrote this`;
+    parts.push(mark);
+  } else if (standing?.kind === 'doing') {
+    const n = el('span', 'note', 'in progress');
+    n.title = 'Working on the project when they wrote this';
+    parts.push(n);
+  } else if (standing) {
+    const n = el('span', 'note', 'hasn’t done it');
+    n.title = 'Hadn’t done the project when they wrote this';
+    parts.push(n);
+  }
+  if (evaluated > 0) {
+    const n = el('span', 'note', `corrected it ${evaluated}×`);
+    n.title = `Had evaluated this project ${evaluated} time${evaluated === 1 ? '' : 's'}, as a corrector`;
+    parts.push(n);
+  }
+  return parts;
+}
+
+/** Appends `parts` to `line` with a quiet dot between each. */
+function joined(line: HTMLElement, parts: (HTMLElement | string)[]) {
+  parts.forEach((p, i) => {
+    if (i) line.append(el('span', 'sep', '·'));
+    line.append(p);
+  });
+  return line;
 }
 
 function hue(login: string) {
@@ -67,10 +103,21 @@ function hue(login: string) {
   return h;
 }
 
+/** Their intra photo (initials until it loads, or if they have none); hovering shows their card. */
 function avatar(login: string | null) {
   const a = el(login ? 'a' : 'span', 'avatar', login ? login.slice(0, 2) : '');
   a.style.setProperty('--h', String(login ? hue(login) : 0));
-  if (login && a instanceof HTMLAnchorElement) a.href = PROFILE + encodeURIComponent(login);
+  if (!login || !(a instanceof HTMLAnchorElement)) return a;
+  a.href = PROFILE + encodeURIComponent(login);
+  a.dataset.tooltipLogin = login; // the student hover card (user-tooltip.ts)
+  void userPhoto(login).then((src) => {
+    if (!src) return;
+    const img = el('img');
+    img.alt = '';
+    img.decoding = 'async';
+    img.addEventListener('load', () => a.replaceChildren(img), { once: true });
+    img.src = src;
+  });
   return a;
 }
 
@@ -86,7 +133,7 @@ interface ComposerOptions {
   placeholder: string;
   submit: string;
   initial?: string;
-  standing?: { standing: Standing | null; evaluated: number }; // "Posted with" chips
+  standing?: { standing: Standing | null; evaluated: number }; // what the comment will show about you
   autofocus?: boolean;
   onSubmit: (body: string) => Promise<string | undefined>; // an error message, or nothing when done
   onCancel?: () => void;
@@ -131,10 +178,10 @@ function composer(o: ComposerOptions) {
   const update = () => (send.disabled = !area.value.trim() || uploading > 0);
   const actions = el('div', 'under');
   if (o.standing) {
-    const as = chips(o.standing.standing, o.standing.evaluated);
-    as.prepend(el('span', 'label', 'Posted with'));
-    as.classList.add('as');
-    actions.append(as);
+    // What your comment will say about you: it's saved with it.
+    const as = el('div', 'as');
+    as.title = 'Saved with your comment: where you stand on the project, and how often you corrected it';
+    actions.append(joined(as, [el('span', '', 'Shown with your comment'), ...standingParts(o.standing.standing, o.standing.evaluated)]));
   }
   actions.append(el('span', 'grow'));
   if (o.onCancel) {
@@ -345,17 +392,20 @@ export function addProjectComments() {
     const meta = el('div', 'meta');
     const who = el('a', 'login', c.login!);
     who.href = PROFILE + encodeURIComponent(c.login!);
+    who.dataset.tooltipLogin = c.login!;
     const when = el('time', 'when', ago(c.at));
     when.title = new Date(c.at).toLocaleString('en-GB');
-    meta.append(who, when);
+    const parts: HTMLElement[] = [...standingParts(c.standing, c.evaluated), when];
     if (c.editedAt) {
-      const ed = el('span', 'when', '· edited');
+      const ed = el('span', 'when', 'edited');
       ed.title = new Date(c.editedAt).toLocaleString('en-GB');
-      meta.append(ed);
+      parts.push(ed);
     }
+    meta.append(who);
+    joined(meta, parts);
     const body = markdown(c.body);
     const actions = el('div', 'actions');
-    main.append(meta, chips(c.standing, c.evaluated), body, actions);
+    main.append(meta, body, actions);
 
     const button = (text: string, cls = '') => {
       const b = el('button', cls, text);
@@ -456,20 +506,20 @@ export function addProjectComments() {
 
 const CSS = `
 :host { display: block; grid-column: 1 / -1; width: 100%; box-sizing: border-box; padding: 8px 20px 24px; }
-section { font: 14px/1.5 futura-pt, Helvetica, Arial, sans-serif; color: var(--ir-text, #e8eaed); }
+section { font: 16px/1.45 futura-pt, Helvetica, Arial, sans-serif; color: var(--ir-text, #e8eaed); }
 [hidden] { display: none !important; }
 header { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 16px 0 14px; border-top: 1px solid rgba(var(--ir-ink, 255, 255, 255), 0.08); }
-h4 { margin: 0; font-size: 17px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
+h4 { margin: 0; font-size: 20px; font-weight: 500; display: flex; align-items: center; gap: 8px; }
 .count:empty { display: none; }
-.count { font-size: 12px; font-weight: 600; padding: 1px 8px; border-radius: 999px; background: rgba(var(--ir-ink, 255, 255, 255), 0.08); color: var(--ir-muted, #9aa0a6); }
+.count { font-size: 13px; font-weight: 600; padding: 1px 8px; border-radius: 999px; background: rgba(var(--ir-ink, 255, 255, 255), 0.08); color: var(--ir-muted, #9aa0a6); }
 .sort { margin-left: auto; display: flex; gap: 2px; padding: 3px; border-radius: 10px; background: rgba(var(--ir-ink, 255, 255, 255), 0.05); }
-.sort button { font: inherit; font-size: 12.5px; color: var(--ir-muted, #9aa0a6); background: none; border: 0; border-radius: 8px; padding: 5px 10px; cursor: pointer; }
+.sort button { font: inherit; font-size: 14px; color: var(--ir-muted, #9aa0a6); background: none; border: 0; border-radius: 8px; padding: 5px 10px; cursor: pointer; }
 .sort button[aria-selected="true"] { background: rgba(var(--ir-accent-rgb, 0, 186, 188), 0.18); color: var(--ir-accent, #00babc); }
 button { font: inherit; }
 
 .composer { padding: 12px 14px; border-radius: 14px; background: var(--ir-surface-2, #1a1d23); border: 1px solid rgba(var(--ir-ink, 255, 255, 255), 0.08); margin-bottom: 8px; }
 .tabs { display: flex; gap: 2px; margin-bottom: 8px; }
-.tabs button, .tool, .cancel { font-size: 12.5px; color: var(--ir-muted, #9aa0a6); background: none; border: 0; border-radius: 8px; padding: 4px 10px; cursor: pointer; }
+.tabs button, .tool, .cancel { font-size: 14px; color: var(--ir-muted, #9aa0a6); background: none; border: 0; border-radius: 8px; padding: 4px 10px; cursor: pointer; }
 .tabs button[aria-pressed="true"] { background: rgba(var(--ir-ink, 255, 255, 255), 0.08); color: var(--ir-text, #e8eaed); }
 .tool:hover, .cancel:hover { background: rgba(var(--ir-ink, 255, 255, 255), 0.06); color: var(--ir-text, #e8eaed); }
 textarea {
@@ -481,12 +531,11 @@ textarea:focus { outline: none; border-color: rgba(var(--ir-accent-rgb, 0, 186, 
 .preview .empty { color: var(--ir-muted, #9aa0a6); }
 .tools { display: flex; align-items: center; gap: 8px; margin-top: 6px; flex-wrap: wrap; }
 .tools .tool { margin-left: -10px; }
-.hint { font-size: 11.5px; color: var(--ir-muted, #9aa0a6); opacity: 0.8; }
-.error { margin-top: 8px; font-size: 13px; color: #f0696b; }
+.hint { font-size: 13px; color: var(--ir-muted, #9aa0a6); opacity: 0.8; }
+.error { margin-top: 8px; font-size: 14px; color: #f0696b; }
 .under { display: flex; align-items: center; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
 .grow { flex: 1; }
-.as { margin: 0; }
-.label { font-size: 12px; color: var(--ir-muted, #9aa0a6); margin-right: 2px; }
+.as { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 14px; color: var(--ir-muted, #9aa0a6); }
 .post { font-weight: 600; color: #fff; background: var(--ir-accent, #00babc); border: 0; border-radius: 10px; padding: 8px 16px; cursor: pointer; }
 .post:disabled { opacity: 0.4; cursor: default; }
 
@@ -496,31 +545,33 @@ textarea:focus { outline: none; border-color: rgba(var(--ir-accent-rgb, 0, 186, 
 .thread:last-child { border-bottom: 0; }
 .replies, .reply-box { margin-left: 50px; }
 .reply-box { padding: 4px 0 10px; }
-.comment { display: flex; gap: 12px; padding: 12px 4px; }
-.comment.reply { padding: 10px 4px; }
+.comment { display: flex; gap: 12px; padding: 12px 14px; }
+.comment.reply { padding: 10px 14px; }
 .comment.mine { background: linear-gradient(90deg, rgba(var(--ir-accent-rgb, 0, 186, 188), 0.07), transparent 60%); border-radius: 12px; }
 .avatar {
-  flex: none; width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center;
-  font-size: 13px; font-weight: 600; text-transform: uppercase; text-decoration: none; color: #fff;
+  flex: none; width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center;
+  font-size: 14px; font-weight: 600; text-transform: uppercase; text-decoration: none; color: #fff;
   background: hsl(var(--h) 45% 38%);
 }
-.reply .avatar { width: 30px; height: 30px; font-size: 11px; }
+.reply .avatar { width: 32px; height: 32px; font-size: 12px; }
+.avatar { overflow: hidden; }
+.avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
 span.avatar { background: rgba(var(--ir-ink, 255, 255, 255), 0.08); }
 .main { flex: 1; min-width: 0; }
-.meta { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.meta { display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; margin-bottom: 4px; font-size: 14px; color: var(--ir-muted, #9aa0a6); }
+.meta .login { font-size: 16px; margin-right: 2px; }
+.sep { opacity: 0.5; }
+.mark { display: inline-flex; align-items: center; gap: 3px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.mark svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; align-self: center; }
+.mark.ok { color: #5cb85c; }
+.mark.ko { color: #e0585b; }
+.note { white-space: nowrap; }
 .login { font-weight: 600; color: inherit; text-decoration: none; }
 .login:hover { color: var(--ir-accent, #00babc); }
-.when { font-size: 12px; color: var(--ir-muted, #9aa0a6); }
+.when { font-size: 14px; color: var(--ir-muted, #9aa0a6); }
 .deleted { margin: 6px 0; color: var(--ir-muted, #9aa0a6); font-style: italic; }
-.chips { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 5px 0 6px; }
-.chip { font-size: 11.5px; font-weight: 600; padding: 2px 8px; border-radius: 999px; white-space: nowrap; }
-.chip.ok { color: #5cd18b; background: rgba(92, 209, 139, 0.13); }
-.chip.ko { color: #f0696b; background: rgba(240, 105, 107, 0.13); }
-.chip.doing { color: #f5c451; background: rgba(245, 196, 81, 0.13); }
-.chip.eval { color: #7fb4ff; background: rgba(127, 180, 255, 0.13); }
-.chip.muted { color: var(--ir-muted, #9aa0a6); background: rgba(var(--ir-ink, 255, 255, 255), 0.06); font-weight: 500; }
 .actions { display: flex; gap: 4px; margin-top: 4px; margin-left: -8px; flex-wrap: wrap; }
-.actions button { font-size: 12.5px; color: var(--ir-muted, #9aa0a6); background: none; border: 0; border-radius: 8px; padding: 4px 8px; cursor: pointer; }
+.actions button { font-size: 14px; color: var(--ir-muted, #9aa0a6); background: none; border: 0; border-radius: 8px; padding: 4px 8px; cursor: pointer; }
 .actions button:hover:not(:disabled) { background: rgba(var(--ir-ink, 255, 255, 255), 0.06); color: var(--ir-text, #e8eaed); }
 .actions button:disabled { cursor: default; opacity: 0.6; }
 .helpful[aria-pressed="true"] { color: var(--ir-accent, #00babc); }
@@ -531,10 +582,10 @@ span.avatar { background: rgba(var(--ir-ink, 255, 255, 255), 0.08); }
 .md > :last-child { margin-bottom: 0; }
 .md p, .md ul, .md ol, .md pre, .md blockquote { margin: 0 0 8px; }
 .md h3, .md h4, .md h5 { margin: 10px 0 6px; font-weight: 600; }
-.md h3 { font-size: 16px; } .md h4 { font-size: 15px; } .md h5 { font-size: 14px; }
+.md h3 { font-size: 19px; } .md h4 { font-size: 17px; } .md h5 { font-size: 16px; }
 .md ul, .md ol { padding-left: 22px; }
 .md a { color: var(--ir-accent, #00babc); }
-.md code { font: 12.5px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; background: rgba(var(--ir-ink, 255, 255, 255), 0.08); border-radius: 5px; padding: 1px 5px; }
+.md code { font: 14px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; background: rgba(var(--ir-ink, 255, 255, 255), 0.08); border-radius: 5px; padding: 1px 5px; }
 .md pre { background: rgba(0, 0, 0, 0.3); border: 1px solid rgba(var(--ir-ink, 255, 255, 255), 0.08); border-radius: 10px; padding: 10px 12px; overflow-x: auto; }
 .md pre code { background: none; padding: 0; white-space: pre; }
 .md blockquote { border-left: 3px solid rgba(var(--ir-ink, 255, 255, 255), 0.2); padding-left: 10px; color: var(--ir-muted, #9aa0a6); }
