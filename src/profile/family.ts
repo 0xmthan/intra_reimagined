@@ -158,7 +158,7 @@ function emptyState(login: string, avatar?: string) {
  * Click and drag (mouse or pen) moves the tree around, like a map; touch already scrolls it natively.
  * A drag that ends on a person doesn't open their profile; a plain click still does.
  */
-function dragToPan(viewport: HTMLElement) {
+export function dragToPan(viewport: HTMLElement) {
   let start: { x: number; y: number; l: number; t: number; id: number } | undefined;
   let dragged = false;
   viewport.addEventListener('pointerdown', (e) => {
