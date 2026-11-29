@@ -33,6 +33,7 @@ import { initClusterZoom } from './clusters-zoom';
 import { addProjectComments } from './project-comments';
 import { foldProjectCharts } from './project-charts';
 import { addProjectOutstanding } from './project-outstanding';
+import { addScaleTeam } from './scale-team';
 import { initSideMenu } from './side-menu';
 import { initNews } from './news';
 import { initFriends } from './friends';
@@ -154,6 +155,7 @@ async function build(): Promise<'leaving' | void> {
   foldProjectCharts(); // a project page's stats charts, folded away
   void addProjectOutstanding(); // ★ for outstanding flags on a student's project page
   addProjectComments(); // student comments on projects.intra.42.fr/projects/<slug>
+  addScaleTeam(); // the evaluation form: team links, repo box, "OK all"
   if (location.origin === V2_ORIGIN && location.pathname === '/') {
     addHomePatronages();
     addFinishedProjects();

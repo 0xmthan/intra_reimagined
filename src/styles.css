@@ -2155,3 +2155,32 @@ details.ir-charts[open] > summary { margin-bottom: 12px; }
 #ir-side-menu .ir-menu-projects .project-status-icon { display: none !important; }
 #ir-side-menu .ir-menu-projects > a { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #ir-side-menu .ir-menu-projects > a.ir-current { color: var(--ir-accent) !important; font-weight: 600; }
+
+/* Evaluation form: "OK all" (scale-ok-all.ts), a small text link above the questions. */
+.ir-ok-all { float: right; position: relative; z-index: 1; font-size: 13px; font-weight: 500; color: var(--ir-accent) !important; text-decoration: none; }
+.ir-ok-all:hover { text-decoration: underline; }
+
+/* Evaluation form (scale-team.ts): team photos as profile links with the login under each, and the
+   Git repository as one full-width row with a Copy button. */
+.ir-team-photo { display: flex; flex-direction: column; align-items: center; gap: 6px; text-decoration: none !important; }
+.ir-team-photo .bg-image-item { transition: transform 0.15s ease, box-shadow 0.15s ease; }
+.ir-team-photo:hover .bg-image-item { transform: translateY(-2px); box-shadow: 0 0 0 2px var(--ir-accent); }
+.ir-team-login { font-size: 13px; color: var(--ir-muted); }
+.ir-team-photo:hover .ir-team-login { color: var(--ir-accent); }
+.scale-section-infos > small.full-width { display: block; text-align: center; margin-top: 18px; }
+.ir-repo { max-width: 820px; margin: 6px auto 0 !important; padding: 0 !important; background: transparent !important; border: 0 !important; box-shadow: none !important; }
+.ir-repo .input-group { display: flex; width: 100%; }
+.ir-repo input.repo-url {
+  flex: 1; min-width: 0; width: auto !important; height: 40px; padding: 0 12px;
+  font: 13px/40px ui-monospace, SFMono-Regular, Menlo, monospace !important;
+  border: 1px solid var(--ir-border) !important; border-right: 0 !important; border-radius: 8px 0 0 8px !important;
+  text-overflow: ellipsis; cursor: text; opacity: 1;
+}
+.ir-repo .copy {
+  display: flex !important; align-items: center; gap: 6px; width: auto !important; padding: 0 14px;
+  cursor: pointer; user-select: none; font-size: 13px; font-weight: 500;
+  color: var(--ir-accent) !important; background: var(--ir-surface-3) !important;
+  border: 1px solid var(--ir-border) !important; border-radius: 0 8px 8px 0 !important;
+}
+.ir-repo .copy:hover { background: rgba(var(--ir-accent-rgb), 0.16) !important; }
+.ir-repo .copy.done { color: var(--ir-ok-text) !important; }

@@ -136,3 +136,52 @@ html.ir-dark.ir-hero-on .container-item.profile-item {
   border-color: transparent !important;
   box-shadow: none !important;
 }
+
+/* Evaluation form (scale_teams/…/edit): intra puts the Yes/No pair on 30% white, which turns into a
+   flat grey slab on dark. A dark tray instead, with each answer tinted in its own color. */
+html.ir-dark .scale-question-answers {
+  background: var(--ir-surface-2) !important;
+  border: 1px solid var(--ir-border);
+  border-radius: 10px;
+  padding: 8px !important;
+}
+html.ir-dark .scale-question-answers .btn-group.block { display: flex; gap: 8px; }
+html.ir-dark .scale-question-answers .checkbox-label { border-radius: 7px !important; }
+html.ir-dark .scale-question-answers .checkbox-input:not(:checked) + .checkbox-label.btn-success { background: rgba(92, 184, 92, 0.08); }
+html.ir-dark .scale-question-answers .checkbox-input:not(:checked) + .checkbox-label.btn-danger { background: rgba(216, 99, 111, 0.08); }
+html.ir-dark .scale-question-answers .checkbox-input:not(:checked) + .checkbox-label:hover { filter: brightness(1.25); }
+
+/* Attachment links: the theme accent instead of intra's fixed teal; the file icon readable. */
+html.ir-dark .attachment-name a { color: var(--ir-accent-soft); }
+html.ir-dark .attachment-name .icon-file { color: var(--ir-muted) !important; }
+
+/* Evaluation form: the project name in the title and the Finish button in the theme accent. Dark text
+   on the button, since bright accents (coalition greens, yellows) wash out white. */
+html.ir-dark .scale-section-infos h3 a { color: var(--ir-accent) !important; }
+html.ir-dark .scale-final-submit input.btn-primary {
+  background: var(--ir-accent) !important;
+  border-color: var(--ir-accent) !important;
+  color: var(--ir-bg) !important;
+  border-radius: 8px;
+}
+html.ir-dark .scale-final-submit input.btn-primary:hover { filter: brightness(1.1); }
+
+/* Evaluation form: the 0–5 rating slider. Its track matched the tray (invisible) and the knob went
+   dark under its dark number; a lighter track and a light knob, as on intra. */
+html.ir-dark .star-range + .rangeslider { background: var(--ir-surface-3) !important; }
+html.ir-dark .star-range + .rangeslider .rangeslider__handle {
+  background: var(--ir-text) !important;
+  border-color: transparent !important;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+}
+html.ir-dark .star-range + .rangeslider .rangeslider__handle::after { color: var(--ir-bg); }
+html.ir-dark input[type='range']:focus + .rangeslider .rangeslider__handle { box-shadow: 0 0 0 3px rgba(var(--ir-accent-rgb), 0.45); }
+
+/* Evaluation form: the picked flag. Intra marks it .active, which our dark .btn-default.active turns
+   into plain grey; it gets its own color solid instead, like the picked Yes/No. */
+html.ir-dark .flags-buttons .btn.on-active.active { color: #fff !important; border-color: transparent !important; }
+html.ir-dark .flags-buttons .btn.btn-success.on-active.active { background-color: rgb(92, 184, 92) !important; }
+html.ir-dark .flags-buttons .btn.btn-danger.on-active.active { background-color: rgb(216, 99, 111) !important; }
+html.ir-dark .flags-buttons .btn.on-active:not(.active):is(:hover, :focus) { filter: brightness(1.25); }
+html.ir-dark .flags-buttons .btn.btn-success.on-active:not(.active):is(:hover, :focus) { background-color: rgba(92, 184, 92, 0.1) !important; color: rgb(92, 184, 92) !important; }
+html.ir-dark .flags-buttons .btn.btn-danger.on-active:not(.active):is(:hover, :focus) { background-color: rgba(216, 99, 111, 0.1) !important; color: rgb(216, 99, 111) !important; }
