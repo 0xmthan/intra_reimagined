@@ -7,6 +7,10 @@
 // nobody waits on it: get() starts it and says it's pending (the route answers 202). A refresh that
 // fails isn't tried again for RETRY_MS: a stale list is served meanwhile, and with none at all get()
 // says it failed (the route answers 502) instead of pending forever.
+// Curriculum: both Common Cores live in cursus 21, so the only reliable split is the kickoff date
+// (cursus begin_at): a campus's students who started on or after its first new-curriculum kickoff
+// are on the new (Python) Common Core, earlier ones on the old (C/C++) one. Only campuses listed in
+// NEW_CURRICULUM_FROM are split; elsewhere curriculum is null.
 import type { FtApi } from './ft-api.ts';
 import type { Db, MilestoneStudent } from './db.ts';
 
@@ -19,8 +23,13 @@ const CURSUS = 21; // 42cursus
 const RANKS = [44, 45, 46, 47, 48, 49];
 /** Rank 06 (the optional and the main quest) and the "common-core" quest: done with the Common Core. */
 const DONE = [106, 141, 37];
+/** Campus id → its first new-curriculum kickoff (UTC day). */
+const NEW_CURRICULUM_FROM: Record<number, string> = {
+  49: '2026-01-05', // Istanbul
+};
 
 interface CursusUser {
+  begin_at: string | null;
   grade: string | null;
   level: number;
   blackholed_at: string | null;
@@ -75,6 +84,8 @@ export class CampusMilestones {
     if (!p) {
       p = (async () => {
         const now = Date.now();
+        const from = NEW_CURRICULUM_FROM[campusId];
+        const cutoff = from === undefined ? undefined : Date.parse(`${from}T00:00:00Z`);
         const cursusUsers = await this.#all<CursusUser>(
           `/v2/cursus/${CURSUS}/cursus_users?filter[campus_id]=${campusId}&filter[active]=true&sort=id`,
         );
@@ -93,11 +104,14 @@ export class CampusMilestones {
             if (set.has(u.login)) milestone = i + 1;
           });
           const transcended = done.has(u.login) || /transcend/i.test(c.grade ?? '');
+          const began = c.begin_at ? Date.parse(c.begin_at) : NaN;
+          const curriculum = cutoff === undefined || Number.isNaN(began) ? null : began >= cutoff ? 'new' : 'old';
           students.push({
             login: u.login,
             image: u.image?.versions?.small ?? u.image?.link ?? null,
             milestone: transcended ? RANKS.length : milestone,
             transcended,
+            curriculum,
             level: Math.round(c.level * 100) / 100,
           });
         }
