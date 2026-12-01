@@ -111,6 +111,9 @@ svg.rings.drag {
   fill: var(--ir-accent-hi);
   font-weight: 700;
 }
+svg.rings.far .st:not(.hit) text {
+  display: none;
+}
 .st.dim {
   opacity: 0.18;
 }

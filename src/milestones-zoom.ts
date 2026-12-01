@@ -2,15 +2,36 @@
 // pan, double-click to zoom in. A drag doesn't count as a click on a student.
 type Box = { x: number; y: number; w: number; h: number };
 const MAX = 12;
+const LOGIN_PX = 7; // .st text's font-size, in SVG units
+const MIN_PX = 6; // below this on screen, logins are hidden
 
 export function zoomPan(svg: SVGSVGElement, home: Box) {
   const vb = { ...home };
-  const apply = () => svg.setAttribute('viewBox', `${vb.x} ${vb.y} ${vb.w} ${vb.h}`);
-  const toSvg = (cx: number, cy: number) => {
-    const m = svg.getScreenCTM();
-    return m ? new DOMPoint(cx, cy).matrixTransform(m.inverse()) : new DOMPoint(0, 0);
+  let frame = 0;
+  // Wheel and pointer events come faster than frames, and redrawing the whole campus is costly: the
+  // viewBox is written at most once per frame.
+  const apply = () => {
+    frame ||= requestAnimationFrame(() => {
+      frame = 0;
+      svg.setAttribute('viewBox', `${vb.x} ${vb.y} ${vb.w} ${vb.h}`);
+      // Logins too small to read aren't drawn at all.
+      svg.classList.toggle('far', scale() * LOGIN_PX < MIN_PX);
+    });
   };
-  const scale = () => svg.getScreenCTM()?.a || 1;
+  // From `vb`, not the drawn viewBox, which can be a frame behind (preserveAspectRatio: meet).
+  const scale = () => {
+    const r = svg.getBoundingClientRect();
+    return Math.min(r.width / vb.w, r.height / vb.h) || 1;
+  };
+  const toSvg = (cx: number, cy: number) => {
+    const r = svg.getBoundingClientRect();
+    const s = scale();
+    return {
+      x: vb.x + (cx - r.left - (r.width - vb.w * s) / 2) / s,
+      y: vb.y + (cy - r.top - (r.height - vb.h * s) / 2) / s,
+    };
+  };
+  apply();
 
   /** Zooms by `f` (>1 = in), keeping the point under (cx, cy) in place. */
   const zoom = (f: number, cx: number, cy: number) => {

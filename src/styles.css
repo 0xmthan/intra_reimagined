@@ -572,7 +572,8 @@ html.ir-scroll-lock body {
 }
 
 /* ---------- Clusters icon + embedded clusters map (clusters.ts) ---------- */
-#ir-clusters-button svg {
+#ir-clusters-button svg,
+#ir-milestones-button svg {
   width: 27px;
   height: 27px;
 }
