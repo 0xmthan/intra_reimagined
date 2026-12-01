@@ -26,6 +26,9 @@
   border-radius: 8px;
   background: rgba(var(--ir-ink), 0.06);
 }
+.seg[hidden] {
+  display: none;
+}
 .seg button {
   height: 26px;
   padding: 0 10px;

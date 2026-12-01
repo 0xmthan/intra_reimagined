@@ -15,6 +15,10 @@ const ICON =
 const NAMES = ['Milestone 0', 'Milestone 1', 'Milestone 2', 'Milestone 3', 'Milestone 4', 'Milestone 5', 'Transcended'];
 type Curr = 'all' | 'new' | 'old';
 
+// The last list we got, kept in memory only (never written to disk: it's other students' data), so
+// reopening the window in the same tab shows it at once while the server is asked again.
+let last: { refreshedAt: number; students: MilestoneStudent[] } | undefined;
+
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
 /** Adds the Milestones icon to intra's main sidebar, after Clusters (or Projects). */
@@ -86,7 +90,12 @@ export function openMilestones() {
     close();
   };
   document.addEventListener('keydown', onKey, true);
-  void load(root, Date.now());
+  void open(root);
+}
+
+function open(root: ShadowRoot) {
+  if (last) mount(root, last.students);
+  void load(root, Date.now(), last?.refreshedAt);
 }
 
 function message(root: ShadowRoot, text: string, signIn = false) {
@@ -97,9 +106,16 @@ function message(root: ShadowRoot, text: string, signIn = false) {
 
 const WAIT_MS = 5 * 60_000; // how long we keep asking while the server's first load runs
 
-async function load(root: ShadowRoot, since: number) {
+/** Asks the server; `shown` is when the list already on screen (from memory) was made. */
+async function load(root: ShadowRoot, since: number, shown?: number) {
   const r = await fetchMilestones();
   if (!host) return;
+  if (r.state === 'ok') {
+    if (r.refreshedAt === shown) return; // what's on screen is current
+    last = { refreshedAt: r.refreshedAt, students: r.students };
+    return mount(root, r.students);
+  }
+  if (shown) return; // keep the list on screen rather than a message
   if (r.state === 'auth') return message(root, 'Sign in to see the campus by milestone.', true);
   if (r.state === 'error') return message(root, 'Couldn’t load milestones. Try again later.');
   if (r.state === 'pending') {
@@ -109,9 +125,7 @@ async function load(root: ShadowRoot, since: number) {
     message(root, `Gathering the campus’s students… the first load takes a minute or two${s ? ` (${s}s)` : ''}.`);
     // Quickly at first, then every 30s (the server's Retry-After).
     retry = setTimeout(() => void load(root, since), Math.min(30_000, 5_000 + waited / 4));
-    return;
   }
-  mount(root, r.students);
 }
 
 function mount(root: ShadowRoot, students: MilestoneStudent[]) {
@@ -119,8 +133,14 @@ function mount(root: ShadowRoot, students: MilestoneStudent[]) {
   const seg = root.querySelector<HTMLElement>('.seg')!;
   const input = root.querySelector('input')!;
   const count = root.querySelector('.count')!;
+  // Only offered once the server sends each student's curriculum; a remount keeps the choice.
   seg.hidden = !students.some((s) => s.curriculum);
-  let curr: Curr = 'all';
+  const pressed = seg.querySelector<HTMLElement>('[aria-pressed="true"]')?.dataset.c as Curr | undefined;
+  let curr: Curr = seg.hidden ? 'all' : (pressed ?? 'all');
+  const press = () => {
+    for (const x of seg.querySelectorAll('button')) x.setAttribute('aria-pressed', String(x.dataset.c === curr));
+  };
+  press();
   let view: ReturnType<typeof zoomPan> | undefined;
 
   const draw = () => {
@@ -172,15 +192,16 @@ function mount(root: ShadowRoot, students: MilestoneStudent[]) {
     }
   };
 
-  seg.addEventListener('click', (e) => {
+  // Properties, not listeners: a fresher list from the server mounts again over the one in memory.
+  seg.onclick = (e) => {
     const b = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-c]');
     if (!b || b.dataset.c === curr) return;
     curr = b.dataset.c as Curr;
-    for (const x of seg.querySelectorAll('button')) x.setAttribute('aria-pressed', String(x === b));
+    press();
     draw();
-  });
-  input.addEventListener('input', find);
-  input.addEventListener('keydown', (e) => e.key === 'Escape' && input.value && (e.stopPropagation(), (input.value = ''), find()));
+  };
+  input.oninput = find;
+  input.onkeydown = (e) => e.key === 'Escape' && input.value && (e.stopPropagation(), (input.value = ''), find());
   draw();
-  input.focus();
+  if (document.activeElement !== host) input.focus();
 }
