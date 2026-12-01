@@ -25,6 +25,7 @@ import { initSearchShortcut, setSidebarTools } from './topbar';
 import { tidySidebar } from './sidebar-links';
 import { isOwnProfilePath, myLogin, rememberLogin, rememberedLogin } from './me';
 import { addClustersButton, initEmbed, isEmbedFrame } from './clusters';
+import { addMilestonesButton } from './milestones';
 import { interceptSlotLinks, reworkSlotsPage } from './slots';
 import { initUserTooltips } from './user-tooltip';
 import { reworkAchievements } from './profile/achievements';
@@ -139,7 +140,10 @@ async function build(): Promise<'leaving' | void> {
   setSidebarTools(true);
   document.documentElement.classList.remove(TOOLS_PENDING);
   initSideMenu(); // intra's second sidebar column (projects pages) → a panel from the tools
-  if (NEEDS_LOGIN) initFriends();
+  if (NEEDS_LOGIN) {
+    initFriends();
+    addMilestonesButton(); // the rings need our server
+  }
   if (location.origin === V2_ORIGIN && isProfilePage()) {
     mountHero();
     layoutUserPage(); // others' /users/<login>: the home page's card layout
