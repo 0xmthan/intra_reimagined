@@ -7,6 +7,12 @@
 // nobody waits on it: get() starts it and says it's pending (the route answers 202). A refresh that
 // fails isn't tried again for RETRY_MS: a stale list is served meanwhile, and with none at all get()
 // says it failed (the route answers 502) instead of pending forever.
+// Curriculum: both Common Cores live in cursus 21 (and both start with libft), so it's read from what
+// a student does now, then from when they started: anyone registered in a project only the new
+// (Python) Common Core has is on it, whatever their kickoff (someone who came back after a blackhole
+// and restarted on it, say). Otherwise, at a campus in NEW_CURRICULUM_FROM, a kickoff (cursus
+// begin_at) on or after its first new-curriculum one means new, earlier means old (C/C++); at any
+// other campus it's unknown (null).
 import type { FtApi } from './ft-api.ts';
 import type { Db, MilestoneStudent } from './db.ts';
 
@@ -19,8 +25,15 @@ const CURSUS = 21; // 42cursus
 const RANKS = [44, 45, 46, 47, 48, 49];
 /** Rank 06 (the optional and the main quest) and the "common-core" quest: done with the Common Core. */
 const DONE = [106, 141, 37];
+/** Projects only the new Common Core has: 42next-born2beroot, 42next-push_swap, 42next-exam-rank-02, python-module-00. */
+const NEW_PROJECTS = [2686, 2687, 2708, 2690];
+/** Campus id → its first new-curriculum kickoff (UTC day). */
+const NEW_CURRICULUM_FROM: Record<number, string> = {
+  49: '2026-01-05', // Istanbul
+};
 
 interface CursusUser {
+  begin_at: string | null;
   grade: string | null;
   level: number;
   blackholed_at: string | null;
@@ -36,6 +49,10 @@ type Hit = { students: MilestoneStudent[]; refreshedAt: number };
 
 /** What get() has for a campus: the list, the first load still running, or it failed (until `retryAt`, ms). */
 export type MilestonesResult = ({ status: 'ready' } & Hit) | { status: 'pending' } | { status: 'failed'; retryAt: number };
+
+interface ProjectUser {
+  user: { login: string };
+}
 
 interface QuestUser {
   validated_at: string | null;
@@ -75,6 +92,8 @@ export class CampusMilestones {
     if (!p) {
       p = (async () => {
         const now = Date.now();
+        const from = NEW_CURRICULUM_FROM[campusId];
+        const cutoff = from === undefined ? undefined : Date.parse(`${from}T00:00:00Z`);
         const cursusUsers = await this.#all<CursusUser>(
           `/v2/cursus/${CURSUS}/cursus_users?filter[campus_id]=${campusId}&filter[active]=true&sort=id`,
         );
@@ -82,6 +101,11 @@ export class CampusMilestones {
         for (const id of RANKS) ranks.push(await this.#validated(campusId, id));
         const done = new Set<string>();
         for (const id of DONE) for (const l of await this.#validated(campusId, id)) done.add(l);
+        const onNew = new Set<string>();
+        for (const id of NEW_PROJECTS) {
+          const rows = await this.#all<ProjectUser>(`/v2/projects/${id}/projects_users?filter[campus]=${campusId}&sort=id`);
+          for (const r of rows) onNew.add(r.user.login);
+        }
 
         const students: MilestoneStudent[] = [];
         for (const c of cursusUsers) {
@@ -93,11 +117,20 @@ export class CampusMilestones {
             if (set.has(u.login)) milestone = i + 1;
           });
           const transcended = done.has(u.login) || /transcend/i.test(c.grade ?? '');
+          const began = c.begin_at ? Date.parse(c.begin_at) : NaN;
+          const curriculum = onNew.has(u.login)
+            ? 'new'
+            : cutoff === undefined || Number.isNaN(began)
+              ? null
+              : began >= cutoff
+                ? 'new'
+                : 'old';
           students.push({
             login: u.login,
             image: u.image?.versions?.small ?? u.image?.link ?? null,
             milestone: transcended ? RANKS.length : milestone,
             transcended,
+            curriculum,
             level: Math.round(c.level * 100) / 100,
           });
         }

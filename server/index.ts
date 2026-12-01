@@ -13,7 +13,7 @@
 //                                         outstanding flags they got, and who gave them (newest first)
 //   GET /v1/users/:login/family       →  patronage family tree: ancestors and descendants (family.ts)
 //   GET /v1/patronages                →  every patronage family at the viewer's campus (family.ts)
-//   GET /v1/milestones                →  { campusId, refreshedAt, students: [{ login, image, milestone, transcended, level }] }:
+//   GET /v1/milestones                →  { campusId, refreshedAt, students: [{ login, image, milestone, transcended, curriculum, level }] }:
 //                                     the viewer's campus's active (not blackholed) students by milestone (milestones.ts);
 //                                     202 { campusId, pending: true } while a campus's first load runs (Retry-After: 30);
 //                                     502 with Retry-After if it failed (tried again after 5 minutes)
