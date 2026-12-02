@@ -41,6 +41,7 @@ interface CursusUser {
     login: string;
     kind?: string;
     'active?'?: boolean;
+    'alumni?'?: boolean;
     image?: { link?: string | null; versions?: { small?: string | null } | null } | null;
   };
 }
@@ -116,7 +117,8 @@ export class CampusMilestones {
           ranks.forEach((set, i) => {
             if (set.has(u.login)) milestone = i + 1;
           });
-          const transcended = done.has(u.login) || /transcend/i.test(c.grade ?? '');
+          const alumni = u['alumni?'] === true;
+          const transcended = alumni || done.has(u.login) || /transcend/i.test(c.grade ?? '');
           const began = c.begin_at ? Date.parse(c.begin_at) : NaN;
           const curriculum = onNew.has(u.login)
             ? 'new'
@@ -130,6 +132,7 @@ export class CampusMilestones {
             image: u.image?.versions?.small ?? u.image?.link ?? null,
             milestone: transcended ? RANKS.length : milestone,
             transcended,
+            alumni,
             curriculum,
             level: Math.round(c.level * 100) / 100,
           });

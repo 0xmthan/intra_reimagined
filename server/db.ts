@@ -54,6 +54,8 @@ export interface MilestoneStudent {
   milestone: number;
   /** Done with the Common Core (rank 06 or the Common Core quest validated, or graded Transcender). */
   transcended: boolean;
+  /** An alumnus: done and past their alumni date (42's `alumni?`); transcended too. */
+  alumni?: boolean;
   /** 'new' (Python) or 'old' (C/C++) Common Core: from new-only projects, else kickoff date; null if unknown. */
   curriculum: 'new' | 'old' | null;
   level: number;
