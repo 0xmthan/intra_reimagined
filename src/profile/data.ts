@@ -918,3 +918,53 @@ export async function uploadCommentImage(file: Blob): Promise<{ url: string } | 
 
 /** Images in comments are shown only from our own server. */
 export const isCommentImage = (url: string) => !!IR_API && url.startsWith(`${IR_API}/comment-images/`) && COMMENT_IMAGE_PATH.test(url.slice(IR_API.length));
+
+// ---------- the campus's students by milestone (server: /v1/milestones) ----------
+
+export interface MilestoneStudent {
+  login: string;
+  /** Their small photo (intra's CDN), or null. */
+  image: string | null;
+  /** 0–5, or 6 once transcended. */
+  milestone: number;
+  transcended: boolean;
+  /** 'new' (Python) or 'old' (C/C++) Common Core; null/undefined when the server can't tell. */
+  curriculum?: 'new' | 'old' | null;
+  level: number;
+}
+
+export type Milestones =
+  | { state: 'ok'; refreshedAt: number; students: MilestoneStudent[] }
+  | { state: 'pending' } // the server's first load for this campus is still running
+  | { state: 'auth' }
+  | { state: 'error' };
+
+const IMG = /^https:\/\/cdn\.intra\.42\.fr\//;
+
+/** Your campus's active students by milestone, as the server last saw them (refreshed every few hours). */
+export async function fetchMilestones(): Promise<Milestones> {
+  if (!IR_API) return { state: 'error' };
+  const j = await irGet<{ pending?: unknown; refreshedAt?: unknown; students?: unknown }>('/v1/milestones', 'no-cache');
+  if (j === 'auth') return { state: 'auth' };
+  if (!j) return { state: 'error' };
+  if (j.pending === true) return { state: 'pending' };
+  if (!Array.isArray(j.students)) return { state: 'error' };
+  const students = (j.students as Record<string, unknown>[]).flatMap((s): MilestoneStudent[] => {
+    const login = typeof s.login === 'string' ? s.login : '';
+    const milestone = Number(s.milestone);
+    if (!LOGIN_RE.test(login) || !Number.isInteger(milestone) || milestone < 0 || milestone > 6) return [];
+    const curriculum = s.curriculum === 'new' || s.curriculum === 'old' ? s.curriculum : null;
+    return [
+      {
+        login,
+        image: typeof s.image === 'string' && IMG.test(s.image) ? s.image : null,
+        milestone,
+        transcended: s.transcended === true || milestone === 6,
+        curriculum,
+        level: Number(s.level) || 0,
+      },
+    ];
+  });
+  const at = typeof j.refreshedAt === 'string' || typeof j.refreshedAt === 'number' ? new Date(j.refreshedAt).getTime() : NaN;
+  return { state: 'ok', refreshedAt: Number.isNaN(at) ? Date.now() : at, students };
+}
