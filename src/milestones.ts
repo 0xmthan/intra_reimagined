@@ -109,7 +109,7 @@ const WAIT_MS = 5 * 60_000; // how long we keep asking while the server's first 
 /** Asks the server; `shown` is when the list already on screen (from memory) was made. */
 async function load(root: ShadowRoot, since: number, shown?: number) {
   const r = await fetchMilestones();
-  if (!host) return;
+  if (root.host !== host) return; // closed, or closed and reopened: this window is gone
   if (r.state === 'ok') {
     if (r.refreshedAt === shown) return; // what's on screen is current
     last = { refreshedAt: r.refreshedAt, students: r.students };

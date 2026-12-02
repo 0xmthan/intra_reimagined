@@ -93,7 +93,10 @@ export function zoomPan(svg: SVGSVGElement, home: Box) {
   });
   const up = (e: PointerEvent) => {
     ptrs.delete(e.pointerId);
-    if (!ptrs.size) svg.classList.remove('drag');
+    if (ptrs.size) return;
+    svg.classList.remove('drag');
+    // The click that ends this drag comes right after; a later one (Enter on a link) is a real click.
+    setTimeout(() => (moved = 0));
   };
   svg.addEventListener('pointerup', up);
   svg.addEventListener('pointercancel', up);
