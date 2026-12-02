@@ -7,14 +7,14 @@
 //                                                        evals: [{ project, slug, at, you, team, scaleTeam }] } }
 //   GET /v1/users/:login/logtime      →  { login, sessions: [[startMs, endMs|null], …], syncedAt }: all-time logtime (logtime.ts)
 //   GET /v1/users/:login/events       →  { campusId, events: [{ id, name, kind, location, begin, end, subscribers, max }] }: every event at their campus (events.ts)
-//   GET /v1/events/:id/users          →  { id, users: [{ login, name, image, coalition: { name, color } | null }] }:
-//                                     who's subscribed to an event, with their coalition at the viewer's campus (coalitions.ts)
+//   GET /v1/events/:id/users          →  { id, users: [{ login, name, image, coalition: { name, color, piscine? } | null }] }:
+//                                     who's subscribed to an event, with their coalition (coalitions.ts)
 //   GET /v1/events/:id/feedbacks      →  { id, feedbacks: [{ login, rating, comment, at, details: { kind: 0–4 } }] }: its feedback
 //   GET /v1/users/:login/outstanding  →  { login, projects: { "<slug>": n }, givers: { "<slug>": [login…] }, refreshedAt }:
 //                                         outstanding flags they got, and who gave them (newest first)
 //   GET /v1/users/:login/family       →  patronage family tree: ancestors and descendants (family.ts)
 //   GET /v1/patronages                →  every patronage family at the viewer's campus (family.ts)
-//   GET /v1/milestones                →  { campusId, refreshedAt, students: [{ login, image, milestone, transcended, alumni, curriculum, level }] }:
+//   GET /v1/milestones                →  { campusId, refreshedAt, students: [{ login, image, milestone, transcended, alumni, alumnizedAt, curriculum, level }] }:
 //                                     the viewer's campus's active (not blackholed) students by milestone (milestones.ts);
 //                                     202 { campusId, pending: true } while a campus's first load runs (Retry-After: 30);
 //                                     502 with Retry-After if it failed (tried again after 5 minutes)
@@ -582,15 +582,16 @@ const server = createServer(async (req, res) => {
       const id = Number(em[1]);
       if (em[2] === 'feedbacks') return send(res, 200, { id, feedbacks: await campusEvents.feedbacks(id) }, { 'Cache-Control': 'private, max-age=300' });
       const users = await campusEvents.users(id);
-      // Coalitions from the viewer's campus; while its first load runs there are none, and the
-      // answer isn't cached so the next look gets them.
+      // Coalitions from the viewer's campus, and others' looked up behind; until all are known (the
+      // campus's first load, someone from elsewhere) the answer isn't cached, so the next look gets more.
       const campusId = (await getPiscine(me))?.campusId;
-      const coalitions = campusId ? campusCoalitions.of(campusId, users.map((u) => u.login)) : {};
+      const found = campusId ? campusCoalitions.of(campusId, users.map((u) => u.login)) : null;
+      const coalitions = found?.coalitions;
       return send(
         res,
         200,
         { id, users: users.map((u) => ({ ...u, coalition: coalitions?.[u.login] ?? null })) },
-        { 'Cache-Control': coalitions ? 'private, max-age=300' : 'no-store' },
+        { 'Cache-Control': found?.complete ? 'private, max-age=300' : 'no-store' },
       );
     } catch (e) {
       if (e instanceof FtApiError && e.status === 404) return send(res, 404, { error: 'unknown event' });

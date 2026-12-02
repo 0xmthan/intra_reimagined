@@ -56,6 +56,8 @@ export interface MilestoneStudent {
   transcended: boolean;
   /** An alumnus: done and past their alumni date (42's `alumni?`); transcended too. */
   alumni?: boolean;
+  /** When they became an alumnus (ms), if 42 says. */
+  alumnizedAt?: number | null;
   /** 'new' (Python) or 'old' (C/C++) Common Core: from new-only projects, else kickoff date; null if unknown. */
   curriculum: 'new' | 'old' | null;
   level: number;

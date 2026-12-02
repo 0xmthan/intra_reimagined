@@ -42,6 +42,7 @@ interface CursusUser {
     kind?: string;
     'active?'?: boolean;
     'alumni?'?: boolean;
+    alumnized_at?: string | null;
     image?: { link?: string | null; versions?: { small?: string | null } | null } | null;
   };
 }
@@ -133,6 +134,7 @@ export class CampusMilestones {
             milestone: transcended ? RANKS.length : milestone,
             transcended,
             alumni,
+            alumnizedAt: alumni && u.alumnized_at ? Date.parse(u.alumnized_at) || null : null,
             curriculum,
             level: Math.round(c.level * 100) / 100,
           });
