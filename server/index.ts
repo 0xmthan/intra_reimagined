@@ -7,7 +7,8 @@
 //                                                        evals: [{ project, slug, at, you, team, scaleTeam }] } }
 //   GET /v1/users/:login/logtime      →  { login, sessions: [[startMs, endMs|null], …], syncedAt }: all-time logtime (logtime.ts)
 //   GET /v1/users/:login/events       →  { campusId, events: [{ id, name, kind, location, begin, end, subscribers, max }] }: every event at their campus (events.ts)
-//   GET /v1/events/:id/users          →  { id, users: [{ login, name, image }] }: who's subscribed to an event
+//   GET /v1/events/:id/users          →  { id, users: [{ login, name, image, coalition: { name, color } | null }] }:
+//                                     who's subscribed to an event, with their coalition at the viewer's campus (coalitions.ts)
 //   GET /v1/events/:id/feedbacks      →  { id, feedbacks: [{ login, rating, comment, at, details: { kind: 0–4 } }] }: its feedback
 //   GET /v1/users/:login/outstanding  →  { login, projects: { "<slug>": n }, givers: { "<slug>": [login…] }, refreshedAt }:
 //                                         outstanding flags they got, and who gave them (newest first)
@@ -55,6 +56,7 @@ import { OutstandingService } from './outstanding.ts';
 import { CampusMembers } from './campus.ts';
 import { CampusMilestones } from './milestones.ts';
 import { CampusEvents } from './events.ts';
+import { CampusCoalitions } from './coalitions.ts';
 import { CommentService, IMAGE_DIR, isCommentRoute } from './comments.ts';
 
 // Theme choices the extension offers (src/theme.ts MODES / ACCENTS).
@@ -110,6 +112,7 @@ const family = new FamilyService(api, db);
 const campusMembers = new CampusMembers(api, db);
 const campusMilestones = new CampusMilestones(api, db);
 const campusEvents = new CampusEvents(api);
+const campusCoalitions = new CampusCoalitions(api);
 // ADMIN_LOGINS (comma-separated) can delete anyone's comment; everyone else only their own.
 const admins = (process.env.ADMIN_LOGINS ?? '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
 const comments = db ? new CommentService(api, db, evals, admins, send) : undefined;
@@ -578,7 +581,17 @@ const server = createServer(async (req, res) => {
     try {
       const id = Number(em[1]);
       if (em[2] === 'feedbacks') return send(res, 200, { id, feedbacks: await campusEvents.feedbacks(id) }, { 'Cache-Control': 'private, max-age=300' });
-      return send(res, 200, { id, users: await campusEvents.users(id) }, { 'Cache-Control': 'private, max-age=300' });
+      const users = await campusEvents.users(id);
+      // Coalitions from the viewer's campus; while its first load runs there are none, and the
+      // answer isn't cached so the next look gets them.
+      const campusId = (await getPiscine(me))?.campusId;
+      const coalitions = campusId ? campusCoalitions.of(campusId, users.map((u) => u.login)) : {};
+      return send(
+        res,
+        200,
+        { id, users: users.map((u) => ({ ...u, coalition: coalitions?.[u.login] ?? null })) },
+        { 'Cache-Control': coalitions ? 'private, max-age=300' : 'no-store' },
+      );
     } catch (e) {
       if (e instanceof FtApiError && e.status === 404) return send(res, 404, { error: 'unknown event' });
       console.error(e);

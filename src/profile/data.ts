@@ -412,8 +412,17 @@ export interface EventUser {
   login: string;
   name: string;
   image?: string;
+  /** Their coalition at the viewer's campus, when the server knows it. */
+  coalition?: { name: string; color: string };
 }
 const eventUsers = new Map<number, Promise<EventUser[] | undefined>>();
+
+const eventCoalition = (c: unknown): EventUser['coalition'] => {
+  const o = c as { name?: unknown; color?: unknown } | null;
+  return o && typeof o.name === 'string' && typeof o.color === 'string' && /^#[0-9a-f]{6}$/i.test(o.color)
+    ? { name: o.name.slice(0, 40), color: o.color }
+    : undefined;
+};
 
 /** Who's subscribed to an event (once per page load; a failed fetch is tried again next time). */
 export function fetchEventUsers(id: number): Promise<EventUser[] | undefined> {
@@ -429,6 +438,7 @@ export function fetchEventUsers(id: number): Promise<EventUser[] | undefined> {
           login: u.login as string,
           name: typeof u.name === 'string' ? u.name : (u.login as string),
           image: typeof u.image === 'string' && CDN_IMAGE.test(u.image) ? u.image : undefined,
+          coalition: eventCoalition(u.coalition),
         }));
     })();
     p.then((v) => v || eventUsers.delete(id));
