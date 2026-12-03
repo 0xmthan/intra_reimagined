@@ -12,6 +12,7 @@ import { setupMilestonesWindow } from './milestones-window';
 
 const BUTTON_ID = 'ir-milestones-button';
 const HOST_ID = 'ir-milestones';
+const HASH = '#milestones'; // in the address while the window is open: a refresh or a shared link reopens it
 const ICON =
   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4"><circle cx="12" cy="17" r="3"/><circle cx="12" cy="14" r="6"/><circle cx="12" cy="11.5" r="8.5"/></svg>';
 const NAMES = ['Milestone 0', 'Milestone 1', 'Milestone 2', 'Milestone 3', 'Milestone 4', 'Milestone 5', 'Milestone 6', 'Transcended', 'Alumni'];
@@ -44,6 +45,10 @@ export function addMilestonesButton() {
     e.preventDefault();
     openMilestones();
   });
+  // Back closes it, Forward reopens it.
+  const sync = () => (location.hash === HASH ? openMilestones() : host && close());
+  window.addEventListener('hashchange', sync);
+  sync();
 }
 
 let host: HTMLElement | undefined;
@@ -51,8 +56,13 @@ let onKey: ((e: KeyboardEvent) => void) | undefined;
 let retry: ReturnType<typeof setTimeout> | undefined;
 let began: number | undefined; // when this window first showed the rings (the opening zoom)
 let disposeWindow: (() => void) | undefined;
+let hashBefore = ''; // put back on closing
+
+// Not location.hash = …: that would fire hashchange, which the settings page listens to as well.
+const address = (hash: string) => location.pathname + location.search + hash;
 
 function close() {
+  if (location.hash === HASH) history.replaceState(history.state, '', address(hashBefore));
   disposeWindow?.();
   disposeWindow = undefined;
   host?.remove();
@@ -65,6 +75,8 @@ function close() {
 
 export function openMilestones() {
   if (host) return;
+  hashBefore = location.hash === HASH ? '' : location.hash;
+  if (location.hash !== HASH) history.pushState(history.state, '', address(HASH));
   host = document.createElement('div');
   host.id = HOST_ID;
   const root = host.attachShadow({ mode: 'open' });
