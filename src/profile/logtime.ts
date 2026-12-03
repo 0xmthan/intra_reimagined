@@ -5,9 +5,10 @@
 // back through the whole history) or Calendar (every month as a calendar with its dates, side by side,
 // newest on the right, scrolling back the same way).
 // Data: every session from our server (all time, server/logtime.ts), split into local days; without
-// it, intra's locations_stats (only the last ~4 months). The calendar also marks days with campus
-// events (logtime-events.ts). Built with DOM APIs in a shadow root
-// inside the card; intra's own calendar is hidden.
+// it, intra's locations_stats (only the last ~4 months). Today always comes from locations_stats when
+// it has any: 42's API (so our server) is late with a session that just started. The calendar
+// also marks days with campus events (logtime-events.ts). Built with DOM APIs in a shadow root inside
+// the card; intra's own calendar is hidden.
 import { myLogin } from '../me';
 import { fetchCampusEvents, fetchLogtimeSessions } from './data';
 import { attachEvents, markEvents, setCardEvents } from './logtime-events';
@@ -70,6 +71,7 @@ async function fetchDays(login: string): Promise<Day[] | undefined> {
     const res = await fetch(`https://translate.intra.42.fr/users/${encodeURIComponent(login)}/locations_stats.json`, {
       credentials: 'include',
       headers: { Accept: 'application/json' },
+      signal: AbortSignal.timeout(10_000), // the all-time card waits for today's hours from here
     });
     if (!res.ok) return undefined;
     const stats = (await res.json()) as Record<string, string>;
@@ -80,6 +82,13 @@ async function fetchDays(login: string): Promise<Day[] | undefined> {
   } catch {
     return undefined;
   }
+}
+
+/** `days` with today's hours from intra's own stats, when they have any (both lists end today). */
+function withIntraToday(days: Day[], recent: Day[] | undefined): Day[] {
+  const today = recent?.at(-1);
+  if (!today?.hours) return days;
+  return days.map((d) => (d.date.getTime() === today.date.getTime() ? today : d));
 }
 
 function summarize(days: Day[]) {
@@ -217,10 +226,11 @@ export async function reworkLogtime(
   });
   // All time from our server when it answers quickly; otherwise intra's last four months first,
   // swapped for the whole history once it arrives (a first sync of a long history takes a while).
-  const all = fetchAllDays(login);
+  const intra = fetchDays(login);
+  const all = fetchAllDays(login).then(async (days) => days && withIntraToday(days, await intra));
   const quick = await Promise.race([all, new Promise<'slow'>((r) => setTimeout(r, 1200, 'slow'))]);
   if (quick && quick !== 'slow') return render(card, login, quick, true);
-  const recent = await fetchDays(login);
+  const recent = await intra;
   if (recent?.length) render(card, login, recent, false);
   if (quick === 'slow') {
     const days = await all;
