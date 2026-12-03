@@ -611,8 +611,10 @@ button.icon-btn {
   background: rgba(255, 255, 255, 0.06);
 }
 
-.evbar .pass {
-  background: var(--done);
+/* Green whatever the accent (a red coalition's would look like the failed ones), and not Slytherin's. */
+.evbar .pass,
+.evlegend i.pass {
+  background: #3fbf8f;
 }
 
 .evbar .fail {
@@ -701,10 +703,6 @@ a.tg-row:hover {
   margin-right: 6px;
   border-radius: 50%;
   vertical-align: 1px;
-}
-
-.evlegend i.pass {
-  background: var(--done);
 }
 
 .evlegend i.fail {

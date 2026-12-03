@@ -1562,7 +1562,7 @@ html.ir-no-topbar #ir-logo { z-index: 1001 !important; }
 .ir-ach-count b { font-size: 22px; font-weight: 600; color: var(--ir-text); margin-right: 2px; }
 .ir-ach-pct { grid-column: 3; font-size: 12px; color: var(--ir-muted); }
 .ir-ach-bar { grid-column: 1 / -1; height: 6px; border-radius: 3px; background: rgba(var(--ir-ink), 0.07); overflow: hidden; }
-.ir-ach-bar > i { display: block; height: 100%; border-radius: 3px; background: linear-gradient(90deg, var(--ir-accent), #3ddc84); }
+.ir-ach-bar > i { display: block; height: 100%; border-radius: 3px; background: var(--ir-accent); }
 .ir-ach-tiers { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 4px 14px; padding-left: 2px; font-size: 12px; color: var(--ir-muted); }
 .ir-ach-tiers b { font-weight: 600; color: var(--ir-text); }
 .ir-tier { display: inline-flex; align-items: center; gap: 5px; }
