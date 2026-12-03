@@ -26,7 +26,7 @@
   border-radius: 8px;
   background: rgba(var(--ir-ink), 0.06);
 }
-.seg[hidden] {
+.seg button[hidden] {
   display: none;
 }
 .seg button {
@@ -75,6 +75,16 @@ svg.rings.drag {
   fill: none;
   stroke: rgba(var(--ir-accent-rgb), 0.35);
   stroke-dasharray: 6 8;
+}
+/* Alumni float outside the rings, quieter than transcenders. */
+.st.al circle {
+  stroke: rgba(var(--ir-accent-rgb), 0.45);
+  stroke-width: 1;
+}
+.band.pisc {
+  fill: rgba(var(--ir-ink), 0.03);
+  stroke: rgba(var(--ir-ink), 0.1);
+  stroke-linejoin: round;
 }
 .label {
   fill: var(--ir-muted);

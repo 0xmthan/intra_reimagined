@@ -4,6 +4,11 @@ type Box = { x: number; y: number; w: number; h: number };
 const MAX = 12;
 const LOGIN_PX = 7; // .st text's font-size, in SVG units
 const MIN_PX = 6; // below this on screen, logins are hidden
+// The opening: close on you, held a moment, then out until the people around you show (px per SVG unit).
+const NEAR = 4;
+const AROUND = 1.4;
+const HOLD_MS = 500;
+const OUT_MS = 1100;
 
 export function zoomPan(svg: SVGSVGElement, home: Box) {
   const vb = { ...home };
@@ -33,6 +38,9 @@ export function zoomPan(svg: SVGSVGElement, home: Box) {
   };
   apply();
 
+  let opening = 0;
+  const stop = () => cancelAnimationFrame(opening);
+
   /** Zooms by `f` (>1 = in), keeping the point under (cx, cy) in place. */
   const zoom = (f: number, cx: number, cy: number) => {
     const w = Math.min(home.w * 1.2, Math.max(home.w / MAX, vb.w / f));
@@ -49,17 +57,19 @@ export function zoomPan(svg: SVGSVGElement, home: Box) {
     'wheel',
     (e) => {
       e.preventDefault();
+      stop();
       const d = e.deltaY * (e.deltaMode === 1 ? 16 : 1);
       zoom(Math.exp(-d * 0.0015), e.clientX, e.clientY);
     },
     { passive: false },
   );
-  svg.addEventListener('dblclick', (e) => zoom(2, e.clientX, e.clientY));
+  svg.addEventListener('dblclick', (e) => (stop(), zoom(2, e.clientX, e.clientY)));
 
   const ptrs = new Map<number, { x: number; y: number }>();
   let moved = 0;
   let pinch = 0;
   svg.addEventListener('pointerdown', (e) => {
+    stop();
     ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (ptrs.size === 1) moved = 0;
     if (ptrs.size === 2) {
@@ -104,8 +114,30 @@ export function zoomPan(svg: SVGSVGElement, home: Box) {
   svg.addEventListener('click', (e) => moved > 4 && (e.preventDefault(), e.stopPropagation()), true);
 
   return {
+    /** The opening on (x, y), as far along as it is since `began` (performance.now()): a redraw carries on. */
+    open(x: number, y: number, began: number) {
+      const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const fit = scale();
+      const max = fit * MAX;
+      const near = Math.min(max, Math.max(fit, NEAR));
+      const around = Math.min(max, Math.max(fit, AROUND));
+      const step = () => {
+        if (!svg.isConnected) return;
+        const t = still ? 1 : Math.min(1, Math.max(0, (performance.now() - began - HOLD_MS) / OUT_MS));
+        const ease = t * t * (3 - 2 * t);
+        const k = fit / (near * (around / near) ** ease);
+        vb.w = home.w * k;
+        vb.h = home.h * k;
+        vb.x = x - vb.w / 2;
+        vb.y = y - vb.h / 2;
+        apply();
+        if (t < 1) opening = requestAnimationFrame(step);
+      };
+      step();
+    },
     /** Centres the view on (x, y), zoomed in enough to read logins. */
     focus(x: number, y: number) {
+      stop();
       const w = Math.min(vb.w, Math.max(home.w / MAX, 500));
       vb.h *= w / vb.w;
       vb.w = w;
