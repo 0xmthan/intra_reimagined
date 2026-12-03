@@ -1001,7 +1001,8 @@ html body .row.ir-home-grid > [data-ir-card] > .container-inner-item.boxed { bac
 
 /* Real evaluations coming up: the strip grows to list them under its first line (like opened
    reviews do), each on its own line, with the reviews toggle below them. */
-.ir-home-grid > [data-ir-card='evals']:not([data-empty]) .overflowable-item > .project-item,
+/* (Inside #collapseEvaluations when intra has it: display: contents, so they're still the strip's items.) */
+.ir-home-grid > [data-ir-card='evals']:not([data-empty]) :is(.overflowable-item, #collapseEvaluations) > .project-item,
 .ir-home-grid > [data-ir-card='evals']:not([data-empty]) #ir-patronage-reviews { flex-basis: 100%; }
 
 /* Reviews opened: keep the title and Manage slots on the strip's first line. */
@@ -2049,6 +2050,9 @@ html[data-ir-mode='light'] :is(.ir-agenda .event-item, #smartModal) {
 #smartModal .ir-event-coals { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: -4px 0 12px; font-size: 12px; color: var(--ir-muted); }
 #smartModal .ir-event-coal { display: inline-flex; align-items: center; gap: 6px; }
 #smartModal .ir-event-coal::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--coal); }
+/* Piscine coalitions: a dashed ring (and a hollow dot in the legend). */
+#smartModal .ir-event-coal.pisc::before { box-sizing: border-box; background: none; border: 2px solid var(--coal); }
+#smartModal .ir-event-sub-face.coal.pisc { box-shadow: none; outline: 2px dashed var(--coal); outline-offset: 0; }
 #smartModal .ir-event-sub-face.coal { box-shadow: 0 0 0 2px var(--coal); }
 #smartModal a.ir-event-sub:hover .ir-event-sub-face.coal { box-shadow: 0 0 0 2px var(--coal), 0 0 0 4px rgba(var(--ir-ink), 0.15); }
 #smartModal .ir-event-sub-login { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11.5px; line-height: 1.2; }

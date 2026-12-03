@@ -289,17 +289,17 @@ function subscriberList(e: PanelInfo) {
     if (!users.length) return box.remove();
     head.lastElementChild!.textContent = e.max ? `${users.length} / ${e.max}` : String(users.length);
     // A legend of the coalitions present: colour, name, and how many, most first.
-    const coals = new Map<string, { color: string; n: number }>();
+    const coals = new Map<string, { color: string; piscine: boolean; n: number }>();
     for (const u of users) {
       if (!u.coalition) continue;
-      const c = coals.get(u.coalition.name) ?? { color: u.coalition.color, n: 0 };
+      const c = coals.get(u.coalition.name) ?? { color: u.coalition.color, piscine: u.coalition.piscine, n: 0 };
       c.n++;
       coals.set(u.coalition.name, c);
     }
     if (coals.size) {
       const legend = el('div', 'ir-event-coals');
       for (const [name, c] of [...coals].sort((a, b) => b[1].n - a[1].n)) {
-        const item = el('span', 'ir-event-coal', `${name} ${c.n}`);
+        const item = el('span', `ir-event-coal${c.piscine ? ' pisc' : ''}`, `${name} ${c.n}`);
         item.style.setProperty('--coal', c.color);
         legend.append(item);
       }
@@ -321,6 +321,7 @@ function subscriberList(e: PanelInfo) {
         // Their coalition: a ring in its colour (named in the legend above).
         if (u.coalition) {
           face.classList.add('coal');
+          if (u.coalition.piscine) face.classList.add('pisc');
           face.style.setProperty('--coal', u.coalition.color);
           a.setAttribute('aria-label', `${u.login}, ${u.coalition.name}`);
         }

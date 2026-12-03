@@ -7,8 +7,10 @@ import { SLOTS_CHANGED } from '../slots';
 
 const SECTION_ID = 'ir-patronage-reviews';
 
+// "You are ready to review your patronage with …", "mtaheri has to review their patronage with …" (the
+// other side's turn: no report link, only the profile's).
 const isPatronageReview = (item: Element) =>
-  !!item.querySelector('a[href*="/patronages_reports/"]') || /review your patronage/i.test(item.textContent ?? '');
+  !!item.querySelector('a[href*="/patronages_reports/"]') || /review (your|their) patronage/i.test(item.textContent ?? '');
 
 export function tidyEvaluations() {
   const card = [...document.querySelectorAll<HTMLElement>('.container-inner-item')].find(
