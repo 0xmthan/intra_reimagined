@@ -48,12 +48,14 @@ export interface MilestoneStudent {
   login: string;
   image: string | null;
   /**
-   * 0–6: one past the highest Common Core rank they validated (rank 00 is optional, so a skipped
+   * -1 for pisciners; 0–6: one past the highest Common Core rank they validated (rank 00 is optional, so a skipped
    * rank below it doesn't hold them back); 6 when transcended.
    */
   milestone: number;
   /** Done with the Common Core (rank 06 or the Common Core quest validated, or graded Transcender). */
   transcended: boolean;
+  /** In the C Piscine now (milestone -1). */
+  piscine?: boolean;
   /** An alumnus: done and past their alumni date (42's `alumni?`); transcended too. */
   alumni?: boolean;
   /** When they became an alumnus (ms), if 42 says. */

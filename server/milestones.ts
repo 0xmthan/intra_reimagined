@@ -21,6 +21,7 @@ const MAX_PAGES = 50;
 const STALE_MS = 6 * 3_600_000;
 export const MILESTONES_RETRY_MS = 5 * 60_000; // after a failed refresh, before the next try
 const CURSUS = 21; // 42cursus
+const PISCINE = 9; // C Piscine: the ones in it now are shown below milestone 0
 /** Quest ids of Common Core ranks 00–05 (cursus 21). */
 const RANKS = [44, 45, 46, 47, 48, 49];
 /** Rank 06 (the optional and the main quest) and the "common-core" quest: done with the Common Core. */
@@ -136,6 +137,25 @@ export class CampusMilestones {
             alumni,
             alumnizedAt: alumni && u.alumnized_at ? Date.parse(u.alumnized_at) || null : null,
             curriculum,
+            level: Math.round(c.level * 100) / 100,
+          });
+        }
+        // Pisciners now (active in the C Piscine, not yet in 42cursus): milestone -1, which clients
+        // that don't know them drop.
+        const inCursus = new Set(students.map((s) => s.login));
+        const pisciners = await this.#all<CursusUser>(
+          `/v2/cursus/${PISCINE}/cursus_users?filter[campus_id]=${campusId}&filter[active]=true&sort=id`,
+        );
+        for (const c of pisciners) {
+          const u = c.user;
+          if (u.kind !== 'student' || u['active?'] === false || inCursus.has(u.login)) continue;
+          students.push({
+            login: u.login,
+            image: u.image?.versions?.small ?? u.image?.link ?? null,
+            milestone: -1,
+            transcended: false,
+            piscine: true,
+            curriculum: null,
             level: Math.round(c.level * 100) / 100,
           });
         }
