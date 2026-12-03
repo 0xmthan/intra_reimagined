@@ -413,14 +413,14 @@ export interface EventUser {
   name: string;
   image?: string;
   /** Their coalition at the viewer's campus, when the server knows it. */
-  coalition?: { name: string; color: string };
+  coalition?: { name: string; color: string; piscine: boolean };
 }
 const eventUsers = new Map<number, Promise<EventUser[] | undefined>>();
 
 const eventCoalition = (c: unknown): EventUser['coalition'] => {
-  const o = c as { name?: unknown; color?: unknown } | null;
+  const o = c as { name?: unknown; color?: unknown; piscine?: unknown } | null;
   return o && typeof o.name === 'string' && typeof o.color === 'string' && /^#[0-9a-f]{6}$/i.test(o.color)
-    ? { name: o.name.slice(0, 40), color: o.color }
+    ? { name: o.name.slice(0, 40), color: o.color, piscine: o.piscine === true }
     : undefined;
 };
 
@@ -935,9 +935,15 @@ export interface MilestoneStudent {
   login: string;
   /** Their small photo (intra's CDN), or null. */
   image: string | null;
-  /** 0–5, or 6 once transcended. */
+  /** 0–6: the one they're on (one past their highest validated rank); 6 also for transcenders. */
   milestone: number;
   transcended: boolean;
+  /** In the C Piscine now (milestone -1): drawn in a funnel under milestone 0. */
+  piscine: boolean;
+  /** An alumnus (past transcended): drawn outside the transcenders. */
+  alumni: boolean;
+  /** When they became an alumnus (ms), if known. */
+  alumnizedAt: number | null;
   /** 'new' (Python) or 'old' (C/C++) Common Core; null/undefined when the server can't tell. */
   curriculum?: 'new' | 'old' | null;
   level: number;
@@ -951,6 +957,20 @@ export type Milestones =
 
 const IMG = /^https:\/\/cdn\.intra\.42\.fr\//;
 
+/** A student's hover card from 42's API, for those intra refuses to show (pisciners). */
+export async function fetchUserCard(login: string) {
+  if (!IR_API) return undefined;
+  const j = await irGet<Record<string, unknown>>(`/v1/users/${encodeURIComponent(login)}/card`);
+  if (!j || j === 'auth' || typeof j.login !== 'string') return undefined;
+  return {
+    login: j.login,
+    name: typeof j.name === 'string' ? j.name : j.login,
+    image: typeof j.image === 'string' && IMG.test(j.image) ? j.image : undefined,
+    location: typeof j.location === 'string' ? j.location : undefined,
+    groups: Array.isArray(j.groups) ? j.groups.filter((g) => typeof g === 'string') : [],
+  };
+}
+
 /** Your campus's active students by milestone, as the server last saw them (refreshed every few hours). */
 export async function fetchMilestones(): Promise<Milestones> {
   if (!IR_API) return { state: 'error' };
@@ -962,14 +982,18 @@ export async function fetchMilestones(): Promise<Milestones> {
   const students = (j.students as Record<string, unknown>[]).flatMap((s): MilestoneStudent[] => {
     const login = typeof s.login === 'string' ? s.login : '';
     const milestone = Number(s.milestone);
-    if (!LOGIN_RE.test(login) || !Number.isInteger(milestone) || milestone < 0 || milestone > 6) return [];
+    const piscine = s.piscine === true;
+    if (!LOGIN_RE.test(login) || !Number.isInteger(milestone) || milestone < (piscine ? -1 : 0) || milestone > 6) return [];
     const curriculum = s.curriculum === 'new' || s.curriculum === 'old' ? s.curriculum : null;
     return [
       {
         login,
         image: typeof s.image === 'string' && IMG.test(s.image) ? s.image : null,
         milestone,
-        transcended: s.transcended === true || milestone === 6,
+        transcended: s.transcended === true || s.alumni === true,
+        piscine,
+        alumni: s.alumni === true,
+        alumnizedAt: s.alumni === true && Number.isFinite(s.alumnizedAt) ? (s.alumnizedAt as number) : null,
         curriculum,
         level: Number(s.level) || 0,
       },

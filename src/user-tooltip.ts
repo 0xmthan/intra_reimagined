@@ -2,7 +2,10 @@
 // Evaluations card, project pages, clusters map seats), shows a card: the student's photo filling
 // it, their name over a dark fade at the bottom, and where they are. Replaces intra's
 // own tooltip (hidden in styles.css), which lost its photo ("url(undefined)") and sat on a flat
-// teal box. Same data source as intra's: /users/<login>?ams=true, cached for the session.
+// teal box. Same data source as intra's: /users/<login>?ams=true, cached for the session. Intra refuses
+// pisciners (403): those come from our server.
+import { fetchUserCard } from './profile/data';
+
 const HOST_ID = 'ir-user-tip';
 const DELAY = 350;
 const QUICK_DELAY = 120;
@@ -31,6 +34,23 @@ export const userPhoto = (login: string) => load(login, location.origin === PROF
 
 const plain = (html: string) => new DOMParser().parseFromString(html, 'text/html').body.textContent?.trim() ?? '';
 
+/** Intra's own answer, or undefined when it refuses (or can't be reached). */
+async function fromIntra(login: string, base: string): Promise<Info | undefined> {
+  const res = await fetch(`${base}/users/${encodeURIComponent(login)}?ams=true`, {
+    credentials: 'include',
+    headers: { Accept: 'application/json; charset=utf-8' },
+  });
+  if (!res.ok) return undefined;
+  const r = (await res.json()) as Raw;
+  return {
+    login: r.login,
+    name: r.usual_full_name || r.full_name || r.login,
+    image: r.image?.versions?.large ?? r.image?.versions?.medium ?? r.image?.link ?? undefined,
+    location: r.location ?? undefined,
+    groups: (r.groups ?? []).map((g) => plain(g.name)).filter(Boolean),
+  };
+}
+
 function load(login: string, base: string) {
   let p = memo.get(login);
   if (p) return p;
@@ -40,19 +60,8 @@ function load(login: string, base: string) {
       const hit = sessionStorage.getItem(key);
       if (hit) return JSON.parse(hit) as Info;
     } catch {}
-    const res = await fetch(`${base}/users/${encodeURIComponent(login)}?ams=true`, {
-      credentials: 'include',
-      headers: { Accept: 'application/json; charset=utf-8' },
-    });
-    if (!res.ok) return undefined;
-    const r = (await res.json()) as Raw;
-    const info: Info = {
-      login: r.login,
-      name: r.usual_full_name || r.full_name || r.login,
-      image: r.image?.versions?.large ?? r.image?.versions?.medium ?? r.image?.link ?? undefined,
-      location: r.location ?? undefined,
-      groups: (r.groups ?? []).map((g) => plain(g.name)).filter(Boolean),
-    };
+    const info = (await fromIntra(login, base).catch(() => undefined)) ?? (await fetchUserCard(login));
+    if (!info) return undefined;
     try {
       sessionStorage.setItem(key, JSON.stringify(info));
     } catch {}

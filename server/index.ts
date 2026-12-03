@@ -2,6 +2,7 @@
 // The extension never sees the 42 app secret; it only gets the few fields it shows.
 //
 //   GET /v1/users/:login/piscine      →  { login, month: "november", year: "2025" }
+//   GET /v1/users/:login/card         →  { login, name, image, location, groups }: the hover card, when intra refuses it (cards.ts)
 //   GET /v1/users/:login/evaluations[?with=<you>]  →  { login, total, failed, outstanding, refreshedAt,
 //                                                      together?: { with, youEvaluatedThem, theyEvaluatedYou,
 //                                                        evals: [{ project, slug, at, you, team, scaleTeam }] } }
@@ -54,6 +55,7 @@ import { Auth } from './auth.ts';
 import { FamilyService } from './family.ts';
 import { OutstandingService } from './outstanding.ts';
 import { CampusMembers } from './campus.ts';
+import { UserCards } from './cards.ts';
 import { CampusMilestones } from './milestones.ts';
 import { CampusEvents } from './events.ts';
 import { CampusCoalitions } from './coalitions.ts';
@@ -80,7 +82,7 @@ if (!AUTH_SECRET || AUTH_SECRET.length < 32 || !PUBLIC_URL) {
 const PORT = Number(process.env.PORT) || 8787;
 const HOST = process.env.HOST || '127.0.0.1';
 // Content scripts fetch with the intra page's origin, so these are the origins CORS has to allow.
-const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGINS || 'https://profile.intra.42.fr,https://projects.intra.42.fr')
+const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGINS || 'https://profile.intra.42.fr,https://projects.intra.42.fr,https://meta.intra.42.fr')
   .split(',')
   .map((s) => s.trim())
   .filter(Boolean);
@@ -110,6 +112,7 @@ const outstanding = new OutstandingService(api, db);
 const piscines = new PiscineService(api, db);
 const family = new FamilyService(api, db);
 const campusMembers = new CampusMembers(api, db);
+const userCards = new UserCards(api);
 const campusMilestones = new CampusMilestones(api, db);
 const campusEvents = new CampusEvents(api);
 const campusCoalitions = new CampusCoalitions(api);
@@ -601,7 +604,7 @@ const server = createServer(async (req, res) => {
   }
 
   const pm = url.pathname.match(/^\/v1\/piscines\/(\d{1,6})\/(\d{4})\/([a-z]+)$/);
-  const m = url.pathname.match(/^\/v1\/users\/([a-z0-9-]{1,32})\/(piscine|evaluations|family|outstanding|logtime|events)$/i);
+  const m = url.pathname.match(/^\/v1\/users\/([a-z0-9-]{1,32})\/(piscine|card|evaluations|family|outstanding|logtime|events)$/i);
   if (!m && !(pm && MONTHS.includes(pm[3]))) return send(res, 404, { error: 'not found' });
 
   const me = signedIn(req);
@@ -629,6 +632,10 @@ const server = createServer(async (req, res) => {
       return send(res, 200, { campusId, events: await campusEvents.get(campusId) }, { 'Cache-Control': 'private, max-age=600' });
     }
     if (m[2] === 'outstanding') return send(res, 200, await outstanding.get(login), { 'Cache-Control': 'private, max-age=600' });
+    if (m[2] === 'card') {
+      const card = await userCards.get(login);
+      return card ? send(res, 200, card, { 'Cache-Control': 'private, max-age=300' }) : send(res, 404, { error: 'unknown login' });
+    }
     if (m[2] === 'piscine') {
       const piscine = await getPiscine(login);
       if (!piscine) return send(res, 404, { error: 'unknown login' });
