@@ -7,11 +7,16 @@ import { connect } from './auth';
 import { fetchMilestones, type MilestoneStudent } from './profile/data';
 import { layout, DOT } from './milestones-layout';
 import { zoomPan } from './milestones-zoom';
+import { setupMilestonesWindow } from './milestones-window';
 
 const BUTTON_ID = 'ir-milestones-button';
 const HOST_ID = 'ir-milestones';
 const ICON =
   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4"><circle cx="12" cy="17" r="3"/><circle cx="12" cy="14" r="6"/><circle cx="12" cy="11.5" r="8.5"/></svg>';
+const MAXIMIZE_ICON =
+  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="1"/></svg>';
+const RESTORE_ICON =
+  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M8 8V4h12v12h-4"/><rect x="4" y="8" width="12" height="12" rx="1"/></svg>';
 const NAMES = ['Milestone 0', 'Milestone 1', 'Milestone 2', 'Milestone 3', 'Milestone 4', 'Milestone 5', 'Transcended'];
 type Curr = 'all' | 'new' | 'old';
 
@@ -41,8 +46,11 @@ export function addMilestonesButton() {
 let host: HTMLElement | undefined;
 let onKey: ((e: KeyboardEvent) => void) | undefined;
 let retry: ReturnType<typeof setTimeout> | undefined;
+let disposeWindow: (() => void) | undefined;
 
 function close() {
+  disposeWindow?.();
+  disposeWindow = undefined;
   host?.remove();
   host = undefined;
   clearTimeout(retry);
@@ -59,27 +67,40 @@ export function openMilestones() {
     root,
     `<style>${winCss}${css}</style>
      <div class="bg">
-       <section class="win" role="dialog" aria-label="Milestones">
-         <header>
-           <h2>${ICON} <span>Milestones</span></h2>
-           <div class="tools">
-             <span class="count"></span>
-             <div class="seg" hidden>
-               <button data-c="all" aria-pressed="true">All</button>
-               <button data-c="new" aria-pressed="false">Python</button>
-               <button data-c="old" aria-pressed="false">C/C++</button>
+       <div class="window-frame">
+         <section class="win" role="dialog" aria-label="Milestones">
+           <header>
+             <h2>${ICON} <span>Milestones</span></h2>
+             <div class="tools">
+               <span class="count"></span>
+               <div class="seg" hidden>
+                 <button data-c="all" aria-pressed="true">All</button>
+                 <button data-c="new" aria-pressed="false">Python</button>
+                 <button data-c="old" aria-pressed="false">C/C++</button>
+               </div>
+               <input type="search" placeholder="Find a login" spellcheck="false" autocomplete="off">
              </div>
-             <input type="search" placeholder="Find a login" spellcheck="false" autocomplete="off">
-             <button class="btn x" title="Close (Esc)">✕</button>
-           </div>
-         </header>
-         <div class="body"><div class="msg">Loading milestones…</div></div>
-       </section>
+             <div class="btns">
+               <button class="btn maximize" type="button" title="Maximize" aria-label="Maximize" aria-pressed="false">${MAXIMIZE_ICON}</button>
+               <button class="btn x" type="button" title="Close (Esc)" aria-label="Close">✕</button>
+             </div>
+           </header>
+           <div class="body"><div class="msg">Loading milestones…</div></div>
+         </section>
+       </div>
      </div>`,
   );
   document.body.appendChild(host);
   document.documentElement.classList.add('ir-scroll-lock');
   const bg = root.querySelector<HTMLElement>('.bg')!;
+  const maximize = root.querySelector<HTMLButtonElement>('.maximize')!;
+  disposeWindow = setupMilestonesWindow(root, (maximized) => {
+    const label = maximized ? 'Restore window' : 'Maximize';
+    maximize.title = label;
+    maximize.setAttribute('aria-label', label);
+    maximize.setAttribute('aria-pressed', String(maximized));
+    setHTML(maximize, maximized ? RESTORE_ICON : MAXIMIZE_ICON);
+  });
   root.querySelector('.x')!.addEventListener('click', close);
   bg.addEventListener('mousedown', (e) => e.target === bg && close());
   onKey = (e) => {
