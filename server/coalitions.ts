@@ -3,9 +3,10 @@
 // pisciners); their members from /v2/coalitions/:id/users. A 42cursus coalition wins over a piscine one.
 // Anyone else (another campus) is looked up on their own, in the background (/v2/users/:login/coalitions
 // and …/coalitions_users: the one they joined last), and remembered for a week.
-// A few pages per coalition: kept in memory and refreshed every 12 hours in the background. The
-// first load isn't waited on: until it's done, lookups simply find nothing.
+// A few pages per coalition: kept in Postgres and refreshed every 12 hours in the background. A
+// campus's very first load isn't waited on: until it's done, lookups simply find nothing.
 import type { FtApi } from './ft-api.ts';
+import type { Db } from './db.ts';
 import { TtlCache } from './cache.ts';
 
 const PER_PAGE = 100;
@@ -31,6 +32,7 @@ type Hit = { byLogin: Map<string, Coalition>; loadedAt: number };
 
 export class CampusCoalitions {
   readonly #api: FtApi;
+  readonly #db: Db | undefined;
   #memory = new Map<number, Hit>();
   #inflight = new Set<number>();
   #failedAt = new Map<number, number>();
@@ -38,14 +40,17 @@ export class CampusCoalitions {
   #queue = new Set<string>();
   #draining = false;
 
-  constructor(api: FtApi) {
+  constructor(api: FtApi, db: Db | undefined) {
     this.#api = api;
+    this.#db = db;
   }
 
   async #load(campusId: number): Promise<Hit> {
     const byLogin = new Map<string, Coalition>();
     // The piscine's first, so 42cursus memberships overwrite them.
     for (const cursus of [PISCINE, CURSUS]) await this.#members(campusId, cursus, byLogin);
+    // Not being able to store it doesn't cost us the list.
+    await this.#db?.saveCampusCoalitions(campusId, Object.fromEntries(byLogin)).catch((e) => console.error('coalitions not saved', campusId, e));
     return { byLogin, loadedAt: Date.now() };
   }
 
@@ -65,8 +70,16 @@ export class CampusCoalitions {
 
   /** The coalition of each login that has one, and whether that's everyone (false while some are still
    * being looked up); null while the campus's first load runs (a stale list is served and refreshed behind). */
-  of(campusId: number, logins: string[]): { coalitions: Record<string, Coalition>; complete: boolean } | null {
-    const hit = this.#memory.get(campusId);
+  async of(campusId: number, logins: string[]): Promise<{ coalitions: Record<string, Coalition>; complete: boolean } | null> {
+    let hit = this.#memory.get(campusId);
+    if (!hit) {
+      const stored = await this.#db?.getCampusCoalitions(campusId);
+      hit = this.#memory.get(campusId); // a load may have finished meanwhile
+      if (!hit && stored) {
+        hit = { byLogin: new Map(Object.entries(stored.coalitions)), loadedAt: stored.refreshedAt.getTime() };
+        this.#memory.set(campusId, hit);
+      }
+    }
     const failedAt = this.#failedAt.get(campusId) ?? 0;
     const due = !hit || Date.now() - hit.loadedAt > STALE_MS;
     if (due && !this.#inflight.has(campusId) && Date.now() - failedAt > RETRY_MS) {

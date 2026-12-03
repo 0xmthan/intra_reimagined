@@ -1,5 +1,6 @@
 // Postgres store for data that never changes (a student's piscine), so each login hits the
 // 42 API once, ever, even across restarts.
+import type { Coalition } from './coalitions.ts';
 import postgres from 'postgres';
 import type { Outstanding } from './outstanding.ts';
 
@@ -173,6 +174,13 @@ export class Db {
       create table if not exists campus_milestones (
         campus_id    integer primary key,
         students     jsonb not null,
+        refreshed_at timestamptz not null default now()
+      )`;
+    // Each campus's students' coalitions (coalitions.ts), so a restart doesn't start from nothing.
+    await this.#sql`
+      create table if not exists campus_coalitions (
+        campus_id    integer primary key,
+        coalitions   jsonb not null,
         refreshed_at timestamptz not null default now()
       )`;
     // One custom banner per student (banners.ts); served publicly by its content hash.
@@ -509,6 +517,19 @@ export class Db {
     await this.#sql`
       insert into campus_milestones (campus_id, students) values (${campusId}, ${this.#sql.json(students)})
       on conflict (campus_id) do update set students = excluded.students, refreshed_at = now()`;
+  }
+
+  /** login → coalition, for a whole campus. */
+  async getCampusCoalitions(campusId: number): Promise<{ coalitions: Record<string, Coalition>; refreshedAt: Date } | undefined> {
+    const [row] = await this.#sql<{ coalitions: Record<string, Coalition>; refreshedAt: Date }[]>`
+      select coalitions, refreshed_at as "refreshedAt" from campus_coalitions where campus_id = ${campusId}`;
+    return row;
+  }
+
+  async saveCampusCoalitions(campusId: number, coalitions: Record<string, Coalition>) {
+    await this.#sql`
+      insert into campus_coalitions (campus_id, coalitions) values (${campusId}, ${this.#sql.json(coalitions as never)})
+      on conflict (campus_id) do update set coalitions = excluded.coalitions, refreshed_at = now()`;
   }
 
   async getPiscine(login: string): Promise<Piscine | undefined> {

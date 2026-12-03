@@ -115,7 +115,7 @@ const campusMembers = new CampusMembers(api, db);
 const userCards = new UserCards(api);
 const campusMilestones = new CampusMilestones(api, db);
 const campusEvents = new CampusEvents(api);
-const campusCoalitions = new CampusCoalitions(api);
+const campusCoalitions = new CampusCoalitions(api, db);
 // ADMIN_LOGINS (comma-separated) can delete anyone's comment; everyone else only their own.
 const admins = (process.env.ADMIN_LOGINS ?? '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
 const comments = db ? new CommentService(api, db, evals, admins, send) : undefined;
@@ -588,7 +588,7 @@ const server = createServer(async (req, res) => {
       // Coalitions from the viewer's campus, and others' looked up behind; until all are known (the
       // campus's first load, someone from elsewhere) the answer isn't cached, so the next look gets more.
       const campusId = (await getPiscine(me))?.campusId;
-      const found = campusId ? campusCoalitions.of(campusId, users.map((u) => u.login)) : null;
+      const found = campusId ? await campusCoalitions.of(campusId, users.map((u) => u.login)) : null;
       const coalitions = found?.coalitions;
       return send(
         res,
