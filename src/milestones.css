@@ -1,9 +1,96 @@
 /* The Milestones window: the window chrome comes from clusters.css, this is the rings. */
+.window-frame {
+  position: relative;
+  flex-shrink: 0;
+  width: min(1400px, 100%);
+  height: min(860px, 100%);
+  min-width: min(400px, 100%);
+  min-height: min(300px, 100%);
+  max-width: 100%;
+  max-height: 100%;
+}
+.win {
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  container-type: inline-size;
+}
+.bg.maximized {
+  bottom: 0;
+  padding: 0;
+}
+.bg.maximized .window-frame {
+  /* Keep the custom rectangle intact while maximized, ready to restore. */
+  position: absolute !important;
+  inset: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+}
+.bg.maximized .win {
+  border: 0;
+  border-radius: 0;
+}
+.resize-handle {
+  position: absolute;
+  z-index: 1;
+  touch-action: none;
+}
+.resize-handle[data-edge='n'],
+.resize-handle[data-edge='s'] {
+  left: 12px;
+  right: 12px;
+  height: 8px;
+  cursor: ns-resize;
+}
+.resize-handle[data-edge='n'] { top: -4px; }
+.resize-handle[data-edge='s'] { bottom: -4px; }
+.resize-handle[data-edge='e'],
+.resize-handle[data-edge='w'] {
+  top: 12px;
+  bottom: 12px;
+  width: 8px;
+  cursor: ew-resize;
+}
+.resize-handle[data-edge='e'] { right: -4px; }
+.resize-handle[data-edge='w'] { left: -4px; }
+.resize-handle[data-edge='ne'],
+.resize-handle[data-edge='nw'],
+.resize-handle[data-edge='se'],
+.resize-handle[data-edge='sw'] {
+  width: 16px;
+  height: 16px;
+}
+.resize-handle[data-edge='ne'] { top: -4px; right: -4px; cursor: nesw-resize; }
+.resize-handle[data-edge='nw'] { top: -4px; left: -4px; cursor: nwse-resize; }
+.resize-handle[data-edge='se'] { bottom: -4px; right: -4px; cursor: nwse-resize; }
+.resize-handle[data-edge='sw'] { bottom: -4px; left: -4px; cursor: nesw-resize; }
+.bg.maximized .resize-handle {
+  display: none;
+}
+.bg.interacting,
+.bg.interacting * {
+  cursor: var(--window-cursor) !important;
+  user-select: none !important;
+}
+header {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 8px;
+  flex-shrink: 0;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+.bg.maximized header {
+  cursor: default;
+}
 .tools {
   display: flex;
   align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  min-width: 0;
   gap: 8px;
-  margin-right: 8px;
 }
 .tools input {
   width: 160px;
@@ -137,7 +224,30 @@ svg.rings.far .st:not(.hit) text {
   font-size: 15px;
   text-align: center;
 }
+@container (max-width: 760px) {
+  .tools {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+  .btns {
+    grid-column: 3;
+    grid-row: 1;
+  }
+}
 @media (max-width: 767px) {
+  .window-frame {
+    position: relative !important;
+    left: auto !important;
+    top: auto !important;
+    width: 100% !important;
+    height: 100% !important;
+  }
+  .resize-handle {
+    display: none;
+  }
+  header {
+    cursor: default;
+  }
   .tools input {
     width: 110px;
   }
