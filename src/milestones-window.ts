@@ -114,7 +114,7 @@ export function setupMilestonesWindow(root: ShadowRoot, onMaximize: (maximized: 
     }
   }, { ...options, capture: true });
   frame.addEventListener('dblclick', (e) => {
-    const target = e.target;
+    const target = root.elementFromPoint(e.clientX, e.clientY); // e.target is the frame: it had the pointer captured
     if (!(target instanceof Element) || interactive(target) || mobile.matches) return;
     const edge = target.closest<HTMLElement>('.resize-handle')?.dataset.edge as Edge | undefined;
     if (edge && !maximized()) {

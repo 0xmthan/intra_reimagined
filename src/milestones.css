@@ -235,6 +235,13 @@ svg.rings.far .st:not(.hit) text {
   }
 }
 @media (max-width: 767px) {
+  /* Already full width: nothing to maximize, and the bottom navigation stays visible. */
+  .maximize {
+    display: none;
+  }
+  .bg.maximized {
+    bottom: calc(56px + env(safe-area-inset-bottom));
+  }
   .window-frame {
     position: relative !important;
     left: auto !important;
