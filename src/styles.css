@@ -1734,6 +1734,14 @@ html.ir-achp-page .achievements-container { background: none !important; border:
 }
 .ir-ap-search:focus { border-color: rgba(var(--ir-accent-rgb), 0.5) !important; }
 
+/* Correction point history: role tabs + project picker above intra's list. */
+.ir-cph { margin: 12px 0 18px; }
+.ir-cph .ir-ap-tabs { margin-right: 0; }
+.ir-cph-project { width: 260px; cursor: pointer; }
+.ir-cph-project option { background: var(--ir-bg, #1b1b1f); color: var(--ir-text); }
+.ir-cph-status { font-size: 12px; color: var(--ir-muted); }
+.changelogs-list [hidden], .pagination[hidden] { display: none !important; }
+
 .ir-ap-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; align-items: start; }
 .ir-ap-card {
   --t: var(--ir-muted);
