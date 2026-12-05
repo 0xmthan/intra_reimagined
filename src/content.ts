@@ -30,6 +30,7 @@ import { interceptSlotLinks, reworkSlotsPage } from './slots';
 import { initUserTooltips } from './user-tooltip';
 import { reworkAchievements } from './profile/achievements';
 import { reworkAchievementsPage } from './profile/achievements-page';
+import { reworkCorrectionHistory } from './profile/correction-history';
 import { initClusterZoom } from './clusters-zoom';
 import { addProjectComments } from './project-comments';
 import { foldProjectCharts } from './project-charts';
@@ -155,6 +156,7 @@ async function build(): Promise<'leaving' | void> {
   if (location.origin === V2_ORIGIN) initNews();
   reworkSlotsPage();
   reworkAchievementsPage();
+  reworkCorrectionHistory(); // /users/<login>/correction_point_historics: role and project filters
   initClusterZoom();
   foldProjectCharts(); // a project page's stats charts, folded away
   void addProjectOutstanding(); // ★ for outstanding flags on a student's project page
