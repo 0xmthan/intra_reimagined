@@ -1741,6 +1741,8 @@ html.ir-achp-page .achievements-container { background: none !important; border:
 .ir-cph-project option { background: var(--ir-bg, #1b1b1f); color: var(--ir-text); }
 .ir-cph-status { font-size: 12px; color: var(--ir-muted); }
 .changelogs-list [hidden], .pagination[hidden] { display: none !important; }
+/* Intra nests a .row straight in a .row here: the doubled −15px margins scroll the page sideways. */
+.page-content:has(.changelogs-list) .row > .row { margin-left: 0; margin-right: 0; }
 
 .ir-ap-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; align-items: start; }
 .ir-ap-card {

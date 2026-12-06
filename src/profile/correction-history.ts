@@ -49,9 +49,10 @@ function parse(list: Element, owner: string): Entry[] {
   return out;
 }
 
-/** Last page number in intra's pagination (1 when there's none). */
+/** Last page number in intra's pagination (1 when there's none). On the last page there's no
+ *  "Last" link and the active page links to javascript:void(0), so start from the URL's page. */
 function pageCount(doc: ParentNode) {
-  let max = 1;
+  let max = Math.max(1, Number(new URLSearchParams(location.search).get('page')) || 1);
   for (const a of doc.querySelectorAll<HTMLAnchorElement>('.pagination a[href*="page="]')) {
     const n = Number(new URL(a.href, location.href).searchParams.get('page'));
     if (n > max) max = n;
