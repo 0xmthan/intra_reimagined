@@ -24,8 +24,10 @@
 //   GET /auth/start, /auth/callback   →  login with 42 (auth.ts); every /v1 route needs its Bearer token
 //   GET /v1/users/:login/banner, PUT|DELETE /v1/me/banner, GET /banners/<hash>.<ext>  →  custom banners (banners.ts)
 //   GET /v1/users/:login/pins, PUT /v1/me/pins  →  { pins: ["Bonus Hunter 4", …] }: up to 2 pinned achievements
-//   GET /v1/users/:login/ir, PUT /v1/me/ir  →  { user, hidden?, theme? }: are they an Intra Reimagined user (badge),
-//     and their theme (yours always; someone else's only if they share it)
+//   GET /v1/users/:login/ir, PUT /v1/me/ir  →  { user, hidden?, contributor?, theme? }: are they an Intra Reimagined
+//     user (badge; gold if they're a contributor), and their theme (yours always; someone else's only if they share it)
+//   GET /v1/contributors              →  { contributors: [{ github, avatar, commits, intra? }] }: who built the
+//                                     extension, from GitHub + contributors.json (contributors.ts)
 //   GET /v1/me/friends, PUT|DELETE /v1/me/friends/:login  →  { friends: [{ login, addedAt }] }: your private
 //                                     friends list (one-way: adding someone sends them nothing, and only you see it)
 //   GET /v1/me/friends/stats?week=<ms>  →  { friends: { login: { name, image, photo, seat, level, wallet,
@@ -58,6 +60,7 @@ import { CampusMembers } from './campus.ts';
 import { UserCards } from './cards.ts';
 import { CampusMilestones } from './milestones.ts';
 import { CampusEvents } from './events.ts';
+import { Contributors } from './contributors.ts';
 import { CampusCoalitions } from './coalitions.ts';
 import { CommentService, IMAGE_DIR, isCommentRoute } from './comments.ts';
 
@@ -115,6 +118,7 @@ const campusMembers = new CampusMembers(api, db);
 const userCards = new UserCards(api);
 const campusMilestones = new CampusMilestones(api, db);
 const campusEvents = new CampusEvents(api);
+const contributors = new Contributors();
 const campusCoalitions = new CampusCoalitions(api, db);
 // ADMIN_LOGINS (comma-separated) can delete anyone's comment; everyone else only their own.
 const admins = (process.env.ADMIN_LOGINS ?? '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
@@ -436,10 +440,11 @@ const server = createServer(async (req, res) => {
         const row = await db.getIrUser(login);
         // Someone who hid it still sees their own state (for the settings toggle).
         const theme = row && { mode: row.mode ?? 'dark', accent: row.accent ?? 'default' };
+        const contributor = (await contributors.has(login)) || undefined;
         const body =
           login === me
-            ? { user: true, hidden: row?.hidden ?? false, theme: { ...(theme ?? { mode: 'dark', accent: 'default' }), share: row?.shareTheme ?? true, saved: !!row?.mode || !!row?.accent } }
-            : { user: !!row && !row.hidden, theme: row?.shareTheme && (row.mode || row.accent) ? theme : undefined };
+            ? { user: true, hidden: row?.hidden ?? false, contributor, theme: { ...(theme ?? { mode: 'dark', accent: 'default' }), share: row?.shareTheme ?? true, saved: !!row?.mode || !!row?.accent } }
+            : { user: !!row && !row.hidden, contributor: row && !row.hidden ? contributor : undefined, theme: row?.shareTheme && (row.mode || row.accent) ? theme : undefined };
         return send(res, 200, body, { 'Cache-Control': 'private, max-age=600' });
       }
       if (req.method !== 'PUT') {
@@ -552,6 +557,15 @@ const server = createServer(async (req, res) => {
       console.error(e);
       return send(res, 502, { error: '42 API unavailable' });
     }
+  }
+
+  if (url.pathname === '/v1/contributors') {
+    const me = signedIn(req);
+    if (!me) return send(res, 401, { error: 'login with 42 required' });
+    if (!limiter.take(me)) return send(res, 429, { error: 'too many requests' }, { 'Retry-After': '60' });
+    const list = await contributors.list();
+    // Empty = GitHub hasn't answered yet: don't let the browser keep that.
+    return send(res, 200, { contributors: list }, { 'Cache-Control': list.length ? 'private, max-age=3600' : 'no-store' });
   }
 
   if (url.pathname === '/v1/milestones') {

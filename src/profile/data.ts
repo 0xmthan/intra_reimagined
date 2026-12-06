@@ -581,16 +581,36 @@ export interface IrTheme {
  * Whether `login` uses the extension, and their theme (someone else's only if they share it).
  * For yourself, also whether you hid the badge. undefined = unknown.
  */
-export async function fetchIrUser(login: string): Promise<{ user: boolean; hidden?: boolean; theme?: IrTheme } | undefined> {
+/** `commits` only orders the list (most first); it isn't shown. */
+export type Contributor = { github: string; avatar: string; commits: number; intra?: string };
+
+const GITHUB_LOGIN = /^[A-Za-z0-9-]{1,39}$/;
+const INTRA_LOGIN = /^[a-z0-9-]{1,32}$/;
+
+/** Everyone who committed to the extension (bots left out), with their intra login when contributors.json links it. */
+export async function fetchContributors(): Promise<Contributor[] | undefined> {
   if (!IR_API) return undefined;
-  const j = await irGet<{ user: unknown; hidden?: unknown; theme?: Record<string, unknown> }>(`/v1/users/${encodeURIComponent(login)}/ir`, 'no-cache');
+  const j = await irGet<{ contributors?: unknown }>('/v1/contributors');
+  if (!j || j === 'auth' || !Array.isArray(j.contributors)) return undefined;
+  // Only fields we expect, in shapes we expect: they end up in the page's HTML.
+  return j.contributors.flatMap((c: Record<string, unknown>) =>
+    typeof c?.github === 'string' && GITHUB_LOGIN.test(c.github) &&
+    typeof c.avatar === 'string' && c.avatar.startsWith('https://avatars.githubusercontent.com/')
+      ? [{ github: c.github, avatar: c.avatar, commits: Number(c.commits) || 0, ...(typeof c.intra === 'string' && INTRA_LOGIN.test(c.intra) && { intra: c.intra }) }]
+      : [],
+  );
+}
+
+export async function fetchIrUser(login: string): Promise<{ user: boolean; hidden?: boolean; contributor?: boolean; theme?: IrTheme } | undefined> {
+  if (!IR_API) return undefined;
+  const j = await irGet<{ user: unknown; hidden?: unknown; contributor?: unknown; theme?: Record<string, unknown> }>(`/v1/users/${encodeURIComponent(login)}/ir`, 'no-cache');
   if (!j || j === 'auth') return undefined;
   const t = j.theme;
   const theme =
     t && typeof t.mode === 'string' && typeof t.accent === 'string'
       ? { mode: t.mode, accent: t.accent, share: typeof t.share === 'boolean' ? t.share : undefined, saved: t.saved === true }
       : undefined;
-  return { user: j.user === true, hidden: typeof j.hidden === 'boolean' ? j.hidden : undefined, theme };
+  return { user: j.user === true, hidden: typeof j.hidden === 'boolean' ? j.hidden : undefined, contributor: j.contributor === true, theme };
 }
 
 /** Saves your theme (any of mode, accent, shareTheme) on the server; returns an error message on failure. */

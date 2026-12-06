@@ -3,7 +3,8 @@
 import { setHTML } from './html';
 import { myLogin } from './me';
 import { installUrl, updateInfo } from './update';
-import { fetchCoalition, fetchIrUser, saveIrHidden, saveIrTheme } from './profile/data';
+import { fetchCoalition, fetchContributors, fetchIrUser, saveIrHidden, saveIrTheme } from './profile/data';
+import { IR_MARK, IR_MARK_GOLD } from './profile/hero';
 import { ACCENTS, MODES, coalitionColor, currentAccent, currentMode, hasMainCoalition, rememberCoalitionColor, setPref } from './theme';
 
 /** The installed version, from the manifest (vite.config.ts copies it from package.json). */
@@ -158,6 +159,41 @@ async function addAccountToggles(section: HTMLElement) {
   );
 }
 
+const escHtml = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+
+/** Who helped build the extension (GitHub), with their intra profile when contributors.json links it. */
+async function addContributors(section: HTMLElement) {
+  // Most commits first; the count itself isn't shown.
+  const list = (await fetchContributors())?.sort((a, b) => b.commits - a.commits);
+  if (!list?.length) return;
+  const row = document.createElement('div');
+  row.className = 'col-sm-12 ir-setting-row ir-contributors';
+  setHTML(row, `
+    <p class="ir-setting-label">Contributors</p>
+    <ul class="ir-contrib-list">
+      ${list.map((c) => {
+        const href = c.intra ? `https://profile.intra.42.fr/users/${escHtml(c.intra)}` : `https://github.com/${escHtml(c.github)}`;
+        return `
+        <li class="ir-contrib${c.intra ? ' linked' : ''}">
+          <a class="ir-contrib-face" href="${href}"${c.intra ? '' : ' target="_blank" rel="noopener"'}>
+            <img src="${escHtml(c.avatar)}&s=128" alt="" loading="lazy">
+            ${c.intra ? `<span class="ir-contrib-mark">${IR_MARK_GOLD}</span>` : ''}
+          </a>
+          <a class="ir-contrib-name" href="${href}"${c.intra ? '' : ' target="_blank" rel="noopener"'}>${escHtml(c.intra ?? c.github)}</a>
+          <a class="ir-contrib-github" href="https://github.com/${escHtml(c.github)}" target="_blank" rel="noopener">@${escHtml(c.github)}</a>
+        </li>`;
+      }).join('')}
+    </ul>
+    <p class="ir-setting-help ir-contrib-help">Sent a PR? Add yourself to
+      <a href="https://github.com/0xmthan/intra_reimagined/blob/master/contributors.json" target="_blank" rel="noopener">contributors.json</a>
+      for the gold badge.</p>`);
+  section.append(row);
+}
+
+const REPO = 'https://github.com/0xmthan/intra_reimagined';
+const GITHUB_ICON = `<svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>`;
+
+
 /** Adds our entry to the edit page's "SETTINGS" side menu and its content pane. */
 function addSettingsSection() {
   const pills = document.querySelector('.page-content .nav-pills.nav-stacked');
@@ -176,11 +212,18 @@ function addSettingsSection() {
   section.hidden = true;
   setHTML(section, `
     <div class="col-sm-12">
-      <h4 class="font-weight-bold text-uppercase">Intra Reimagined${VERSION ? ` <span class="ir-setting-version">v${VERSION}</span>` : ''}</h4>
+      <div class="ir-setting-title">
+        <span class="ir-setting-logo">${IR_MARK}</span>
+        <div>
+          <h4 class="font-weight-bold text-uppercase">Intra Reimagined</h4>
+          <p class="ir-setting-meta">${VERSION ? `<span class="ir-setting-version">v${VERSION}</span>` : ''}<span class="ir-setting-links"><span class="ir-setting-sep">·</span><a href="${REPO}" target="_blank" rel="noopener">${GITHUB_ICON}GitHub</a><span class="ir-setting-sep">·</span><a href="${REPO}/blob/master/LICENSE" target="_blank" rel="noopener">MIT License</a></span></p>
+        </div>
+      </div>
     </div>`);
   pane.appendChild(section);
   addThemePicker(section);
-  addAccountToggles(section);
+  // Contributors go last, after the toggles (which wait for the server).
+  void addAccountToggles(section).finally(() => addContributors(section));
 
   // Chrome copies don't update themselves: point at the new version next to the current one.
   updateInfo().then((u) => {

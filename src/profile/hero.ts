@@ -66,6 +66,8 @@ interface State {
   banner?: string | null;
   /** They use Intra Reimagined (and didn't hide it): shows the badge next to the name. */
   irUser?: boolean;
+  /** …and helped build it (contributors.json links their GitHub): the badge turns gold. */
+  irContributor?: boolean;
 }
 
 // Last known custom banner per login, so it shows from the first paint instead of swapping in
@@ -158,8 +160,10 @@ export function mountHero() {
     else if (ir?.theme) showVisitedTheme(ir.theme, data.coalition?.color);
     // Your own badge shows unless you hid it in settings.
     const on = !!ir?.user && !ir.hidden;
-    if (on !== !!state.irUser) {
+    const gold = on && !!ir?.contributor;
+    if (on !== !!state.irUser || gold !== !!state.irContributor) {
       state.irUser = on;
+      state.irContributor = gold;
       paint();
     }
   });
@@ -218,7 +222,12 @@ export function mountHero() {
 }
 
 /** The extension's logo (public/icon.svg), for the "uses Intra Reimagined" badge. */
-const IR_MARK = `<svg viewBox="0 0 128 128" aria-label="Intra Reimagined user"><rect width="128" height="128" rx="30" fill="#00babc"/><g transform="translate(64 64) scale(.88) rotate(-22) translate(-64 -64)" fill="none" stroke-linecap="round"><path d="M12 64A52 14 0 0 1 116 64" stroke="#fff" stroke-width="7"/><circle cx="64" cy="64" r="27" fill="#fff" stroke="none"/><path d="M116 64A52 14 0 0 1 12 64" stroke="#00babc" stroke-width="15"/><path d="M116 64A52 14 0 0 1 12 64" stroke="#fff" stroke-width="7"/></g></svg>`;
+export const IR_MARK = `<svg viewBox="0 0 128 128" aria-label="Intra Reimagined user"><rect width="128" height="128" rx="30" fill="#00babc"/><g transform="translate(64 64) scale(.88) rotate(-22) translate(-64 -64)" fill="none" stroke-linecap="round"><path d="M12 64A52 14 0 0 1 116 64" stroke="#fff" stroke-width="7"/><circle cx="64" cy="64" r="27" fill="#fff" stroke="none"/><path d="M116 64A52 14 0 0 1 12 64" stroke="#00babc" stroke-width="15"/><path d="M116 64A52 14 0 0 1 12 64" stroke="#fff" stroke-width="7"/></g></svg>`;
+
+/** The same mark in gold, for people who helped build it: a dark planet on gold (white on gold washes out). */
+export const IR_MARK_GOLD = IR_MARK.replace('Intra Reimagined user', 'Intra Reimagined contributor')
+  .replaceAll('#00babc', '#e4a72c')
+  .replaceAll('#fff', '#3a2604');
 
 function badgeHtml(b: Badge) {
   const vars = [
@@ -427,7 +436,7 @@ function toggleTogether(button: HTMLElement) {
   pop.showPopover();
 }
 
-function render(hero: HTMLElement, { data: d, goals, goalsLoaded, serverWeeks, logWeeks, pace, coal, piscine, piscineLabel, evals, banner, irUser }: State) {
+function render(hero: HTMLElement, { data: d, goals, goalsLoaded, serverWeeks, logWeeks, pace, coal, piscine, piscineLabel, evals, banner, irUser, irContributor }: State) {
   // Coalition look for the selected cursus. Until that cursus's data has loaded, keep showing the
   // previous one as a whole (intra's banner may be half-switched), never a mix of the two.
   const c = goalsLoaded
@@ -505,7 +514,11 @@ function render(hero: HTMLElement, { data: d, goals, goalsLoaded, serverWeeks, l
           <div class="name-row">
             <h1 class="name">${esc(d.name)}</h1>
             ${d.badges.map(badgeHtml).join('')}
-            ${irUser ? `<span class="ir-user-badge" data-tip="Uses Intra Reimagined">${IR_MARK}</span>` : ''}
+            ${irUser
+              ? irContributor
+                ? `<span class="ir-user-badge gold" data-tip="Helped build Intra Reimagined">${IR_MARK_GOLD}</span>`
+                : `<span class="ir-user-badge" data-tip="Uses Intra Reimagined">${IR_MARK}</span>`
+              : ''}
           </div>
           <div class="title-wrap">
             ${d.own && d.titles.length
