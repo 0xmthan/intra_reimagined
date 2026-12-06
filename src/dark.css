@@ -44,6 +44,17 @@ html.ir-dark :is(.nav-pills > li.active > a:not([style*='background']), .dropdow
 html.ir-dark .menu-drop-item.unread {
   background-color: var(--ir-surface-2) !important;
 }
+/* Opening the bell marks new items read, and intra fades .read items to white (after 1s). */
+html.ir-dark .menu-drop-item.read {
+  background-color: transparent !important;
+}
+/* The dropdown's items load when it opens, after the text-tagging pass: intra's dark grey text. */
+html.ir-dark .notifications-container .menu-drop-text {
+  color: var(--ir-text) !important;
+}
+html.ir-dark .notifications-container .menu-drop-created {
+  color: var(--ir-muted) !important;
+}
 
 /* ---------- text ----------
    Most text inherits the body color. Elements that set their own dark/grey color get tagged by
