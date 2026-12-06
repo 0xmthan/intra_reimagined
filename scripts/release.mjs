@@ -104,7 +104,7 @@ run('pnpm', [
   '-a', tmp,
   '--channel', 'unlisted',
   '--upload-source-code', src,
-  '--approval-timeout', String(20 * 60_000),
+  '--approval-timeout', String(3 * 3_600_000),
 ]);
 signed = true;
 const signedXpi = readdirSync(tmp).find((f) => f.endsWith('.xpi'));
