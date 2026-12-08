@@ -8,7 +8,7 @@ import { fetchFriends, fetchMilestones, type MilestoneStudent } from './profile/
 import { myLogin, rememberedLogin } from './me';
 import { funnel, layout, scatter, DOT } from './milestones-layout';
 import { zoomPan } from './milestones-zoom';
-import { setupMilestonesWindow } from './milestones-window';
+import { MAXIMIZE_BUTTON, setupWindow } from './window-frame';
 
 const BUTTON_ID = 'ir-milestones-button';
 const HOST_ID = 'ir-milestones';
@@ -19,10 +19,6 @@ const NAMES = ['Milestone 0', 'Milestone 1', 'Milestone 2', 'Milestone 3', 'Mile
 const TRANS = 7; // the transcenders' band, outside milestone 6
 const COL_PAD = 30; // the funnel's edge, past its widest row
 type Curr = 'all' | 'new' | 'old' | 'friends';
-const MAXIMIZE_ICON =
-  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="1"/></svg>';
-const RESTORE_ICON =
-  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M8 8V4h12v12h-4"/><rect x="4" y="8" width="12" height="12" rx="1"/></svg>';
 
 // The last list we got, kept in memory only (never written to disk: it's other students' data), so
 // reopening the window in the same tab shows it at once while the server is asked again.
@@ -99,7 +95,7 @@ export function openMilestones() {
                <input type="search" placeholder="Find a login" spellcheck="false" autocomplete="off">
              </div>
              <div class="btns">
-               <button class="btn maximize" type="button" title="Maximize" aria-label="Maximize" aria-pressed="false">${MAXIMIZE_ICON}</button>
+               ${MAXIMIZE_BUTTON}
                <button class="btn x" type="button" title="Close (Esc)" aria-label="Close">✕</button>
              </div>
            </header>
@@ -111,14 +107,7 @@ export function openMilestones() {
   document.body.appendChild(host);
   document.documentElement.classList.add('ir-scroll-lock');
   const bg = root.querySelector<HTMLElement>('.bg')!;
-  const maximize = root.querySelector<HTMLButtonElement>('.maximize')!;
-  disposeWindow = setupMilestonesWindow(root, (maximized) => {
-    const label = maximized ? 'Restore window' : 'Maximize';
-    maximize.title = label;
-    maximize.setAttribute('aria-label', label);
-    maximize.setAttribute('aria-pressed', String(maximized));
-    setHTML(maximize, maximized ? RESTORE_ICON : MAXIMIZE_ICON);
-  });
+  disposeWindow = setupWindow(root);
   root.querySelector('.x')!.addEventListener('click', close);
   bg.addEventListener('mousedown', (e) => e.target === bg && close());
   onKey = (e) => {

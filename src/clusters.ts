@@ -5,6 +5,7 @@
 // The same window (openFramePopup) shows other intra pages too, like Manage slots (slots.ts).
 import css from './clusters.css?inline';
 import { setHTML } from './html';
+import { MAXIMIZE_BUTTON, setupWindow } from './window-frame';
 
 export const CLUSTERS_URL = 'https://meta.intra.42.fr/clusters';
 export const EMBED_PARAM = 'ir-embed';
@@ -45,8 +46,11 @@ const allowFrames = () =>
 let host: HTMLElement | undefined;
 let onKey: ((e: KeyboardEvent) => void) | undefined;
 let onClose: (() => void) | undefined;
+let disposeWindow: (() => void) | undefined;
 
 function close() {
+  disposeWindow?.();
+  disposeWindow = undefined;
   host?.remove();
   host = undefined;
   if (onKey) document.removeEventListener('keydown', onKey, true);
@@ -83,19 +87,22 @@ export function openFramePopup(o: FramePopup) {
     root,
     `<style>${css}</style>
      <div class="bg">
-       <section class="win" role="dialog">
-         <header>
-           <h2>${o.icon} <span class="t"></span></h2>
-           <div class="btns">
-             <a class="btn open" title="Open as a page">${ICON.expand}</a>
-             <button class="btn x" title="Close (Esc)">✕</button>
+       <div class="window-frame">
+         <section class="win" role="dialog">
+           <header>
+             <h2>${o.icon} <span class="t"></span></h2>
+             <div class="btns">
+               <a class="btn open" title="Open as a page">${ICON.expand}</a>
+               ${MAXIMIZE_BUTTON}
+               <button class="btn x" title="Close (Esc)">✕</button>
+             </div>
+           </header>
+           <div class="body">
+             <div class="loading"></div>
+             <iframe></iframe>
            </div>
-         </header>
-         <div class="body">
-           <div class="loading"></div>
-           <iframe></iframe>
-         </div>
-       </section>
+         </section>
+       </div>
      </div>`,
   );
   root.querySelector('.win')!.setAttribute('aria-label', o.title);
@@ -112,6 +119,7 @@ export function openFramePopup(o: FramePopup) {
   document.documentElement.classList.add('ir-scroll-lock');
 
   const bg = root.querySelector<HTMLElement>('.bg')!;
+  disposeWindow = setupWindow(root);
   frame.addEventListener('load', () => root.querySelector('.loading')?.remove(), { once: true });
   // Pages navigate with script (clicking a seat on the map sets location), not plain links, so the
   // embed-side click handler can't catch it. Catch it here: whenever the frame lands on a page it

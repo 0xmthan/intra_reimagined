@@ -1,12 +1,25 @@
 // Window gestures follow VS Code's modal editor: independent edges/corners, a fixed opposite
 // edge, header dragging with center snapping, and double-click to maximize or reset an axis.
 // https://github.com/microsoft/vscode/blob/main/src/vs/workbench/browser/parts/editor/modalEditorPart.ts
+import { setHTML } from './html';
+
 type Rect = { left: number; top: number; width: number; height: number };
 type Edge = 'n' | 'e' | 's' | 'w' | 'ne' | 'nw' | 'se' | 'sw';
 const EDGES: Edge[] = ['n', 'e', 's', 'w', 'ne', 'nw', 'se', 'sw'];
 const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value));
+const MAXIMIZE_ICON =
+  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="1"/></svg>';
+const RESTORE_ICON =
+  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M8 8V4h12v12h-4"/><rect x="4" y="8" width="12" height="12" rx="1"/></svg>';
 
-export function setupMilestonesWindow(root: ShadowRoot, onMaximize: (maximized: boolean) => void) {
+/** The header's maximize button; setupWindow finds it by its class. */
+export const MAXIMIZE_BUTTON = `<button class="btn maximize" type="button" title="Maximize" aria-label="Maximize" aria-pressed="false">${MAXIMIZE_ICON}</button>`;
+
+/**
+ * Makes a window movable, resizable and maximizable. The shadow root holds .bg > .window-frame >
+ * .win with a header (the drag handle) and MAXIMIZE_BUTTON. Returns a function that undoes it.
+ */
+export function setupWindow(root: ShadowRoot) {
   const bg = root.querySelector<HTMLElement>('.bg')!;
   const frame = root.querySelector<HTMLElement>('.window-frame')!;
   const maximize = root.querySelector<HTMLButtonElement>('.maximize')!;
@@ -52,7 +65,11 @@ export function setupMilestonesWindow(root: ShadowRoot, onMaximize: (maximized: 
     finish();
     const full = bg.classList.toggle('maximized');
     if (!full && custom && !mobile.matches) layout(custom);
-    onMaximize(full);
+    const label = full ? 'Restore window' : 'Maximize';
+    maximize.title = label;
+    maximize.setAttribute('aria-label', label);
+    maximize.setAttribute('aria-pressed', String(full));
+    setHTML(maximize, full ? RESTORE_ICON : MAXIMIZE_ICON);
   };
   const interactive = (target: Element) => !!target.closest('button, input, a, select, textarea, [contenteditable]');
 
