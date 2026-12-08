@@ -19,6 +19,7 @@ import { layoutHome } from './profile/home-grid';
 import { reworkLogtime } from './profile/logtime';
 import { reworkAgenda } from './profile/agenda';
 import { initEventHash } from './profile/logtime-events';
+import { initFamiliesHash } from './profile/families';
 import { renderFamilyTree } from './profile/family';
 import { layoutUserPage } from './profile/user-page';
 import { notifyUpdate } from './update';
@@ -26,6 +27,7 @@ import { initSearchShortcut, setSidebarTools } from './topbar';
 import { tidySidebar } from './sidebar-links';
 import { isOwnProfilePath, myLogin, rememberLogin, rememberedLogin } from './me';
 import { addClustersButton, initEmbed, isEmbedFrame } from './clusters';
+import { addShopWindow, reworkShopPage } from './shop';
 import { addMilestonesButton } from './milestones';
 import { interceptSlotLinks, reworkSlotsPage } from './slots';
 import { initUserTooltips } from './user-tooltip';
@@ -75,6 +77,7 @@ async function main() {
     initEmbed();
     reworkSlotsPage();
     reworkAchievementsPage();
+    reworkShopPage();
     initClusterZoom();
     initUserTooltips(); // students on the clusters map
     return;
@@ -136,6 +139,7 @@ async function build(): Promise<'leaving' | void> {
   pinLogo();
   tidySidebar();
   addClustersButton();
+  addShopWindow(); // the sidebar's Shop opens it in a window (#shop)
   interceptSlotLinks();
   initUserTooltips();
   addSettingsButton();
@@ -157,6 +161,7 @@ async function build(): Promise<'leaving' | void> {
   if (location.origin === V2_ORIGIN) {
     initNews();
     initEventHash(); // #event/<id>: intra's event modal, our way (Agenda, Logtime, notifications)
+    initFamiliesHash(); // #families/<login>: every patronage family
   }
   reworkSlotsPage();
   reworkAchievementsPage();

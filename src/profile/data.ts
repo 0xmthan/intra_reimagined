@@ -492,6 +492,30 @@ const friendList = (v: unknown): string[] =>
   Array.isArray(v) ? v.map((f) => (f as { login?: unknown })?.login).filter((l): l is string => typeof l === 'string' && LOGIN_RE.test(l)) : [];
 
 /** Your friends' logins, oldest first; 'auth' = not signed in; undefined = unknown (no server, offline). */
+// ---------- other campuses' shops (server/products.ts) ----------
+
+export interface ShopProduct {
+  id: number;
+  name: string;
+  description: string;
+  price: number;
+  image: string | null;
+}
+export interface CampusShop {
+  id: number;
+  name: string;
+  country: string;
+  products: ShopProduct[];
+}
+
+/** Every other campus's products, by campus id; 'pending' while the server's first pass runs. */
+export async function fetchOtherShops(): Promise<CampusShop[] | 'pending' | 'auth' | undefined> {
+  const r = await irGet<{ campuses?: CampusShop[]; pending?: boolean }>('/v1/shops');
+  if (r === 'auth' || r === undefined) return r;
+  if (r.pending) return 'pending';
+  return Array.isArray(r.campuses) ? r.campuses : undefined;
+}
+
 export async function fetchFriends(): Promise<string[] | 'auth' | undefined> {
   if (!IR_API) return undefined;
   const j = await irGet<{ friends: unknown }>('/v1/me/friends', 'no-cache');

@@ -19,6 +19,8 @@
 //                                     the viewer's campus's active (not blackholed) students by milestone (milestones.ts);
 //                                     202 { campusId, pending: true } while a campus's first load runs (Retry-After: 30);
 //                                     502 with Retry-After if it failed (tried again after 5 minutes)
+//   GET /v1/shops                     →  { refreshedAt, campuses: [{ id, name, country, products: [{ id, name, description, price, image }] }] }:
+//                                     every other campus's shop, by campus id (products.ts); 202 { pending: true } before the first pass
 //   GET /v1/piscines/:campusId/:year/:month  →  { campusId, year, month, students: [{ login, name, image, active }] }
 //   GET /health                       →  { ok: true }
 //   GET /auth/start, /auth/callback   →  login with 42 (auth.ts); every /v1 route needs its Bearer token
@@ -62,6 +64,7 @@ import { CampusMilestones } from './milestones.ts';
 import { CampusEvents } from './events.ts';
 import { Contributors } from './contributors.ts';
 import { CampusCoalitions } from './coalitions.ts';
+import { CampusShops } from './products.ts';
 import { CommentService, IMAGE_DIR, isCommentRoute } from './comments.ts';
 
 // Theme choices the extension offers (src/theme.ts MODES / ACCENTS).
@@ -85,7 +88,7 @@ if (!AUTH_SECRET || AUTH_SECRET.length < 32 || !PUBLIC_URL) {
 const PORT = Number(process.env.PORT) || 8787;
 const HOST = process.env.HOST || '127.0.0.1';
 // Content scripts fetch with the intra page's origin, so these are the origins CORS has to allow.
-const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGINS || 'https://profile.intra.42.fr,https://projects.intra.42.fr,https://meta.intra.42.fr')
+const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGINS || 'https://profile.intra.42.fr,https://projects.intra.42.fr,https://meta.intra.42.fr,https://shop.intra.42.fr')
   .split(',')
   .map((s) => s.trim())
   .filter(Boolean);
@@ -120,6 +123,8 @@ const campusMilestones = new CampusMilestones(api, db);
 const campusEvents = new CampusEvents(api);
 const contributors = new Contributors();
 const campusCoalitions = new CampusCoalitions(api, db);
+const campusShops = new CampusShops(api, db);
+campusShops.start();
 // ADMIN_LOGINS (comma-separated) can delete anyone's comment; everyone else only their own.
 const admins = (process.env.ADMIN_LOGINS ?? '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
 const comments = db ? new CommentService(api, db, evals, admins, send) : undefined;
@@ -566,6 +571,20 @@ const server = createServer(async (req, res) => {
     const list = await contributors.list();
     // Empty = GitHub hasn't answered yet: don't let the browser keep that.
     return send(res, 200, { contributors: list }, { 'Cache-Control': list.length ? 'private, max-age=3600' : 'no-store' });
+  }
+
+  if (url.pathname === '/v1/shops') {
+    const me = signedIn(req);
+    if (!me) return send(res, 401, { error: 'login with 42 required' });
+    if (!limiter.take(me)) return send(res, 429, { error: 'too many requests' }, { 'Retry-After': '60' });
+    try {
+      const hit = await campusShops.list((await getPiscine(me))?.campusId ?? null);
+      if (!hit) return send(res, 202, { pending: true }, { 'Retry-After': '30', 'Cache-Control': 'no-store' });
+      return send(res, 200, { refreshedAt: new Date(hit.refreshedAt).toISOString(), campuses: hit.campuses }, { 'Cache-Control': 'private, max-age=3600' });
+    } catch (e) {
+      console.error(e);
+      return send(res, 502, { error: '42 API unavailable' });
+    }
   }
 
   if (url.pathname === '/v1/milestones') {

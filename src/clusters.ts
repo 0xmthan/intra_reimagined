@@ -205,8 +205,9 @@ export function initEmbed() {
       const a = (e.target as Element).closest?.<HTMLAnchorElement>('a[href]');
       if (!a || e.defaultPrevented || e.button !== 0) return;
       const url = new URL(a.href, location.href);
-      // In-page things (tabs, "#" handlers, toggles) stay inside the map.
-      if (url.href.split('#')[0] === location.href.split('#')[0] || a.hasAttribute('data-toggle')) return;
+      // In-page things (tabs, "#" and javascript: handlers, toggles) stay inside the map.
+      if (url.protocol === 'javascript:' || url.href.split('#')[0] === location.href.split('#')[0] || a.hasAttribute('data-toggle')) return;
+      if (location.origin === SHOP_ORIGIN && url.origin === SHOP_ORIGIN) return; // the shop's own pages (Orders) stay in its window
       if (e.metaKey || e.ctrlKey || e.shiftKey) return; // new tab/window: browser default
       e.preventDefault();
       window.top!.location.href = url.href;
@@ -215,5 +216,11 @@ export function initEmbed() {
   );
 }
 
+const SHOP_ORIGIN = 'https://shop.intra.42.fr';
+
+/** A page in one of our windows. Any framed shop page counts: after Orders or a purchase it has lost
+ *  the ?ir-embed it opened with, but it's still in the Shop window. */
 export const isEmbedFrame = () =>
-  window !== window.top && /^https:\/\/(meta|profile)\.intra\.42\.fr$/.test(location.origin) && new URLSearchParams(location.search).has(EMBED_PARAM);
+  window !== window.top &&
+  ((/^https:\/\/(meta|profile)\.intra\.42\.fr$/.test(location.origin) && new URLSearchParams(location.search).has(EMBED_PARAM)) ||
+    location.origin === SHOP_ORIGIN);

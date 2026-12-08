@@ -1,6 +1,7 @@
 // Postgres store for data that never changes (a student's piscine), so each login hits the
 // 42 API once, ever, even across restarts.
 import type { Coalition } from './coalitions.ts';
+import type { CampusShop } from './products.ts';
 import postgres from 'postgres';
 import type { Outstanding } from './outstanding.ts';
 
@@ -181,6 +182,13 @@ export class Db {
       create table if not exists campus_coalitions (
         campus_id    integer primary key,
         coalitions   jsonb not null,
+        refreshed_at timestamptz not null default now()
+      )`;
+    // Every campus's shop products (products.ts), for the shop window's "Other campuses".
+    await this.#sql`
+      create table if not exists campus_shops (
+        campus_id    integer primary key,
+        shop         jsonb not null,
         refreshed_at timestamptz not null default now()
       )`;
     // One custom banner per student (banners.ts); served publicly by its content hash.
@@ -530,6 +538,16 @@ export class Db {
     await this.#sql`
       insert into campus_coalitions (campus_id, coalitions) values (${campusId}, ${this.#sql.json(coalitions as never)})
       on conflict (campus_id) do update set coalitions = excluded.coalitions, refreshed_at = now()`;
+  }
+
+  async getCampusShops(): Promise<{ shop: CampusShop; refreshedAt: Date }[]> {
+    return this.#sql<{ shop: CampusShop; refreshedAt: Date }[]>`select shop, refreshed_at as "refreshedAt" from campus_shops`;
+  }
+
+  async saveCampusShop(shop: CampusShop) {
+    await this.#sql`
+      insert into campus_shops (campus_id, shop) values (${shop.id}, ${this.#sql.json(shop as never)})
+      on conflict (campus_id) do update set shop = excluded.shop, refreshed_at = now()`;
   }
 
   async getPiscine(login: string): Promise<Piscine | undefined> {
