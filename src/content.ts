@@ -18,6 +18,7 @@ import { tidyEvaluations } from './profile/evaluations';
 import { layoutHome } from './profile/home-grid';
 import { reworkLogtime } from './profile/logtime';
 import { reworkAgenda } from './profile/agenda';
+import { initEventHash } from './profile/logtime-events';
 import { renderFamilyTree } from './profile/family';
 import { layoutUserPage } from './profile/user-page';
 import { notifyUpdate } from './update';
@@ -153,7 +154,10 @@ async function build(): Promise<'leaving' | void> {
     if (pane) renderFamilyTree(pane); // no-op if the layout already made it a card
   }
   document.documentElement.classList.remove(HERO_PENDING); // mounted, or not happening: show intra's banner again
-  if (location.origin === V2_ORIGIN) initNews();
+  if (location.origin === V2_ORIGIN) {
+    initNews();
+    initEventHash(); // #event/<id>: intra's event modal, our way (Agenda, Logtime, notifications)
+  }
   reworkSlotsPage();
   reworkAchievementsPage();
   reworkCorrectionHistory(); // /users/<login>/correction_point_historics: role and project filters

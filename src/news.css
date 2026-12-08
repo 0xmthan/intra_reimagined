@@ -86,6 +86,23 @@
   flex-shrink: 0;
   color: var(--ir-faint);
 }
+/* Unread notifications (intra's bell count). */
+.notes {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+  padding: 2px 9px 2px 7px;
+  border-radius: 999px;
+  background: rgba(var(--ir-accent-rgb), 0.16);
+  color: var(--ir-accent-soft);
+  font-size: 13px;
+  font-weight: 600;
+}
+.notes svg {
+  width: 14px;
+  height: 14px;
+}
 
 /* ---------- drawer ---------- */
 .bg {
@@ -146,6 +163,63 @@ h2 svg {
   overflow-y: auto;
   overscroll-behavior: contain;
   padding: 6px 22px 28px;
+}
+.ann > p.none {
+  margin: 18px 0;
+  color: var(--ir-faint);
+  font-size: 14px;
+}
+h2.section {
+  margin: 22px 0 4px;
+  padding-top: 18px;
+  border-top: 1px solid rgba(var(--ir-ink), 0.1);
+  font-size: 16px;
+}
+h2.section svg {
+  width: 18px;
+  height: 18px;
+}
+/* A notification: a short line, the whole row a link to what it's about (when it has one). */
+.note {
+  position: relative;
+  display: block;
+  margin: 0 -10px;
+  padding: 12px 10px;
+  border-bottom: 0;
+  border-radius: 10px;
+  color: inherit;
+  text-decoration: none;
+}
+a.note:hover {
+  background: rgba(var(--ir-ink), 0.05);
+}
+.note h3 {
+  font-size: 15px;
+  color: var(--ir-text);
+}
+.note .meta {
+  margin: 2px 0 4px;
+}
+.note .body {
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--ir-muted);
+}
+.note.new::before {
+  content: '';
+  position: absolute;
+  left: -3px;
+  top: 19px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--ir-accent);
+}
+.more {
+  margin: 16px 0 0;
+  text-align: center;
+  font-size: 13px;
+  color: var(--ir-faint);
 }
 article {
   position: relative;

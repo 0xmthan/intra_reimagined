@@ -1,6 +1,9 @@
-// Campus announcements: instead of a long block under the profile header, a slim bar that says
-// how many are new, and a drawer with all of them. Opening the drawer marks them as seen
-// (remembered in this browser, per announcement).
+// Campus announcements and your notifications: instead of a long block under the profile header
+// (and a bell in the sidebar), a slim bar that says how many are new, and a drawer with all the
+// announcements, then all your notifications (intra's /notifications, page by page as you scroll).
+// Opening the drawer marks announcements as seen (remembered in this browser, per announcement) and
+// notifications as read (intra's own "mark all as read", as its bell did). The unread count is
+// intra's bell's, which intra keeps up to date in its hidden top bar.
 import css from './news.css?inline';
 import { setHTML } from './html';
 
@@ -20,6 +23,7 @@ interface Item {
 
 const ICON = {
   megaphone: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11v2a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1Z"/><path d="M15 9a3 3 0 0 1 0 6M18 6a7 7 0 0 1 0 12"/></svg>',
+  bell: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a2 2 0 0 0 3.4 0"/></svg>',
   chevron: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg>',
 };
 
@@ -93,13 +97,74 @@ function readItems(list: Element): Item[] {
   }).sort((a, b) => b.at - a.at);
 }
 
+// ---------- notifications (intra's /notifications page) ----------
+
+interface Note {
+  title: string;
+  text: string;
+  href?: string;
+  at: number;
+  ago: string;
+}
+
+/** intra's bell counter, in its (hidden) top bar. */
+const counter = () => document.querySelector<HTMLElement>('[data-notification-drop] [data-counter-count]');
+const unreadCount = () => Number(counter()?.dataset.counterCount) || 0;
+
+/** One page of /notifications, newest first; `next`: the following page's number, if any. */
+async function fetchNotes(page: number): Promise<{ notes: Note[]; next?: number } | undefined> {
+  try {
+    const res = await fetch(`/notifications?page=${page}`, { credentials: 'include' });
+    if (!res.ok) return undefined;
+    const doc = new DOMParser().parseFromString(await res.text(), 'text/html');
+    const notes = [...doc.querySelectorAll('#notification-list .notification-item')].map((li) => {
+      const link = li.closest('a')?.getAttribute('href');
+      const body = li.querySelector('.notification-item--body')?.cloneNode(true) as Element | undefined;
+      body?.querySelector('.notification-item--header')?.remove();
+      const at = parseLongDate(li.querySelector<HTMLElement>('[data-long-date]')?.dataset.longDate);
+      return {
+        title: txt(li.querySelector('.notification--title')),
+        text: txt(body),
+        // Only intra's own pages (a "#" link goes nowhere).
+        href: link && /^https:\/\/[a-z]+\.intra\.42\.fr\//.test(link) ? link : undefined,
+        at,
+        ago: ago(at),
+      };
+    });
+    const next = doc.querySelector('.pagination a[rel="next"]') ? page + 1 : undefined;
+    return { notes, next };
+  } catch {
+    return undefined;
+  }
+}
+
+/** intra's "mark all as read" (the form on /notifications), then the bell's count goes to 0. */
+async function markAllRead() {
+  const token = document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content;
+  if (!token) return;
+  try {
+    const res = await fetch('/notifications/read_all', {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'X-CSRF-Token': token, 'X-Requested-With': 'XMLHttpRequest' },
+      body: `authenticity_token=${encodeURIComponent(token)}`,
+    });
+    const c = counter();
+    if (res.ok && c) {
+      c.dataset.counterCount = '0';
+      c.textContent = '0';
+    }
+  } catch {
+    /* stays unread: the next opening tries again */
+  }
+}
+
 export function initNews() {
   const list = document.querySelector('.notification-list');
   // Only the list itself: intra keeps the profile banner (our header) in the same box.
   const box = list;
   if (!list || !box || document.getElementById(BAR_ID)) return;
   const items = readItems(list);
-  if (!items.length) return;
 
   box.classList.add('ir-news-hidden');
   const host = document.createElement('div');
@@ -110,28 +175,33 @@ export function initNews() {
   const seen = readSeen();
   const paint = () => {
     const fresh = items.filter((i) => !seen.has(i.id));
+    const unread = unreadCount();
     const latest = items[0];
     setHTML(
       root,
       `<style>${css}</style>
-       <button class="bar${fresh.length ? ' has-new' : ''}" aria-label="Open announcements">
+       <button class="bar${fresh.length || unread ? ' has-new' : ''}" aria-label="Open announcements and notifications">
          <span class="ico">${ICON.megaphone}</span>
          ${fresh.length ? `<b class="count">${fresh.length} new</b><span class="dot-sep">·</span>` : '<span class="label">Announcements</span><span class="dot-sep">·</span>'}
          <span class="titles">${items
            .map((i) => `<span class="t${seen.has(i.id) ? '' : ' fresh'}">${esc(i.title)}</span>`)
            .join('<span class="dot-sep">·</span>')}</span>
-         <span class="when">${esc(latest.ago)}</span>
+         ${latest ? `<span class="when">${esc(latest.ago)}</span>` : ''}
+         ${unread ? `<span class="notes" title="${unread} unread notification${unread === 1 ? '' : 's'}">${ICON.bell}${unread}</span>` : ''}
          <span class="chev">${ICON.chevron}</span>
        </button>`,
     );
     root.querySelector('.bar')!.addEventListener('click', () => {
-      openDrawer(items, new Set(seen));
+      openDrawer(items, new Set(seen), unreadCount(), paint);
       for (const i of items) seen.add(i.id);
       saveSeen(seen);
       paint();
     });
   };
   paint();
+  // intra updates the bell's count on its own (new notifications, read elsewhere).
+  const c = counter();
+  if (c) new MutationObserver(paint).observe(c, { attributes: true, attributeFilter: ['data-counter-count'] });
 }
 
 let onKey: ((e: KeyboardEvent) => void) | undefined;
@@ -142,8 +212,11 @@ function closeDrawer() {
   document.documentElement.classList.remove('ir-scroll-lock');
 }
 
-/** `seenBefore`: what was already seen before this opening (those don't get the "new" dot). */
-function openDrawer(items: Item[], seenBefore: Set<string>) {
+/**
+ * `seenBefore`: what was already seen before this opening (those don't get the "new" dot).
+ * `unread`: how many of the newest notifications are unread (they get it).
+ */
+function openDrawer(items: Item[], seenBefore: Set<string>, unread: number, repaint: () => void) {
   closeDrawer();
   const host = document.createElement('div');
   host.id = DRAWER_ID;
@@ -154,11 +227,17 @@ function openDrawer(items: Item[], seenBefore: Set<string>) {
      <div class="bg">
        <aside class="drawer" role="dialog" aria-label="Announcements">
          <header><h2>${ICON.megaphone} Announcements</h2><button class="x" aria-label="Close">✕</button></header>
-         <div class="items"></div>
+         <div class="items">
+           <div class="ann"></div>
+           <h2 class="section">${ICON.bell} Notifications</h2>
+           <div class="notes-list"></div>
+           <p class="more">Loading notifications…</p>
+         </div>
        </aside>
      </div>`,
   );
-  const list = root.querySelector('.items')!;
+  const list = root.querySelector('.ann')!;
+  if (!items.length) setHTML(list, '<p class="none">No announcements right now.</p>');
   for (const it of items) {
     const art = document.createElement('article');
     if (!seenBefore.has(it.id)) art.classList.add('new');
@@ -173,6 +252,7 @@ function openDrawer(items: Item[], seenBefore: Set<string>) {
   }
   document.body.appendChild(host);
   document.documentElement.classList.add('ir-scroll-lock');
+  loadNotes(root, host, unread, repaint);
 
   const bg = root.querySelector<HTMLElement>('.bg')!;
   root.querySelector('.x')!.addEventListener('click', closeDrawer);
@@ -183,4 +263,59 @@ function openDrawer(items: Item[], seenBefore: Set<string>) {
     closeDrawer();
   };
   document.addEventListener('keydown', onKey, true);
+}
+
+/** The drawer's notifications: page 1 now, the next page whenever you scroll near the end. */
+function loadNotes(root: ShadowRoot, host: HTMLElement, unread: number, repaint: () => void) {
+  const out = root.querySelector('.notes-list')!;
+  const more = root.querySelector<HTMLElement>('.more')!;
+  let page: number | undefined = 1;
+  let shown = 0;
+  let busy = false;
+  const next = async () => {
+    if (busy || !page || !host.isConnected) return;
+    busy = true;
+    const r = await fetchNotes(page);
+    busy = false;
+    if (!host.isConnected) return;
+    if (!r) {
+      more.textContent = "Couldn't load notifications.";
+      return;
+    }
+    if (page === 1 && unread) void markAllRead().then(repaint);
+    for (const n of r.notes) {
+      const art = document.createElement(n.href ? 'a' : 'article');
+      art.className = `note${shown++ < unread ? ' new' : ''}`;
+      if (n.href) {
+        // An event: our event panel here (#event/<id>, logtime-events.ts) instead of intra's page.
+        const event = n.href.match(/^https:\/\/profile\.intra\.42\.fr\/events\/(\d+)\/?$/)?.[1];
+        const a = art as HTMLAnchorElement;
+        a.href = event && document.getElementById('smartModal') ? `#event/${event}` : n.href;
+        if (event) a.addEventListener('click', closeDrawer);
+      }
+      setHTML(art, `<h3>${esc(n.title)}</h3><p class="meta">${esc(n.ago)}</p><div class="body"></div>`);
+      art.querySelector('.body')!.textContent = n.text;
+      out.append(art);
+    }
+    page = r.next;
+    if (!page) {
+      more.textContent = shown ? '' : 'No notifications.';
+      more.hidden = !!shown;
+      seeMore.disconnect();
+    } else void check();
+  };
+  // Load on while the end of the list is in view (a short first page may not fill the drawer).
+  let visible = false;
+  const check = async () => {
+    await new Promise(requestAnimationFrame);
+    if (visible) void next();
+  };
+  const seeMore = new IntersectionObserver(
+    ([e]) => {
+      visible = e.isIntersecting;
+      if (visible) void next();
+    },
+    { root: root.querySelector('.items'), rootMargin: '400px' },
+  );
+  seeMore.observe(more);
 }

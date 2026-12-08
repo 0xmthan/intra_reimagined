@@ -410,6 +410,7 @@ function feedbackList(e: PanelInfo) {
  * buttons are handled by delegated listeners too (rails-ujs, Bootstrap), so they work as usual.
  * Under the description: who's subscribed, then (once it's over) everyone's feedback.
  * Without the modal (or if the page can't be loaded), the event's page opens in a new tab.
+ * While it's open the address says #event/<id> (see initEventHash).
  */
 export async function openEventPanel(id: number) {
   const url = `/events/${id}`;
@@ -454,9 +455,53 @@ export async function openEventPanel(id: number) {
     document.body.append(show);
     show.click();
     show.remove();
+    shownEvent = id;
+    const hash = `#event/${id}`;
+    if (location.hash !== hash) {
+      if (!EVENT_HASH.test(location.hash)) hashBefore = location.hash; // from one event to another: keep the first's
+      history.pushState(history.state, '', address(hash));
+    }
   } catch {
     fallback();
   }
+}
+
+// ---------- #event/<id> in the address ----------
+
+const EVENT_HASH = /^#event\/(\d{1,9})$/;
+let shownEvent: number | undefined; // the event in intra's modal, when we put it there
+let hashBefore = ''; // put back on closing
+// Not location.hash = …: that would fire hashchange, which the settings page listens to as well.
+const address = (hash: string) => location.pathname + location.search + hash;
+
+/**
+ * An open event is in the address (#event/46274): a refresh or a shared link opens it again, Back
+ * closes it, Forward reopens it, and a link to #event/<id> (the notifications drawer) opens it.
+ * Only on pages with intra's event modal.
+ */
+export function initEventHash() {
+  const modal = document.getElementById('smartModal');
+  if (!modal) return;
+  // Bootstrap 3 shows the modal with .in and takes it away on closing (✕, Esc, the backdrop).
+  let open = false;
+  new MutationObserver(() => {
+    const now = modal.classList.contains('in');
+    if (open && !now && shownEvent !== undefined) {
+      if (location.hash === `#event/${shownEvent}`) history.replaceState(history.state, '', address(hashBefore));
+      shownEvent = undefined;
+    }
+    open = now;
+  }).observe(modal, { attributes: true, attributeFilter: ['class'] });
+  const sync = () => {
+    const id = Number(EVENT_HASH.exec(location.hash)?.[1]);
+    if (id && id !== shownEvent) void openEventPanel(id);
+    else if (!id && shownEvent !== undefined && modal.classList.contains('in')) {
+      shownEvent = undefined; // the address has already moved on: nothing to put back
+      modal.querySelector<HTMLElement>('[data-dismiss="modal"]')?.click();
+    }
+  };
+  window.addEventListener('hashchange', sync);
+  sync();
 }
 
 const TIP_CSS = `

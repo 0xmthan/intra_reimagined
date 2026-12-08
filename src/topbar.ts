@@ -1,7 +1,8 @@
 // Removes intra's white top bar on desktop and moves what it held into the bottom of the left
-// sidebar: search (our palette, see search.ts), friends (friends.ts), notifications, "Have a problem?" and the account
-// menu. The bell and the account dropdown are intra's own elements, moved (not copied), so intra's
-// scripts keep driving them: fetching notifications, marking them read, the Bootstrap dropdown.
+// sidebar: search (our palette, see search.ts), friends (friends.ts), "Have a problem?" and the account
+// menu. The account dropdown is intra's own element, moved (not copied), so intra's scripts keep
+// driving it. Intra's bell stays behind in the hidden top bar: notifications are in the
+// announcements drawer on your profile (news.ts), which reads the bell's unread count.
 // On phones the sidebar becomes a bottom tab bar (styles.css), so the tools stay in it there too;
 // everything goes back where it came from when the setting is switched off.
 import { setHTML } from './html';
@@ -15,7 +16,6 @@ const ON_CLASS = 'ir-no-topbar';
 const ICON = {
   search:
     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>',
-  bell: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a2 2 0 0 0 3.4 0"/></svg>',
   help: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.7M12 17h.01"/></svg>',
 };
 
@@ -49,7 +49,6 @@ function mount() {
     tools,
     `<li class="ir-tool"><a href="#" class="ir-search-btn" aria-label="Search">${ICON.search}<span class="ir-tool-label">Search <kbd>${isMac ? '⌘' : 'Ctrl '}K</kbd></span></a></li>
      ${NEEDS_LOGIN ? `<li class="ir-tool" id="ir-friends-tool"><a href="#" class="ir-friends-btn" aria-label="Friends">${friendIcon('friends')}<span class="ir-tool-label">Friends</span></a></li>` : ''}
-     <li class="ir-tool ir-bell"><span class="ir-tool-label">Notifications</span></li>
      ${helpHref ? `<li class="ir-tool ir-help"><a href="${helpHref}" aria-label="Have a problem?">${ICON.help}<span class="ir-tool-label">Have a problem?</span></a></li>` : ''}
      <li class="ir-tool ir-account"></li>`,
   );
@@ -63,27 +62,6 @@ function mount() {
     e.preventDefault();
     openSearch();
   });
-
-  // intra's bell: keep its count badge, swap the icon-font glyph for ours.
-  const bell = navbar.querySelector('[data-notification-drop]');
-  if (bell) {
-    const slot = tools.querySelector('.ir-bell')!;
-    move(bell, slot);
-    // Its href is "#", which scrolls to the top; intra's own click handler still opens the panel.
-    if (!bell.hasAttribute('data-ir-noscroll')) {
-      bell.setAttribute('data-ir-noscroll', '');
-      bell.addEventListener('click', (e) => e.preventDefault());
-    }
-    if (!bell.querySelector('.ir-bell-icon')) {
-      const icon = document.createElement('span');
-      icon.className = 'ir-bell-icon';
-      setHTML(icon, ICON.bell);
-      bell.prepend(icon);
-    }
-    slot.appendChild(slot.querySelector('.ir-tool-label')!); // label after the bell for the hover rule
-  } else {
-    tools.querySelector('.ir-bell')?.remove();
-  }
 
   move(navbar.querySelector('.main-navbar-user-nav > .dropdown'), tools.querySelector('.ir-account')!);
 
