@@ -34,21 +34,27 @@ export function addClustersButton() {
     e.preventDefault();
     openClusters();
   });
-  if (here) return;
-  // #clusters (or #clusters/<seat>) in the address: a refresh or a shared link reopens the window;
-  // Back closes it, Forward reopens it.
+  // #clusters (or #clusters/<seat>) in the address reopens the window.
+  if (!here) bindPopupHash(/^#clusters(?:\/([a-z0-9]{2,20}))?$/i, (m) => openClusters(m[1]));
+}
+
+/**
+ * A window that's kept in the address (FramePopup.hash): when the address matches `pattern` (on
+ * load, a refresh, a shared link, Forward) `open` opens it; when it stops matching (Back) it closes.
+ * Opened with another match (another seat, someone else's achievements): that one replaces it.
+ */
+export function bindPopupHash(pattern: RegExp, open: (m: RegExpExecArray) => void) {
   const sync = () => {
-    const m = CLUSTERS_HASH.exec(location.hash);
-    const mine = !!openHash && CLUSTERS_HASH.test(openHash);
-    if (m && mine && openHash === location.hash) return;
-    if (mine) close(); // gone from the address, or another seat: that one opens instead
-    if (m) openClusters(m[1]);
+    const m = pattern.exec(location.hash);
+    if (m) {
+      if (openHash === location.hash) return; // already showing it
+      if (host) close(); // another window (or another of these) makes way
+      open(m);
+    } else if (openHash && pattern.test(openHash)) close();
   };
   window.addEventListener('hashchange', sync);
   sync();
 }
-
-const CLUSTERS_HASH = /^#clusters(?:\/([a-z0-9]{2,20}))?$/i;
 
 type Runtime = { runtime: { sendMessage(msg: unknown): Promise<unknown> } };
 const runtime = ((globalThis as { browser?: Runtime }).browser ?? (globalThis as { chrome?: Runtime }).chrome)?.runtime;

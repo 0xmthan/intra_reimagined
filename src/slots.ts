@@ -1,6 +1,6 @@
 // Manage slots (profile.intra.42.fr/slots) opens in a window over the page, like Clusters
 // (clusters.ts), instead of leaving it. Closing it tells the Evaluations card to refresh its slots.
-import { openFramePopup } from './clusters';
+import { bindPopupHash, openFramePopup } from './clusters';
 
 export const SLOTS_URL = 'https://profile.intra.42.fr/slots';
 export const SLOTS_CHANGED = 'ir-slots-changed';
@@ -19,13 +19,25 @@ export function openSlots() {
 
 const TROPHY =
   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/></svg>';
-const ACHIEVEMENTS = /^https:\/\/profile\.intra\.42\.fr\/users\/[a-z0-9-]+\/achievements$/i;
+const ACHIEVEMENTS = /^https:\/\/profile\.intra\.42\.fr\/users\/([a-z0-9-]{1,32})\/achievements$/i;
+
+/** Someone's achievements in the window; #achievements/<login> in the address while it's open. */
+function openAchievements(login: string) {
+  login = login.toLowerCase();
+  openFramePopup({
+    url: `https://profile.intra.42.fr/users/${login}/achievements`,
+    title: 'Achievements',
+    icon: TROPHY,
+    hash: `#achievements/${login}`,
+  });
+}
 
 /**
  * Links that open in a window over the page instead of leaving it: every "Manage slots" link
  * (Evaluations card, the user menu) and "See all achievements".
  */
 export function interceptSlotLinks() {
+  bindPopupHash(/^#achievements\/([a-z0-9-]{1,32})$/i, (m) => openAchievements(m[1]));
   document.addEventListener(
     'click',
     (e) => {
@@ -39,7 +51,7 @@ export function interceptSlotLinks() {
         openSlots();
       } else if (ACHIEVEMENTS.test(page)) {
         e.preventDefault();
-        openFramePopup({ url: page, title: 'Achievements', icon: TROPHY });
+        openAchievements(ACHIEVEMENTS.exec(page)![1]);
       }
     },
     true,
