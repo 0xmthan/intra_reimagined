@@ -2,10 +2,17 @@
 // root (someone with no patron) down, biggest first, yours on top. A search box narrows the
 // families to the ones with a matching login and marks them. Everyone links to their profile.
 // Data from our server (GET /v1/patronages, server/family.ts); the tree layout is family.ts's.
+// The window is the one Milestones and Clusters use (clusters.css, window-frame.ts): moved by its
+// header, resized from its edges, maximized.
+import winCss from '../clusters.css?inline';
+import { setHTML } from '../html';
+import { MAXIMIZE_BUTTON, setupWindow } from '../window-frame';
 import { fetchCampusFamilies, type Family } from './data';
 import { TREE_CSS, dragToPan, layout } from './family';
 
 const HOST = 'ir-families';
+const ICON =
+  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="5" r="2.5"/><circle cx="5.5" cy="18" r="2.5"/><circle cx="18.5" cy="18" r="2.5"/><path d="M12 7.5v4M5.5 15.5v-2a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v2"/></svg>';
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, text?: string) {
   const e = document.createElement(tag);
@@ -34,48 +41,94 @@ function familiesOf(all: Pick<Family, 'people' | 'links'>): Family[] {
   });
 }
 
+// ---------- #families/<login> in the address ----------
+
+const HASH = /^#families\/([a-z0-9-]{1,32})$/i;
+let openHash: string | undefined; // this window's place in the address while it's open
+let shutOpen: (() => void) | undefined;
+let hashBefore = ''; // put back on closing
+// Not location.hash = …: that would fire hashchange, which the settings page listens to as well.
+const address = (hash: string) => location.pathname + location.search + hash;
+
+/**
+ * #families/<login> (the one marked in the trees) opens the window: on load, a refresh, a shared
+ * link, Forward. Back closes it. Called once per page (content.ts).
+ */
+export function initFamiliesHash() {
+  const sync = () => {
+    const m = HASH.exec(location.hash);
+    if (m) {
+      if (openHash === location.hash) return;
+      shutOpen?.(); // another person's: that one opens instead
+      openFamilies(m[1]);
+    } else if (openHash) shutOpen?.();
+  };
+  window.addEventListener('hashchange', sync);
+  sync();
+}
+
+/** Every family at your campus, with `me` marked (you, or the profile you're on). */
 export function openFamilies(me: string) {
   if (document.querySelector(HOST)) return;
+  me = me.toLowerCase();
+  const hash = `#families/${me}`;
+  if (location.hash !== hash) {
+    if (!HASH.test(location.hash)) hashBefore = location.hash;
+    history.pushState(history.state, '', address(hash));
+  }
+  openHash = hash;
   const host = document.createElement(HOST);
   const root = host.attachShadow({ mode: 'open' });
-  const style = document.createElement('style');
-  style.textContent = CSS + TREE_CSS; // joined here: family.ts imports this module too
+  setHTML(
+    root,
+    `<style>${winCss}${CSS}${TREE_CSS}</style>
+     <div class="bg">
+       <div class="window-frame">
+         <section class="win" role="dialog" aria-label="Patronage families">
+           <header>
+             <h2>${ICON} <span>Patronage families</span></h2>
+             <div class="tools">
+               <span class="count">Loading…</span>
+               <input type="search" placeholder="Find a login" spellcheck="false" autocomplete="off">
+             </div>
+             <div class="btns">
+               ${MAXIMIZE_BUTTON}
+               <button class="btn x" type="button" title="Close (Esc)" aria-label="Close">✕</button>
+             </div>
+           </header>
+           <div class="body"><div class="status">Loading every family at your campus…</div></div>
+         </section>
+       </div>
+     </div>`,
+  );
+  const bg = root.querySelector<HTMLElement>('.bg')!;
+  const sub = root.querySelector<HTMLElement>('.count')!;
+  const search = root.querySelector<HTMLInputElement>('input')!;
+  const body = root.querySelector<HTMLElement>('.body')!;
+  const status = root.querySelector<HTMLElement>('.status')!;
 
-  const backdrop = el('div', 'backdrop');
-  const panel = el('div', 'panel');
-  panel.setAttribute('role', 'dialog');
-  panel.setAttribute('aria-modal', 'true');
-  panel.setAttribute('aria-label', 'Patronage families');
-  const head = el('div', 'head');
-  const titles = el('div', 'titles');
-  const sub = el('div', 'sub', 'Loading…');
-  titles.append(el('h2', 'title', 'Patronage families'), sub);
-  const search = el('input', 'search');
-  search.type = 'search';
-  search.placeholder = 'Find a login';
-  search.spellcheck = false;
-  search.autocomplete = 'off';
-  const close = el('button', 'close', '×');
-  close.setAttribute('aria-label', 'Close');
-  head.append(titles, search, close);
-  const body = el('div', 'body');
-  const status = el('div', 'status', 'Loading every family at your campus…');
-  body.append(status);
-  panel.append(head, body);
-  backdrop.append(panel);
-  root.append(style, backdrop);
-
+  const disposeWindow = setupWindow(root);
   const onKey = (e: KeyboardEvent) => {
-    if (e.key === 'Escape') shut();
+    if (e.key !== 'Escape') return;
+    if (e.composedPath()[0] === search && search.value) return; // the search box clears itself first
+    e.stopPropagation();
+    shut();
   };
   function shut() {
+    if (location.hash === openHash) history.replaceState(history.state, '', address(hashBefore));
+    openHash = undefined;
+    shutOpen = undefined;
     document.removeEventListener('keydown', onKey, true);
+    disposeWindow();
     host.remove();
+    document.documentElement.classList.remove('ir-scroll-lock');
   }
-  close.addEventListener('click', shut);
-  backdrop.addEventListener('click', (e) => e.target === backdrop && shut());
+  shutOpen = shut;
+  root.querySelector('.x')!.addEventListener('click', shut);
+  bg.addEventListener('mousedown', (e) => e.target === bg && shut());
   document.addEventListener('keydown', onKey, true);
   document.documentElement.append(host);
+  document.documentElement.classList.add('ir-scroll-lock');
   search.focus();
 
   void fetchCampusFamilies().then((all) => {
@@ -87,7 +140,8 @@ export function openFamilies(me: string) {
       .map((f) => ({ f, size: f.people.size, mine: f.people.has(me) }))
       .sort((a, b) => Number(b.mine) - Number(a.mine) || b.size - a.size || a.f.login.localeCompare(b.f.login));
     const people = new Set(families.flatMap(({ f }) => [...f.people.keys()]));
-    sub.textContent = `${families.length} families · ${people.size} people at your campus and their patrons`;
+    sub.textContent = `${families.length} families · ${people.size} people`;
+    sub.title = `${people.size} people at your campus and their patrons`;
     if (!families.length) return void (status.textContent = 'No patronages here yet.');
 
     const avatars = new Map<string, string>();
@@ -145,40 +199,21 @@ export function openFamilies(me: string) {
 }
 
 const CSS = `
-:host { all: initial; }
-.backdrop {
-  position: fixed; inset: 0; z-index: 2147483000; display: grid; place-items: center; padding: 24px;
-  background: rgba(5, 6, 9, 0.55); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px);
-  font: 14px/1.4 futura-pt, Helvetica, Arial, sans-serif; color: var(--ir-text);
-  animation: fade 140ms ease-out;
+/* The trees inside the shared window (clusters.css): the page's neutral dark. */
+.win { --tree-bg: var(--ir-surface-2); container-type: inline-size; }
+header { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px; flex-shrink: 0; }
+.tools { display: flex; align-items: center; justify-content: flex-end; gap: 10px; min-width: 0; }
+.count { color: var(--ir-faint); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tools input {
+  width: 180px; height: 30px; padding: 0 10px; box-sizing: border-box;
+  border: 1px solid rgba(var(--ir-ink), 0.14); border-radius: 8px; background: rgba(var(--ir-ink), 0.04);
+  color: var(--ir-text); font: inherit; font-size: 14px; outline: none;
 }
-.panel {
-  /* The page's neutral dark (as the Clusters window), not the old blue-grey surfaces. */
-  --tree-bg: var(--ir-surface-2);
-  width: min(1200px, 100%); height: min(860px, 100%); box-sizing: border-box; display: flex; flex-direction: column;
-  border-radius: 16px; background: var(--ir-surface); border: 1px solid rgba(var(--ir-ink), 0.12);
-  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.6); overflow: hidden;
-}
-.head {
-  display: flex; align-items: center; gap: 16px; padding: 18px 20px; flex-wrap: wrap;
-  border-bottom: 1px solid rgba(var(--ir-ink), 0.08);
-}
-.titles { flex: 1; min-width: 200px; }
-.title { margin: 0; font-size: 20px; font-weight: 600; }
-.sub { color: rgba(var(--ir-ink-text), 0.62); font-size: 13px; margin-top: 2px; }
-.search {
-  width: 220px; max-width: 100%; box-sizing: border-box; font: inherit; color: inherit;
-  background: rgba(var(--ir-ink), 0.05); border: 1px solid rgba(var(--ir-ink), 0.08); border-radius: 10px; padding: 8px 12px;
-}
-.search::placeholder { color: rgba(var(--ir-ink-text), 0.4); }
-.search:focus { outline: none; border-color: rgba(var(--ir-accent-rgb), 0.6); }
-.close {
-  font: inherit; font-size: 22px; line-height: 1; color: var(--ir-muted); cursor: pointer;
-  background: rgba(var(--ir-ink), 0.06); border: 0; border-radius: 10px; width: 36px; height: 36px;
-}
-.close:hover { color: #fff; background: rgba(var(--ir-ink), 0.11); }
+.tools input:focus { border-color: var(--ir-accent); }
+.tools input::placeholder { color: var(--ir-faint); }
+@container (max-width: 560px) { .count { display: none; } }
 .body {
-  flex: 1; overflow: auto; padding: 18px 20px 24px;
+  overflow: auto; padding: 18px 20px 24px; font-size: 14px; line-height: 1.4;
   scrollbar-width: thin; scrollbar-color: rgba(var(--ir-ink), 0.15) transparent;
 }
 .grid { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-start; }
@@ -202,6 +237,4 @@ const CSS = `
 .status { color: rgba(var(--ir-ink-text), 0.62); padding: 40px 0; text-align: center; }
 .status[hidden] { display: none; }
 :focus-visible { outline: 2px solid var(--ir-accent); outline-offset: 2px; }
-@keyframes fade { from { opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .backdrop { animation: none; } }
 `;

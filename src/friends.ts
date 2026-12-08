@@ -230,6 +230,19 @@ export function initFriends() {
   };
   window.addEventListener('hashchange', sync);
   sync();
+  // A window over the page (ours lock the page's scrolling; intra's event modal marks the body)
+  // takes the panel's place: it would otherwise stay on top of it.
+  const covered = () => document.documentElement.classList.contains('ir-scroll-lock') || !!document.body?.classList.contains('modal-open');
+  // Only when one opens: going Back from a window reopens the panel while that window is still
+  // closing.
+  let was = covered();
+  const watch = new MutationObserver(() => {
+    const now = covered();
+    if (now && !was && open) setOpen(false);
+    was = now;
+  });
+  watch.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+  if (document.body) watch.observe(document.body, { attributes: true, attributeFilter: ['class'] });
   document.addEventListener('visibilitychange', () => {
     if (open && !document.hidden) void tick();
   });
