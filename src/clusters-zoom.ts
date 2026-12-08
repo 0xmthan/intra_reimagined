@@ -1,5 +1,5 @@
 // Clusters map (meta.intra.42.fr/clusters, also inside our Clusters window): pinch to zoom, drag to
-// pan once zoomed, double-tap to zoom in / back out. With a mouse or trackpad: pinch (ctrl + wheel)
+// pan once zoomed, double-tap to zoom in / back out. A mouse wheel or a trackpad pinch (ctrl + wheel)
 // zooms, and once zoomed a drag or a two-finger scroll moves the map.
 // Each floor is an inline SVG, so zooming moves its viewBox: it stays sharp, and intra's seats
 // (links and click handlers) keep working. A tap still clicks a seat; a drag or pinch doesn't.
@@ -202,13 +202,23 @@ function attach(container: HTMLElement) {
   svg.addEventListener('pointercancel', dragEnd);
   svg.addEventListener('dragstart', (e) => e.preventDefault()); // seat photos: no image drag-and-drop
 
-  // ---- trackpad: pinch (ctrl + wheel) zooms; two-finger scroll pans once zoomed in ----
+  // ---- wheel: a mouse wheel or a trackpad pinch (ctrl + wheel) zooms; two-finger scroll pans once
+  // zoomed in. A mouse wheel moves in lines (Firefox) or in steps of ~100px with no sideways part
+  // (Chrome); a trackpad sends small pixel deltas, often with some sideways movement. ----
+  const isMouseWheel = (e: WheelEvent) =>
+    e.deltaMode !== 0 || (e.deltaX === 0 && Number.isInteger(e.deltaY) && Math.abs(e.deltaY) >= 50);
   svg.addEventListener(
     'wheel',
     (e) => {
       if (e.ctrlKey) {
         e.preventDefault();
         zoomAt(Math.exp(-e.deltaY / 100), e.clientX, e.clientY);
+        return;
+      }
+      if (isMouseWheel(e)) {
+        e.preventDefault();
+        const steps = e.deltaMode === 0 ? e.deltaY / 100 : e.deltaMode === 1 ? e.deltaY / 3 : e.deltaY;
+        zoomAt(1.25 ** -Math.max(-3, Math.min(3, steps)), e.clientX, e.clientY);
         return;
       }
       if (!container.classList.contains('ir-zoomed')) return; // not zoomed: the page scrolls as usual
