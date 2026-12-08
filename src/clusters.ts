@@ -34,7 +34,21 @@ export function addClustersButton() {
     e.preventDefault();
     openClusters();
   });
+  if (here) return;
+  // #clusters (or #clusters/<seat>) in the address: a refresh or a shared link reopens the window;
+  // Back closes it, Forward reopens it.
+  const sync = () => {
+    const m = CLUSTERS_HASH.exec(location.hash);
+    const mine = !!openHash && CLUSTERS_HASH.test(openHash);
+    if (m && mine && openHash === location.hash) return;
+    if (mine) close(); // gone from the address, or another seat: that one opens instead
+    if (m) openClusters(m[1]);
+  };
+  window.addEventListener('hashchange', sync);
+  sync();
 }
+
+const CLUSTERS_HASH = /^#clusters(?:\/([a-z0-9]{2,20}))?$/i;
 
 type Runtime = { runtime: { sendMessage(msg: unknown): Promise<unknown> } };
 const runtime = ((globalThis as { browser?: Runtime }).browser ?? (globalThis as { chrome?: Runtime }).chrome)?.runtime;
@@ -47,8 +61,15 @@ let host: HTMLElement | undefined;
 let onKey: ((e: KeyboardEvent) => void) | undefined;
 let onClose: (() => void) | undefined;
 let disposeWindow: (() => void) | undefined;
+let openHash: string | undefined; // the open window's place in the address, if it has one
+let hashBefore = ''; // put back on closing
+
+// Not location.hash = …: that would fire hashchange, which the settings page listens to as well.
+const address = (hash: string) => location.pathname + location.search + hash;
 
 function close() {
+  if (openHash && location.hash === openHash) history.replaceState(history.state, '', address(hashBefore));
+  openHash = undefined;
   disposeWindow?.();
   disposeWindow = undefined;
   host?.remove();
@@ -69,12 +90,19 @@ export type FramePopup = {
   params?: Record<string, string>;
   /** Pages the frame may move to and stay in the window (the rest open in the whole tab). */
   stays?: (href: string) => boolean;
+  /** Put in the address while the window is open (e.g. "#clusters"), so a refresh reopens it. */
+  hash?: string;
   onClose?: () => void;
 };
 
 /** An intra page in a window over the current one, like the Clusters map. */
 export function openFramePopup(o: FramePopup) {
   if (host) return;
+  if (o.hash) {
+    openHash = o.hash;
+    hashBefore = location.hash === o.hash ? '' : location.hash;
+    if (location.hash !== o.hash) history.pushState(history.state, '', address(o.hash));
+  }
   host = document.createElement('div');
   host.id = HOST_ID;
   onClose = o.onClose;
@@ -151,13 +179,16 @@ export const SEAT_PARAM = 'ir-seat';
 const SEAT = /^[a-z0-9]{2,20}$/i;
 
 /** The clusters map in our window; with `seat` (e.g. "k0m07s03"), on that floor, zoomed to it. */
-export const openClusters = (seat?: string) =>
+export const openClusters = (seat?: string) => {
+  const s = seat && SEAT.test(seat) ? seat.toLowerCase() : undefined;
   openFramePopup({
     url: CLUSTERS_URL,
-    title: seat && SEAT.test(seat) ? `Clusters · ${seat}` : 'Clusters',
+    title: s ? `Clusters · ${s}` : 'Clusters',
     icon: ICON.map,
-    params: seat && SEAT.test(seat) ? { [SEAT_PARAM]: seat.toLowerCase() } : undefined,
+    params: s ? { [SEAT_PARAM]: s } : undefined,
+    hash: s ? `#clusters/${s}` : '#clusters',
   });
+};
 
 /** Inside the framed clusters page: just the map, and real links navigate the whole tab. */
 export function initEmbed() {

@@ -1,7 +1,7 @@
 // Friends: a private, one-way list of students you follow (adding someone sends them nothing; only
 // you see your list). Kept on our server (server: /v1/me/friends) so it follows you across devices.
-// A side panel next to the left sidebar (the whole screen above the bottom bar on phones), opened from the sidebar tools (every page
-// starts with it closed), shows
+// A side panel next to the left sidebar (the whole screen above the bottom bar on phones), opened from
+// the sidebar tools (#friends in the address while it's open: a refresh or a shared link reopens it), shows
 // each friend's seat, level, wallet, eval points, logtime and, for anyone on the blackhole system
 // (probation), the days to that deadline.
 //
@@ -215,10 +215,21 @@ let open = false;
 let timer: ReturnType<typeof setInterval> | undefined;
 let lastRefresh = 0;
 let error = '';
+const HASH = '#friends';
+let hashBefore = ''; // put back on closing
 
-/** Called once per page (content.ts). The panel starts closed; the sidebar button opens it. */
+// Not location.hash = …: that would fire hashchange, which the settings page listens to as well.
+const address = (hash: string) => location.pathname + location.search + hash;
+
+/** Called once per page (content.ts). The sidebar button opens the panel, and so does #friends. */
 export function initFriends() {
   listeners.add(render);
+  // Back closes it, Forward reopens it.
+  const sync = () => {
+    if ((location.hash === HASH) !== open) setOpen(!open);
+  };
+  window.addEventListener('hashchange', sync);
+  sync();
   document.addEventListener('visibilitychange', () => {
     if (open && !document.hidden) void tick();
   });
@@ -230,6 +241,13 @@ export function initFriends() {
 export const toggleFriends = () => setOpen(!open);
 
 function setOpen(on: boolean) {
+  if (on && location.hash !== HASH) {
+    hashBefore = location.hash;
+    history.pushState(history.state, '', address(HASH));
+  } else if (!on && location.hash === HASH) {
+    history.replaceState(history.state, '', address(hashBefore));
+    hashBefore = '';
+  }
   open = on;
   document.documentElement.classList.toggle('ir-friends-open', on);
   document.getElementById('ir-friends-tool')?.classList.toggle('on', on);
