@@ -507,7 +507,8 @@ export interface FriendStat {
   wallet?: number;
   evalPoints?: number;
   at: number;
-  hours?: { week: number; total: number; at: number };
+  /** `last`: when they were last logged in on campus (ms); absent = never. */
+  hours?: { week: number; total: number; at: number; last?: number };
 }
 
 /**
@@ -525,7 +526,7 @@ export async function fetchFriendStats(weekStart: number): Promise<Record<string
     if (!LOGIN_RE.test(login) || !raw || typeof raw !== 'object') continue;
     const r = raw as Record<string, unknown>;
     const h = r.hours as Record<string, unknown> | undefined;
-    const hours = h && num(h.week) !== undefined && num(h.total) !== undefined ? { week: h.week as number, total: h.total as number, at: num(h.at) ?? Date.now() } : undefined;
+    const hours = h && num(h.week) !== undefined && num(h.total) !== undefined ? { week: h.week as number, total: h.total as number, at: num(h.at) ?? Date.now(), last: num(h.last) } : undefined;
     if (typeof r.name !== 'string') {
       if (hours) out[login] = { name: login, at: 0, hours }; // logtime only (42 didn't answer for them)
       continue;
