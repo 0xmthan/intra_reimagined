@@ -52,6 +52,17 @@ export function tidyEvaluations() {
   const summary = document.createElement('summary');
   summary.className = 'ir-proj-head';
   summary.textContent = `Patronage reviews (${reviews.length})`;
+  // Some items ("You will review your patronage with … on Debriefing 1") close before their time
+  // ("in 7 days"), which intra leaves as loose siblings: put them back in their item, or they'd stay
+  // behind at the top once the item moves.
+  for (const item of reviews) {
+    let next = item.nextElementSibling;
+    while (next?.matches('.project-item-actions')) {
+      const loose = next;
+      next = next.nextElementSibling;
+      item.append(loose);
+    }
+  }
   section.append(summary, ...reviews);
   list.append(section);
 }
