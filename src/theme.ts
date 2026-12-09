@@ -10,7 +10,7 @@ import { saveIrTheme } from './profile/data';
 
 const DONE = 'irDk'; // data-ir-dk on elements already looked at
 // Our own UI is designed dark already; intra's sidebar is natively dark.
-const SKIP = '#ir-hero, .ir-theme-swatch, #ir-palette, #ir-side-tools, #ir-logo, .page-sidebar, svg, img, video, canvas, iframe';
+const SKIP = '#ir-hero, .tooltip, .ir-v3-tooltip, .ir-theme-swatch, #ir-palette, #ir-side-tools, #ir-logo, .page-sidebar, svg, img, video, canvas, iframe';
 
 let observer: MutationObserver | undefined;
 
@@ -346,16 +346,27 @@ function sitsOnNeutral(el: HTMLElement): boolean {
   return true; // the page background
 }
 
-function tagTree(root: ParentNode) {
+/** The elements under `roots` (themselves included) that still need a look. */
+function untagged(roots: Iterable<Element>) {
+  const out: HTMLElement[] = [];
+  for (const root of roots) {
+    // Our own UI (designed dark, mostly in shadow roots) and tooltips (dark already): no flip for them.
+    if (root.closest(SKIP) || root.shadowRoot) continue;
+    for (const el of [root, ...root.querySelectorAll('*')]) {
+      if (el instanceof HTMLElement && !(DONE in el.dataset) && !el.closest(SKIP)) out.push(el);
+    }
+  }
+  return out;
+}
+
+/** Tags `els`; flips the page to its light colors for the read only when there's something to read. */
+function tagAll(els: HTMLElement[]) {
+  if (!els.length) return;
   const html = document.documentElement;
   html.classList.add('ir-dk-reading'); // no transitions kicked off by the flip below
   html.classList.remove('ir-dark'); // read intra's own colors
   try {
-    const all = root instanceof HTMLElement ? [root, ...root.querySelectorAll<HTMLElement>('*')] : [...root.querySelectorAll<HTMLElement>('*')];
-    for (const el of all) {
-      if (DONE in el.dataset || el.closest(SKIP)) continue;
-      tag(el);
-    }
+    for (const el of els) if (!(DONE in el.dataset)) tag(el);
   } finally {
     html.classList.add('ir-dark');
     getComputedStyle(html).color; // settle styles before transitions come back
@@ -440,7 +451,7 @@ function startTagging() {
   const run = () => {
     themeInteractiveStates();
     if (document.readyState !== 'complete') window.addEventListener('load', themeInteractiveStates, { once: true });
-    tagTree(document.body);
+    tagAll(untagged([document.body]));
     // New content (intra's ajax lists, dropdowns, tabs): tag it in batches.
     let pending: HTMLElement[] = [];
     let scheduled = false;
@@ -453,7 +464,7 @@ function startTagging() {
         const batch = pending;
         pending = [];
         if (!document.documentElement.classList.contains('ir-dark')) return;
-        for (const n of batch) if (n.isConnected) tagTree(n);
+        tagAll(untagged(batch.filter((n) => n.isConnected)));
       });
     });
     observer.observe(document.body, { childList: true, subtree: true });
