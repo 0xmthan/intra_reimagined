@@ -1,0 +1,159 @@
+// What students add to their profile:
+//   GET /v1/users/:login/banner, PUT|DELETE /v1/me/banner  →  custom banners (lib/banners.ts)
+//   GET /v1/users/:login/pins, PUT /v1/me/pins  →  { pins: ["Bonus Hunter 4", …] }: up to 2 pinned achievements
+//   GET /v1/users/:login/ir, PUT /v1/me/ir  →  { user, hidden?, contributor?, theme? }: the badge, and their theme
+import type { IncomingMessage, ServerResponse } from 'node:http';
+import { guard, type Ctx } from '../http/context.ts';
+import { send } from '../http/respond.ts';
+import { BannerError, MAX_BYTES, MIME, bannerPath, processUpload, readBody, type ImageType } from '../lib/banners.ts';
+
+// Theme choices the extension offers (src/theme.ts MODES / ACCENTS).
+const MODES = ['dark', 'light'];
+const ACCENTS = ['default', 'green', 'coalition'];
+
+/** The paths here that take PUT / DELETE. */
+export const isProfileWrite = (path: string) => path === '/v1/me/banner' || path === '/v1/me/pins' || path === '/v1/me/ir';
+
+export async function profileRoutes(ctx: Ctx, req: IncomingMessage, res: ServerResponse, url: URL): Promise<boolean> {
+  const bm = url.pathname.match(/^\/v1\/users\/([a-z0-9-]{1,32})\/banner$/i);
+  if (bm || url.pathname === '/v1/me/banner') {
+    await banner(ctx, req, res, bm?.[1]);
+    return true;
+  }
+  const pinsOf = url.pathname.match(/^\/v1\/users\/([a-z0-9-]{1,32})\/pins$/i);
+  if (pinsOf || url.pathname === '/v1/me/pins') {
+    await pins(ctx, req, res, pinsOf?.[1]);
+    return true;
+  }
+  const irOf = url.pathname.match(/^\/v1\/users\/([a-z0-9-]{1,32})\/ir$/i);
+  if (irOf || url.pathname === '/v1/me/ir') {
+    await ir(ctx, req, res, irOf?.[1]);
+    return true;
+  }
+  return false;
+}
+
+/** A body that failed BannerError's checks may be unread (too big): answer, then drop the connection instead of draining it. */
+function rejectBody(req: IncomingMessage, res: ServerResponse, e: BannerError) {
+  res.on('finish', () => req.socket.destroy());
+  return send(res, e.status, { error: e.message }, { Connection: 'close' });
+}
+
+/** `of`: the login in /v1/users/:login/banner; undefined for /v1/me/banner. */
+async function banner(ctx: Ctx, req: IncomingMessage, res: ServerResponse, of: string | undefined) {
+  const { db, uploadLimiter } = ctx;
+  const me = guard(ctx, req, res);
+  if (!me) return;
+  if (!db) {
+    req.resume();
+    return send(res, 503, { error: 'banners need the database' });
+  }
+  try {
+    if (of) {
+      const b = await db.getBannerOf(of.toLowerCase());
+      const url = b && b.type in MIME ? bannerPath(b.hash, b.type as ImageType) : null;
+      // no-cache: a changed banner must show right away (the image itself is cached forever by hash).
+      return send(res, 200, { url }, { 'Cache-Control': 'private, no-cache' });
+    }
+    if (req.method === 'GET') return send(res, 405, { error: 'method not allowed' });
+    if (!uploadLimiter.take(me)) {
+      req.resume();
+      return send(res, 429, { error: 'Too many banner changes; try again in an hour.' }, { 'Retry-After': '3600' });
+    }
+    if (req.method === 'DELETE') {
+      await db.deleteBanner(me);
+      return send(res, 200, { url: null });
+    }
+    const img = processUpload(await readBody(req, MAX_BYTES));
+    await db.saveBanner(me, img.hash, img.type, img.data);
+    return send(res, 200, { url: bannerPath(img.hash, img.type) });
+  } catch (e) {
+    if (e instanceof BannerError) return rejectBody(req, res, e);
+    console.error(e);
+    return send(res, 500, { error: 'could not save the banner' });
+  }
+}
+
+async function pins(ctx: Ctx, req: IncomingMessage, res: ServerResponse, of: string | undefined) {
+  const { db } = ctx;
+  const me = guard(ctx, req, res);
+  if (!me) return;
+  if (!db) {
+    req.resume();
+    return send(res, 503, { error: 'pins need the database' });
+  }
+  try {
+    if (of) return send(res, 200, { pins: await db.getPins(of.toLowerCase()) }, { 'Cache-Control': 'private, no-cache' });
+    if (req.method !== 'PUT') {
+      req.resume();
+      return send(res, 405, { error: 'method not allowed' });
+    }
+    let body: unknown;
+    try {
+      body = JSON.parse((await readBody(req, 2048)).toString('utf8'));
+    } catch {
+      return send(res, 400, { error: 'expected JSON' });
+    }
+    const pins = (body as { pins?: unknown })?.pins;
+    // Names of achievements, as intra shows them: short plain text, at most two, no duplicates.
+    if (!Array.isArray(pins) || pins.length > 2 || !pins.every((p) => typeof p === 'string' && p.trim() && p.length <= 100 && !/[<>]/.test(p))) {
+      return send(res, 400, { error: 'pins: up to 2 achievement names' });
+    }
+    const clean = [...new Set(pins.map((p: string) => p.trim()))];
+    await db.savePins(me, clean);
+    return send(res, 200, { pins: clean });
+  } catch (e) {
+    if (e instanceof BannerError) return rejectBody(req, res, e);
+    console.error(e);
+    return send(res, 500, { error: 'could not save pins' });
+  }
+}
+
+async function ir(ctx: Ctx, req: IncomingMessage, res: ServerResponse, of: string | undefined) {
+  const { db, contributors } = ctx;
+  const me = guard(ctx, req, res);
+  if (!me) return;
+  if (!db) {
+    req.resume();
+    return send(res, 503, { error: 'the badge needs the database' });
+  }
+  try {
+    if (of) {
+      const login = of.toLowerCase();
+      const row = await db.getIrUser(login);
+      // Someone who hid it still sees their own state (for the settings toggle).
+      const theme = row && { mode: row.mode ?? 'dark', accent: row.accent ?? 'default' };
+      const contributor = (await contributors.has(login)) || undefined;
+      const body =
+        login === me
+          ? { user: true, hidden: row?.hidden ?? false, contributor, theme: { ...(theme ?? { mode: 'dark', accent: 'default' }), share: row?.shareTheme ?? true, saved: !!row?.mode || !!row?.accent } }
+          : { user: !!row && !row.hidden, contributor: row && !row.hidden ? contributor : undefined, theme: row?.shareTheme && (row.mode || row.accent) ? theme : undefined };
+      return send(res, 200, body, { 'Cache-Control': 'private, max-age=600' });
+    }
+    if (req.method !== 'PUT') {
+      req.resume();
+      return send(res, 405, { error: 'method not allowed' });
+    }
+    let body: unknown;
+    try {
+      body = JSON.parse((await readBody(req, 256)).toString('utf8'));
+    } catch {
+      return send(res, 400, { error: 'expected JSON' });
+    }
+    const b = (body ?? {}) as { hidden?: unknown; mode?: unknown; accent?: unknown; shareTheme?: unknown };
+    if (b.hidden !== undefined && typeof b.hidden !== 'boolean') return send(res, 400, { error: 'hidden: true or false' });
+    if (b.mode !== undefined && !MODES.includes(b.mode as string)) return send(res, 400, { error: `mode: ${MODES.join(' or ')}` });
+    if (b.accent !== undefined && !ACCENTS.includes(b.accent as string)) return send(res, 400, { error: `accent: ${ACCENTS.join(' or ')}` });
+    if (b.shareTheme !== undefined && typeof b.shareTheme !== 'boolean') return send(res, 400, { error: 'shareTheme: true or false' });
+    if (b.hidden === undefined && b.mode === undefined && b.accent === undefined && b.shareTheme === undefined)
+      return send(res, 400, { error: 'nothing to save' });
+    if (typeof b.hidden === 'boolean') await db.setIrHidden(me, b.hidden);
+    if (b.mode !== undefined || b.accent !== undefined || b.shareTheme !== undefined)
+      await db.setIrTheme(me, { mode: b.mode as string | undefined, accent: b.accent as string | undefined, shareTheme: b.shareTheme as boolean | undefined });
+    return send(res, 200, { user: true });
+  } catch (e) {
+    if (e instanceof BannerError) return rejectBody(req, res, e);
+    console.error(e);
+    return send(res, 500, { error: 'could not save' });
+  }
+}

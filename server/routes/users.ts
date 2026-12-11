@@ -1,0 +1,62 @@
+// One student's data, and piscine lists:
+//   GET /v1/users/:login/(piscine|card|evaluations|family|outstanding|logtime|events)
+//   GET /v1/piscines/:campusId/:year/:month
+import type { IncomingMessage, ServerResponse } from 'node:http';
+import { guard, type Ctx } from '../http/context.ts';
+import { send } from '../http/respond.ts';
+import { FtApiError } from '../lib/ft-api.ts';
+import { MONTHS } from '../services/piscines.ts';
+
+export async function userRoutes(ctx: Ctx, req: IncomingMessage, res: ServerResponse, url: URL): Promise<boolean> {
+  const pm = url.pathname.match(/^\/v1\/piscines\/(\d{1,6})\/(\d{4})\/([a-z]+)$/);
+  const m = url.pathname.match(/^\/v1\/users\/([a-z0-9-]{1,32})\/(piscine|card|evaluations|family|outstanding|logtime|events)$/i);
+  if (!m && !(pm && MONTHS.includes(pm[3]))) return false;
+
+  const me = guard(ctx, req, res);
+  if (!me) return true;
+  if (pm) await piscineList(ctx, res, pm);
+  else if (m) await user(ctx, res, url, m[1].toLowerCase(), m[2]);
+  return true;
+}
+
+async function piscineList({ piscines }: Ctx, res: ServerResponse, pm: RegExpMatchArray) {
+  try {
+    const list = await piscines.get(Number(pm[1]), pm[2], pm[3]);
+    return send(res, 200, list, { 'Cache-Control': 'private, max-age=3600' });
+  } catch (e) {
+    console.error(e);
+    return send(res, 502, { error: '42 API unavailable' });
+  }
+}
+
+async function user(ctx: Ctx, res: ServerResponse, url: URL, login: string, what: string) {
+  const { family, logtime, userPiscines, campusEvents, outstanding, userCards, evals } = ctx;
+  try {
+    if (what === 'family') return send(res, 200, await family.get(login), { 'Cache-Control': 'private, max-age=600' });
+    if (what === 'logtime') return send(res, 200, await logtime.get(login), { 'Cache-Control': 'private, max-age=300' });
+    if (what === 'events') {
+      const campusId = (await userPiscines.get(login))?.campusId;
+      if (!campusId) return send(res, 404, { error: 'unknown campus' });
+      return send(res, 200, { campusId, events: await campusEvents.get(campusId) }, { 'Cache-Control': 'private, max-age=600' });
+    }
+    if (what === 'outstanding') return send(res, 200, await outstanding.get(login), { 'Cache-Control': 'private, max-age=600' });
+    if (what === 'card') {
+      const card = await userCards.get(login);
+      return card ? send(res, 200, card, { 'Cache-Control': 'private, max-age=300' }) : send(res, 404, { error: 'unknown login' });
+    }
+    if (what === 'piscine') {
+      const piscine = await userPiscines.get(login);
+      if (!piscine) return send(res, 404, { error: 'unknown login' });
+      // Let the browser cache it too: a piscine date doesn't change.
+      return send(res, 200, piscine, { 'Cache-Control': 'private, max-age=86400' });
+    }
+    const { partners: _, partnerEvals: __, ...stats } = await evals.get(login); // the partner tables stay on the server
+    const viewer = url.searchParams.get('with')?.toLowerCase();
+    const together = viewer && viewer !== login && /^[a-z0-9-]{1,32}$/.test(viewer) ? await evals.together(login, viewer) : undefined;
+    send(res, 200, { ...stats, together }, { 'Cache-Control': 'private, max-age=600' });
+  } catch (e) {
+    if (e instanceof FtApiError && e.status === 404) return send(res, 404, { error: 'unknown login' });
+    console.error(e);
+    send(res, 502, { error: '42 API unavailable' });
+  }
+}

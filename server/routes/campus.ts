@@ -1,0 +1,97 @@
+// Lists for the viewer's campus, and the extension's contributors:
+//   GET /v1/patronages, /v1/shops, /v1/milestones, /v1/contributors, /v1/events/:id/(users|feedbacks)
+import type { IncomingMessage, ServerResponse } from 'node:http';
+import { guard, type Ctx } from '../http/context.ts';
+import { send } from '../http/respond.ts';
+import { FtApiError } from '../lib/ft-api.ts';
+
+export async function campusRoutes(ctx: Ctx, req: IncomingMessage, res: ServerResponse, url: URL): Promise<boolean> {
+  const route =
+    url.pathname === '/v1/patronages' ? patronages
+    : url.pathname === '/v1/contributors' ? contributors
+    : url.pathname === '/v1/shops' ? shops
+    : url.pathname === '/v1/milestones' ? milestones
+    : undefined;
+  if (route) {
+    const me = guard(ctx, req, res);
+    if (me) await route(ctx, res, me);
+    return true;
+  }
+  const em = url.pathname.match(/^\/v1\/events\/(\d{1,9})\/(users|feedbacks)$/);
+  if (em) {
+    const me = guard(ctx, req, res);
+    if (me) await event(ctx, res, me, Number(em[1]), em[2] as 'users' | 'feedbacks');
+    return true;
+  }
+  return false;
+}
+
+async function patronages({ userPiscines, family, campusMembers }: Ctx, res: ServerResponse, me: string) {
+  try {
+    const campusId = (await userPiscines.get(me))?.campusId;
+    if (!campusId) return send(res, 404, { error: 'unknown campus' });
+    const all = await family.among(await campusMembers.get(campusId));
+    return send(res, 200, { campusId, ...all }, { 'Cache-Control': 'private, max-age=600' });
+  } catch (e) {
+    console.error(e);
+    return send(res, 502, { error: '42 API unavailable' });
+  }
+}
+
+async function contributors({ contributors }: Ctx, res: ServerResponse) {
+  const list = await contributors.list();
+  // Empty = GitHub hasn't answered yet: don't let the browser keep that.
+  return send(res, 200, { contributors: list }, { 'Cache-Control': list.length ? 'private, max-age=3600' : 'no-store' });
+}
+
+async function shops({ userPiscines, campusShops }: Ctx, res: ServerResponse, me: string) {
+  try {
+    const hit = await campusShops.list((await userPiscines.get(me))?.campusId ?? null);
+    if (!hit) return send(res, 202, { pending: true }, { 'Retry-After': '30', 'Cache-Control': 'no-store' });
+    return send(res, 200, { refreshedAt: new Date(hit.refreshedAt).toISOString(), campuses: hit.campuses }, { 'Cache-Control': 'private, max-age=3600' });
+  } catch (e) {
+    console.error(e);
+    return send(res, 502, { error: '42 API unavailable' });
+  }
+}
+
+async function milestones({ userPiscines, campusMilestones }: Ctx, res: ServerResponse, me: string) {
+  try {
+    const campusId = (await userPiscines.get(me))?.campusId;
+    if (!campusId) return send(res, 404, { error: 'unknown campus' });
+    const hit = await campusMilestones.get(campusId);
+    // The first load for a campus runs in the background: ask again shortly.
+    if (hit.status === 'pending') return send(res, 202, { campusId, pending: true }, { 'Retry-After': '30', 'Cache-Control': 'no-store' });
+    // It failed, and won't be tried again before retryAt.
+    if (hit.status === 'failed') {
+      const wait = Math.max(1, Math.ceil((hit.retryAt - Date.now()) / 1000));
+      return send(res, 502, { error: '42 API unavailable' }, { 'Retry-After': String(wait), 'Cache-Control': 'no-store' });
+    }
+    return send(res, 200, { campusId, refreshedAt: new Date(hit.refreshedAt).toISOString(), students: hit.students }, { 'Cache-Control': 'private, max-age=600' });
+  } catch (e) {
+    console.error(e);
+    return send(res, 502, { error: '42 API unavailable' });
+  }
+}
+
+async function event({ userPiscines, campusEvents, campusCoalitions }: Ctx, res: ServerResponse, me: string, id: number, what: 'users' | 'feedbacks') {
+  try {
+    if (what === 'feedbacks') return send(res, 200, { id, feedbacks: await campusEvents.feedbacks(id) }, { 'Cache-Control': 'private, max-age=300' });
+    const users = await campusEvents.users(id);
+    // Coalitions from the viewer's campus, and others' looked up behind; until all are known (the
+    // campus's first load, someone from elsewhere) the answer isn't cached, so the next look gets more.
+    const campusId = (await userPiscines.get(me))?.campusId;
+    const found = campusId ? await campusCoalitions.of(campusId, users.map((u) => u.login)) : null;
+    const coalitions = found?.coalitions;
+    return send(
+      res,
+      200,
+      { id, users: users.map((u) => ({ ...u, coalition: coalitions?.[u.login] ?? null })) },
+      { 'Cache-Control': found?.complete ? 'private, max-age=300' : 'no-store' },
+    );
+  } catch (e) {
+    if (e instanceof FtApiError && e.status === 404) return send(res, 404, { error: 'unknown event' });
+    console.error(e);
+    return send(res, 502, { error: '42 API unavailable' });
+  }
+}

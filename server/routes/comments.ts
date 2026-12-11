@@ -18,7 +18,7 @@ import type { Db, ProjectComment, Standing } from '../db/db.ts';
 import type { EvalService } from '../services/evals.ts';
 import { TtlCache } from '../lib/cache.ts';
 import { RateLimiter } from '../lib/rate-limit.ts';
-import { BannerError, MIME, bannerPath, processUpload, readBody, serveBanner, type ImageType } from './banners.ts';
+import { BannerError, MIME, bannerPath, processUpload, readBody, serveBanner, type ImageType } from '../lib/banners.ts';
 
 export const IMAGE_DIR = 'comment-images';
 const MAX_BODY = 4000; // characters of Markdown

@@ -1,0 +1,127 @@
+// Row shapes the store reads and writes (db.ts), shared with the services that use them.
+
+
+export interface Piscine {
+  login: string;
+  month: string | null;
+  year: string | null;
+  /** Primary campus, needed to list the rest of the piscine (null on rows saved before it existed). */
+  campusId: number | null;
+}
+
+export interface PiscineStudent {
+  login: string;
+  name: string;
+  image: string | null;
+  active: boolean;
+  /** C Piscine level, e.g. 8.07 (null if they have no C Piscine cursus). */
+  piscineLevel: number | null;
+  /** 42cursus level; null = didn't get into the common core. */
+  cursusLevel: number | null;
+  /** 42cursus blackhole date (ISO); in the past = blackholed. */
+  blackholedAt: string | null;
+  /** When 42 ended their 42cursus (ISO); in the past = blackholed, even when blackholedAt was never updated. */
+  cursusEndAt: string | null;
+}
+
+export interface PiscineList {
+  campusId: number;
+  year: string;
+  month: string;
+  students: PiscineStudent[];
+  refreshedAt: Date;
+}
+
+/** One evaluation: [project id (0 = unknown), filled in at (ms), team id, scale team id]; rows saved earlier lack the ids. */
+export type PartnerEval = [project: number, at: number, team?: number, scaleTeam?: number];
+
+/** A 42 project's name and slug (projects.intra.42.fr/<slug>/<login> is a student's page for it). */
+export interface ProjectName {
+  name: string;
+  slug: string;
+}
+
+/** Where a campus's active students are on the Common Core (milestones.ts). */
+export interface MilestoneStudent {
+  login: string;
+  image: string | null;
+  /**
+   * -1 for pisciners; 0–6: one past the highest Common Core rank they validated (rank 00 is optional, so a skipped
+   * rank below it doesn't hold them back); 6 when transcended.
+   */
+  milestone: number;
+  /** Done with the Common Core (rank 06 or the Common Core quest validated, or graded Transcender). */
+  transcended: boolean;
+  /** In the C Piscine now (milestone -1). */
+  piscine?: boolean;
+  /** An alumnus: done and past their alumni date (42's `alumni?`); transcended too. */
+  alumni?: boolean;
+  /** When they became an alumnus (ms), if 42 says. */
+  alumnizedAt?: number | null;
+  /** 'new' (Python) or 'old' (C/C++) Common Core: from new-only projects, else kickoff date; null if unknown. */
+  curriculum: 'new' | 'old' | null;
+  level: number;
+}
+
+/** What a student did as an evaluator (counts over their filled-in evaluations). */
+export interface EvalStats {
+  login: string;
+  total: number;
+  failed: number;
+  outstanding: number;
+  /** login → how many (filled-in) evaluations this student did of them. */
+  partners: Record<string, number>;
+  /** login → those evaluations (see PartnerEval). Absent on rows saved before it was kept. */
+  partnerEvals?: Record<string, PartnerEval[]> | null;
+  /** The newest filled-in evaluation counted (ms): hourly refreshes only ask 42 for later ones. */
+  lastFilledAt?: number | null;
+  /** When the whole history was last read from 42 (daily, to catch anything changed after the fact). */
+  fullAt?: Date | null;
+  refreshedAt: Date;
+}
+
+/** One logtime session at a campus computer (logtime.ts); endAt null = still logged in. */
+export interface Session {
+  id: number;
+  beginAt: Date;
+  endAt: Date | null;
+}
+
+/** One patronage (family.ts): `patron` patrons `child`. */
+export interface Patronage {
+  id: number;
+  child: string;
+  patron: string;
+  childImage: string | null;
+  patronImage: string | null;
+  ongoing: boolean;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export interface IrUser {
+  hidden: boolean;
+  mode: string | null;
+  accent: string | null;
+  shareTheme: boolean;
+}
+
+/** Where a commenter stood on the project when they wrote (comments.ts). */
+export type Standing = { kind: 'validated' | 'failed'; mark: number } | { kind: 'doing' } | { kind: 'none' };
+
+/** One comment under a project page; `parent` = the comment it replies to (one level only). */
+export interface ProjectComment {
+  id: number;
+  parent: number | null;
+  login: string;
+  body: string;
+  standing: Standing;
+  /** How many times they had evaluated this project, as a corrector, when they wrote. */
+  evaluated: number;
+  at: Date;
+  editedAt: Date | null;
+  deleted: boolean;
+  helpful: number;
+  /** The viewer marked it helpful. */
+  voted: boolean;
+}
