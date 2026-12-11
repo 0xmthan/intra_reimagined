@@ -1,9 +1,9 @@
 // Postgres store for data that never changes (a student's piscine), so each login hits the
 // 42 API once, ever, even across restarts.
-import type { Coalition } from './coalitions.ts';
-import type { CampusShop } from './products.ts';
+import type { Coalition } from '../services/coalitions.ts';
+import type { CampusShop } from '../services/products.ts';
 import postgres from 'postgres';
-import type { Outstanding } from './outstanding.ts';
+import type { Outstanding } from '../services/outstanding.ts';
 
 export interface Piscine {
   login: string;

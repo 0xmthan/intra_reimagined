@@ -4,8 +4,8 @@
 // changed and deleted events show up without refetching years of old ones.
 // Who's subscribed to one event (/v2/events/:id/users) and their feedback (/v2/events/:id/feedbacks)
 // are fetched on demand and cached briefly.
-import type { FtApi } from './ft-api.ts';
-import { TtlCache } from './cache.ts';
+import type { FtApi } from '../lib/ft-api.ts';
+import { TtlCache } from '../lib/cache.ts';
 
 const PER_PAGE = 100;
 const MAX_PAGES = 60; // 6000 events

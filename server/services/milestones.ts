@@ -13,8 +13,8 @@
 // and restarted on it, say). Otherwise, at a campus in NEW_CURRICULUM_FROM, a kickoff (cursus
 // begin_at) on or after its first new-curriculum one means new, earlier means old (C/C++); at any
 // other campus it's unknown (null).
-import type { FtApi } from './ft-api.ts';
-import type { Db, MilestoneStudent } from './db.ts';
+import type { FtApi } from '../lib/ft-api.ts';
+import type { Db, MilestoneStudent } from '../db/db.ts';
 
 const PER_PAGE = 100;
 const MAX_PAGES = 50;

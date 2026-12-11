@@ -1,8 +1,8 @@
 // Who belongs to a campus (by primary campus): /v2/users?filter[primary_campus_id]=..., all pages,
 // logins only. Used to show one campus's patronage families. Kept in Postgres, refreshed daily in
 // the background (callers get the stored list right away; only the very first load waits).
-import type { FtApi } from './ft-api.ts';
-import type { Db } from './db.ts';
+import type { FtApi } from '../lib/ft-api.ts';
+import type { Db } from '../db/db.ts';
 
 const PER_PAGE = 100;
 const MAX_PAGES = 200; // 20k users

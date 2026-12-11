@@ -2,8 +2,8 @@
 // evaluation of them) counted by project, with project ids turned into slugs from their
 // projects_users, with who gave each one. Kept in Postgres like evaluator stats and refreshed in
 // the background when stale.
-import type { FtApi } from './ft-api.ts';
-import type { Db } from './db.ts';
+import type { FtApi } from '../lib/ft-api.ts';
+import type { Db } from '../db/db.ts';
 
 const PER_PAGE = 100;
 const MAX_PAGES = 30;

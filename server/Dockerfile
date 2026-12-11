@@ -11,7 +11,13 @@ RUN npm install -g "$(node -p "require('./package.json').packageManager")" \
 FROM node:26-alpine
 WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
-COPY package.json *.ts ./
+COPY package.json index.ts ./
+COPY db ./db
+COPY http ./http
+COPY lib ./lib
+COPY routes ./routes
+COPY services ./services
+COPY web ./web
 
 ENV NODE_ENV=production HOST=0.0.0.0 PORT=8787
 EXPOSE 8787

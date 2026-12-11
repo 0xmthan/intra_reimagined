@@ -11,7 +11,7 @@ import { readFile, readdir, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 
-const DIR = process.env.RELEASES_DIR || new URL('./releases/', import.meta.url).pathname;
+const DIR = process.env.RELEASES_DIR || new URL('../releases/', import.meta.url).pathname;
 const XPI = /^\/xpi\/(intra-reimagined-\d+\.\d+\.\d+\.xpi)$/;
 const CHROME_ZIP = /^intra-reimagined-(\d+\.\d+\.\d+)-chrome\.zip$/;
 const num = (v: string) => v.split('.').map(Number).reduce((acc, n) => acc * 1000 + n, 0);

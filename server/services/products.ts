@@ -2,8 +2,8 @@
 // /v2/campus, then each one's /v2/campus/:id/products. About 60–80 calls a pass, so it runs in the
 // background about once a day, at a random time; kept in Postgres so a restart starts from the last
 // pass. Callers only ever read what's stored (a campus that fails keeps its previous products).
-import type { FtApi } from './ft-api.ts';
-import type { Db } from './db.ts';
+import type { FtApi } from '../lib/ft-api.ts';
+import type { Db } from '../db/db.ts';
 
 const PER_PAGE = 100;
 const MAX_PAGES = 5; // 500 products per campus

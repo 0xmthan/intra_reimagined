@@ -13,11 +13,11 @@
 //   POST   /v1/comment-images           ←  raw image bytes     → { url: "/comment-images/<sha256>.<ext>" }
 //   GET    /comment-images/<sha256>.<ext>  →  the image (public)
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { FtApiError, type FtApi } from './ft-api.ts';
-import type { Db, ProjectComment, Standing } from './db.ts';
-import type { EvalService } from './evals.ts';
-import { TtlCache } from './cache.ts';
-import { RateLimiter } from './rate-limit.ts';
+import { FtApiError, type FtApi } from '../lib/ft-api.ts';
+import type { Db, ProjectComment, Standing } from '../db/db.ts';
+import type { EvalService } from '../services/evals.ts';
+import { TtlCache } from '../lib/cache.ts';
+import { RateLimiter } from '../lib/rate-limit.ts';
 import { BannerError, MIME, bannerPath, processUpload, readBody, serveBanner, type ImageType } from './banners.ts';
 
 export const IMAGE_DIR = 'comment-images';

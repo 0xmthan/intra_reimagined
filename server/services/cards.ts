@@ -1,8 +1,8 @@
 // What the extension's hover card shows for a student (name, photo, where they are), for those intra
 // won't tell other students about: pisciners' profiles answer 403. Kept a few minutes, so hovering
 // around costs few API calls.
-import { FtApiError, type FtApi } from './ft-api.ts';
-import { TtlCache } from './cache.ts';
+import { FtApiError, type FtApi } from '../lib/ft-api.ts';
+import { TtlCache } from '../lib/cache.ts';
 
 const TTL = 5 * 60_000;
 const UNKNOWN_TTL = 3_600_000;

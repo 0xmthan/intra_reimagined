@@ -6,8 +6,8 @@
 // Refreshes draw from a Budget (rate-limit.ts) so friends never take more than their share of the
 // app's 42 quota: when it's empty, the cached stats are served and the refresh waits for a later
 // request. Someone never seen before is fetched regardless (once).
-import type { FtApi } from './ft-api.ts';
-import type { Budget } from './rate-limit.ts';
+import type { FtApi } from '../lib/ft-api.ts';
+import type { Budget } from '../lib/rate-limit.ts';
 
 const FRESH_MS = 30_000; // seats change often; wallet and eval points ride along
 const LEVEL_FRESH_MS = 5 * 60_000;

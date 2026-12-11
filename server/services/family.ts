@@ -11,8 +11,8 @@
 // `links` holds the person's ancestors (their patron, that patron's patron, ...), descendants
 // (who they patron, who those patron, ...) and siblings (the others their patrons patron) with
 // everyone under them, capped so one request can't return a whole campus.
-import type { FtApi } from './ft-api.ts';
-import type { Db, Patronage } from './db.ts';
+import type { FtApi } from '../lib/ft-api.ts';
+import type { Db, Patronage } from '../db/db.ts';
 
 const PER_PAGE = 100;
 const MAX_PAGES = 400; // 40k patronages: far more than exist

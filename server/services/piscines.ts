@@ -1,8 +1,8 @@
 // Everyone from one piscine: /v2/users filtered by primary campus + pool year/month, all pages.
 // The list barely changes once a piscine is over, so it's kept in Postgres and refreshed weekly
 // in the background (callers get the stored list right away).
-import type { FtApi } from './ft-api.ts';
-import type { Db, PiscineList, PiscineStudent } from './db.ts';
+import type { FtApi } from '../lib/ft-api.ts';
+import type { Db, PiscineList, PiscineStudent } from '../db/db.ts';
 
 const PER_PAGE = 100;
 const MAX_PAGES = 10;

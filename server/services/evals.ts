@@ -3,8 +3,8 @@
 // the stored numbers right away while a refresh runs in the background). Hourly, only the
 // evaluations filled in since the newest one counted are asked for (usually one request) and added
 // on; once a day the whole history is read again, to catch anything 42 changed after the fact.
-import type { FtApi } from './ft-api.ts';
-import type { Db, EvalStats, PartnerEval, ProjectName } from './db.ts';
+import type { FtApi } from '../lib/ft-api.ts';
+import type { Db, EvalStats, PartnerEval, ProjectName } from '../db/db.ts';
 
 const PER_PAGE = 100;
 const MAX_PAGES = 30; // 3000 evaluations: more than anyone has

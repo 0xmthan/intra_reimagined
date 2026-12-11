@@ -5,9 +5,9 @@
 // and …/coalitions_users: the one they joined last), and remembered for a week.
 // A few pages per coalition: kept in Postgres and refreshed every 12 hours in the background. A
 // campus's very first load isn't waited on: until it's done, lookups simply find nothing.
-import type { FtApi } from './ft-api.ts';
-import type { Db } from './db.ts';
-import { TtlCache } from './cache.ts';
+import type { FtApi } from '../lib/ft-api.ts';
+import type { Db } from '../db/db.ts';
+import { TtlCache } from '../lib/cache.ts';
 
 const PER_PAGE = 100;
 const MAX_PAGES = 40; // 4000 members per coalition

@@ -3,8 +3,8 @@
 // once, the first time anyone asks for it, and kept in Postgres; after that a refresh only asks for
 // sessions that started since the newest one we have (usually one request), when the stored copy is
 // older than LOGTIME_STALE_MS. Old sessions never change, so they're never fetched again.
-import type { FtApi } from './ft-api.ts';
-import type { Db, Session } from './db.ts';
+import type { FtApi } from '../lib/ft-api.ts';
+import type { Db, Session } from '../db/db.ts';
 
 const PER_PAGE = 100;
 const MAX_PAGES = 100; // 10,000 sessions: years of daily logins
