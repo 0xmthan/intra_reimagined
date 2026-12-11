@@ -6,6 +6,7 @@
 // intra's bell's, which intra keeps up to date in its hidden top bar.
 import css from './news.css?inline';
 import { setHTML } from './html';
+import { openEventPanel } from './profile/logtime-events';
 
 const BAR_ID = 'ir-news-bar';
 const DRAWER_ID = 'ir-news-drawer';
@@ -287,11 +288,20 @@ function loadNotes(root: ShadowRoot, host: HTMLElement, unread: number, repaint:
       const art = document.createElement(n.href ? 'a' : 'article');
       art.className = `note${shown++ < unread ? ' new' : ''}`;
       if (n.href) {
-        // An event: our event panel here (#event/<id>, logtime-events.ts) instead of intra's page.
-        const event = n.href.match(/^https:\/\/profile\.intra\.42\.fr\/events\/(\d+)\/?$/)?.[1];
+        // An event: our event panel here (logtime-events.ts) instead of intra's page. The link stays
+        // intra's own (/events/<id>), so copying it or opening it in a new tab still works.
+        const event = Number(n.href.match(/^https:\/\/profile\.intra\.42\.fr\/events\/(\d+)\/?$/)?.[1]);
         const a = art as HTMLAnchorElement;
-        a.href = event && document.getElementById('smartModal') ? `#event/${event}` : n.href;
-        if (event) a.addEventListener('click', closeDrawer);
+        a.href = n.href;
+        if (event) {
+          a.addEventListener('click', (e) => {
+            if (e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return; // a new tab or window: intra's page
+            closeDrawer();
+            if (!document.getElementById('smartModal')) return; // no panel here: intra's page (sent home, opened there)
+            e.preventDefault();
+            void openEventPanel(event);
+          });
+        }
       }
       setHTML(art, `<h3>${esc(n.title)}</h3><p class="meta">${esc(n.ago)}</p><div class="body"></div>`);
       art.querySelector('.body')!.textContent = n.text;

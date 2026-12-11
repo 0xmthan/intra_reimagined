@@ -74,6 +74,9 @@ function loadList(force = false) {
   return listPromise;
 }
 
+/** Your friends' logins (loaded once, shared with the panel); undefined if they can't be loaded. */
+export const getFriends = () => loadList();
+
 async function setFriend(login: string, add: boolean): Promise<string | undefined> {
   const r = await saveFriend(login.toLowerCase(), add);
   if ('error' in r) return r.error;

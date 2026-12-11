@@ -1167,6 +1167,26 @@ html body .row.ir-home-grid > [data-ir-card] > .container-inner-item.boxed { bac
   background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 16%, transparent), transparent) !important;
   border-top: 4px solid var(--accent) !important;
 }
+/* "Copy link" (logtime-events.ts): a small pill in the header's top-right corner. */
+#smartModal:is(.event-modal, .exam-modal) .modal-header { position: relative; }
+#smartModal:is(.event-modal, .exam-modal) .modal-header .ir-event-copy {
+  position: absolute;
+  top: 16px;
+  right: 18px;
+  padding: 5px 12px;
+  border: 1px solid rgba(var(--ir-ink), 0.1);
+  border-radius: 999px;
+  background: rgba(var(--ir-ink), 0.06);
+  color: var(--ir-muted);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.3;
+  cursor: pointer;
+  transition: background 0.12s, color 0.12s;
+}
+#smartModal:is(.event-modal, .exam-modal) .modal-header .ir-event-copy:hover { background: rgba(var(--ir-ink), 0.12); color: var(--ir-text); }
+#smartModal:is(.event-modal, .exam-modal) .modal-header .ir-event-copy.done { color: #3ddc84; border-color: rgba(61, 220, 132, 0.4); }
 #smartModal:is(.event-modal, .exam-modal) .head {
   padding: 22px 26px 12px !important;
   text-align: left !important;
@@ -1212,6 +1232,38 @@ html body .row.ir-home-grid > [data-ir-card] > .container-inner-item.boxed { bac
 }
 #smartModal:is(.event-modal, .exam-modal) .details .event-meta-item [class^='icon-'] { color: var(--accent-ink, var(--accent)) !important; font-size: 13px; }
 #smartModal:is(.event-modal, .exam-modal) .details .event-difficulty:has(span:last-child:empty) { display: none !important; }
+/* Intra's notices under the details ("Subscriptions can no longer be cancelled after …"): a full-width
+   orange band of its own; here a soft callout in the header, like the details above it. */
+#smartModal:is(.event-modal, .exam-modal) .modal-header aside.warning {
+  display: flex !important;
+  align-items: flex-start;
+  gap: 9px;
+  margin: -4px 26px 18px !important;
+  padding: 9px 14px !important;
+  border: 1px solid rgba(255, 154, 92, 0.32) !important;
+  border-radius: 12px;
+  background: rgba(255, 154, 92, 0.1) !important;
+  color: #ffb07a !important;
+  font-size: 13px !important;
+  line-height: 1.45;
+  text-align: left !important;
+}
+#smartModal:is(.event-modal, .exam-modal) .modal-header aside.warning::before {
+  content: '!';
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 17px;
+  height: 17px;
+  margin-top: 1px;
+  border-radius: 50%;
+  background: #ff9a5c;
+  color: var(--ir-surface);
+  font-size: 11.5px;
+  font-weight: 700;
+  line-height: 1;
+}
+html[data-ir-mode='light'] #smartModal:is(.event-modal, .exam-modal) .modal-header aside.warning { color: #a4501c !important; }
 #smartModal:is(.event-modal, .exam-modal) .modal-body {
   padding: 18px 26px !important;
   border-top: 1px solid rgba(var(--ir-ink), 0.07);
@@ -2032,10 +2084,9 @@ html[data-ir-mode='light'] :is(.ir-agenda .event-item, #smartModal) {
 #smartModal .ir-event-subs-head { display: flex; align-items: baseline; gap: 8px; margin-bottom: 10px; font-size: 13px; }
 #smartModal .ir-event-subs-head b { font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; font-size: 11.5px; color: var(--accent-ink, var(--accent, var(--ir-accent))); }
 #smartModal .ir-event-subs-head span { color: var(--ir-muted); }
-#smartModal .ir-event-subs-grid {
-  display: grid; grid-template-columns: repeat(auto-fill, minmax(68px, 1fr)); gap: 10px 6px;
-  max-height: 232px; overflow-y: auto; padding: 2px; scrollbar-width: thin;
-}
+#smartModal .ir-event-subs-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(68px, 1fr)); gap: 10px 6px; padding: 2px; }
+/* The friends' row and the grid scroll together. */
+#smartModal .ir-event-subs-scroll { max-height: min(400px, 50vh); overflow-y: auto; scrollbar-width: thin; }
 #smartModal .ir-event-sub { display: grid; justify-items: center; gap: 4px; min-width: 0; text-decoration: none !important; color: var(--ir-muted) !important; }
 #smartModal a.ir-event-sub:hover { color: var(--ir-text) !important; }
 #smartModal .ir-event-sub-face {
@@ -2056,6 +2107,12 @@ html[data-ir-mode='light'] :is(.ir-agenda .event-item, #smartModal) {
 #smartModal .ir-event-subs-grid.loading .ir-event-sub { width: 40px; height: 40px; border-radius: 50%; justify-self: center; background: rgba(var(--ir-ink), 0.08); animation: ir-subs-pulse 1s ease-in-out infinite alternate; }
 @keyframes ir-subs-pulse { to { opacity: 0.4; } }
 #smartModal .ir-event-subs-none { grid-column: 1 / -1; font-size: 13px; color: var(--ir-muted); }
+/* Your friends among the subscribers: their own row, above everyone else, then a thin line. */
+#smartModal .ir-event-friends { margin: 0 0 12px; padding-bottom: 12px; border-bottom: 1px solid rgba(var(--ir-ink), 0.07); }
+#smartModal .ir-event-friends-head { display: flex; align-items: baseline; gap: 8px; margin-bottom: 10px; font-size: 13px; }
+#smartModal .ir-event-friends-head b { font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; font-size: 11px; color: var(--ir-muted); }
+#smartModal .ir-event-friends-head span { color: var(--ir-faint, var(--ir-muted)); }
+#smartModal .ir-event-friends .ir-event-sub { color: var(--ir-text) !important; }
 
 /* Everyone's feedback on a past event, under its subscribers (profile/logtime-events.ts). */
 #smartModal .ir-event-fb { margin-top: 18px; padding-top: 14px; border-top: 1px solid rgba(var(--ir-ink), 0.07); }

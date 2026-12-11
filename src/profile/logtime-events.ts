@@ -4,9 +4,10 @@
 // "See more". The list previews who's subscribed (a few photos and the count); "+N" or the row
 // opens the panel, which lists everyone.
 // The tooltip lives in its own shadow root on <body>, so the card's overflow never clips it.
+import { getFriends } from '../friends';
 import { myLogin } from '../me';
 import { userPhoto } from '../user-tooltip';
-import { fetchEventFeedbacks, fetchEventUsers, type CampusEvent } from './data';
+import { fetchEventFeedbacks, fetchEventUsers, type CampusEvent, type EventUser } from './data';
 
 const DAY = 86_400_000;
 const MAX_SPAN_DAYS = 14; // a long event marks at most its first two weeks
@@ -271,6 +272,30 @@ interface PanelInfo {
   past: boolean; // started already: "Went", and feedback
 }
 
+/** One subscriber: photo (ringed in their coalition's colour) and login, linking to their profile. */
+function subscriber(u: EventUser) {
+  const a = el('a', 'ir-event-sub');
+  a.href = `/users/${encodeURIComponent(u.login)}`;
+  a.dataset.tooltipLogin = u.login; // the student hover card (user-tooltip.ts)
+  const face = el('span', 'ir-event-sub-face', u.image ? undefined : u.login.slice(0, 2));
+  if (u.image) {
+    const img = el('img', '');
+    img.src = u.image;
+    img.alt = '';
+    img.loading = 'lazy';
+    face.append(img);
+  }
+  // Their coalition: a ring in its colour (named in the legend above).
+  if (u.coalition) {
+    face.classList.add('coal');
+    if (u.coalition.piscine) face.classList.add('pisc');
+    face.style.setProperty('--coal', u.coalition.color);
+    a.setAttribute('aria-label', `${u.login}, ${u.coalition.name}`);
+  }
+  a.append(face, el('span', 'ir-event-sub-login', u.login));
+  return a;
+}
+
 /** The subscribers, under the event's description in its panel: photo and login, each a profile link. */
 function subscriberList(e: PanelInfo) {
   const past = e.past;
@@ -279,8 +304,12 @@ function subscriberList(e: PanelInfo) {
   head.append(el('b', '', past ? 'Went' : 'Subscribed'), el('span', '', e.max ? `${e.subscribers} / ${e.max}` : String(e.subscribers)));
   const grid = el('div', 'ir-event-subs-grid loading');
   for (let i = 0; i < Math.min(e.subscribers, 12); i++) grid.append(el('span', 'ir-event-sub'));
-  box.append(head, grid);
-  fetchEventUsers(e.id).then((users) => {
+  // One scrolling area for the friends' row and everyone else, so the row scrolls away with the rest.
+  const scroll = el('div', 'ir-event-subs-scroll');
+  scroll.append(grid);
+  box.append(head, scroll);
+  // Your friends among them get a row of their own, above everyone else (and aren't repeated there).
+  Promise.all([fetchEventUsers(e.id), getFriends().catch(() => undefined)]).then(([users, friends]) => {
     grid.classList.remove('loading');
     if (!users) {
       grid.replaceChildren(el('span', 'ir-event-subs-none', "Couldn't load who's subscribed."));
@@ -305,30 +334,20 @@ function subscriberList(e: PanelInfo) {
       }
       head.after(legend);
     }
-    grid.replaceChildren(
-      ...users.map((u) => {
-        const a = el('a', 'ir-event-sub');
-        a.href = `/users/${encodeURIComponent(u.login)}`;
-        a.dataset.tooltipLogin = u.login; // the student hover card (user-tooltip.ts)
-        const face = el('span', 'ir-event-sub-face', u.image ? undefined : u.login.slice(0, 2));
-        if (u.image) {
-          const img = el('img', '');
-          img.src = u.image;
-          img.alt = '';
-          img.loading = 'lazy';
-          face.append(img);
-        }
-        // Their coalition: a ring in its colour (named in the legend above).
-        if (u.coalition) {
-          face.classList.add('coal');
-          if (u.coalition.piscine) face.classList.add('pisc');
-          face.style.setProperty('--coal', u.coalition.color);
-          a.setAttribute('aria-label', `${u.login}, ${u.coalition.name}`);
-        }
-        a.append(face, el('span', 'ir-event-sub-login', u.login));
-        return a;
-      }),
-    );
+    const mine = new Set(friends ?? []);
+    const isFriend = (u: EventUser) => mine.has(u.login.toLowerCase());
+    const going = users.filter(isFriend);
+    if (going.length) {
+      const row = el('div', 'ir-event-friends');
+      const label = el('div', 'ir-event-friends-head');
+      label.append(el('b', '', past ? 'Friends who went' : 'Friends going'), el('span', '', String(going.length)));
+      const faces = el('div', 'ir-event-subs-grid');
+      faces.append(...going.map(subscriber));
+      row.append(label, faces);
+      grid.before(row);
+    }
+    grid.replaceChildren(...users.filter((u) => !isFriend(u)).map(subscriber));
+    if (!grid.childElementCount) grid.remove(); // everyone there is a friend
   });
   return box;
 }
@@ -410,13 +429,18 @@ function feedbackList(e: PanelInfo) {
  * buttons are handled by delegated listeners too (rails-ujs, Bootstrap), so they work as usual.
  * Under the description: who's subscribed, then (once it's over) everyone's feedback.
  * Without the modal (or if the page can't be loaded), the event's page opens in a new tab.
- * While it's open the address says #event/<id> (see initEventHash).
+ * While it's open the address is the event's own, /events/<id> (see initEventHash), and its header
+ * has a button to copy that link.
  */
 export async function openEventPanel(id: number) {
   const url = `/events/${id}`;
   const modal = document.getElementById('smartModal');
   const fallback = () => window.open(url, '_blank', 'noopener');
   if (!modal) return fallback();
+  // Already on its way (one change of address fires both popstate and hashchange): a second
+  // opening would toggle Bootstrap's modal shut again.
+  if (opening === id) return;
+  opening = id;
   try {
     const res = await fetch(url, { credentials: 'include', headers: { Accept: 'text/html' } });
     if (!res.ok) throw new Error(String(res.status));
@@ -444,6 +468,7 @@ export async function openEventPanel(id: number) {
     };
     fill('header');
     fill('footer');
+    modal.querySelector('.modal-header')?.append(copyLinkButton(id));
     if (info.subscribers || !seats) body.append(subscriberList(info)); // no seat count shown: look anyway
     if (info.past) body.append(feedbackList(info)); // feedback only comes after
     modal.classList.add('event-modal');
@@ -456,28 +481,61 @@ export async function openEventPanel(id: number) {
     show.click();
     show.remove();
     shownEvent = id;
-    const hash = `#event/${id}`;
-    if (location.hash !== hash) {
-      if (!EVENT_HASH.test(location.hash)) hashBefore = location.hash; // from one event to another: keep the first's
-      history.pushState(history.state, '', address(hash));
+    const path = eventPath(id);
+    if (location.pathname !== path) {
+      if (EVENT_HASH.test(location.hash)) {
+        // Opened from an older #event/<id> link (or /events/<id>, sent home by content.ts): that
+        // history entry becomes the event's own address.
+        addressBefore = location.pathname + location.search;
+        history.replaceState(history.state, '', path);
+      } else {
+        if (!EVENT_PATH.test(location.pathname)) addressBefore = here(); // from one event to another: keep the first's
+        history.pushState(history.state, '', path);
+      }
     }
   } catch {
     fallback();
+  } finally {
+    if (opening === id) opening = undefined;
   }
 }
 
-// ---------- #event/<id> in the address ----------
+/** "Copy link": the event's own intra address, as intra's Agenda copies it. */
+function copyLinkButton(id: number) {
+  const btn = el('button', 'ir-event-copy', 'Copy link');
+  btn.type = 'button';
+  btn.addEventListener('click', () => {
+    void navigator.clipboard?.writeText(`${location.origin}${eventPath(id)}`).then(
+      () => {
+        btn.textContent = 'Copied';
+        btn.classList.add('done');
+        setTimeout(() => {
+          btn.textContent = 'Copy link';
+          btn.classList.remove('done');
+        }, 1500);
+      },
+      () => {},
+    );
+  });
+  return btn;
+}
 
-const EVENT_HASH = /^#event\/(\d{1,9})$/;
+// ---------- /events/<id> in the address ----------
+
+const EVENT_PATH = /^\/events\/(\d{1,9})\/?$/;
+const EVENT_HASH = /^#event\/(\d{1,9})$/; // the older form, still opened (links shared before)
+export const eventPath = (id: number) => `/events/${id}`;
+/** The event an address names (/events/<id>), if any. */
+export const eventOfPath = (pathname: string) => Number(EVENT_PATH.exec(pathname)?.[1]) || undefined;
 let shownEvent: number | undefined; // the event in intra's modal, when we put it there
-let hashBefore = ''; // put back on closing
-// Not location.hash = …: that would fire hashchange, which the settings page listens to as well.
-const address = (hash: string) => location.pathname + location.search + hash;
+let opening: number | undefined; // the event being loaded into it
+let addressBefore = ''; // put back on closing
+const here = () => location.pathname + location.search + location.hash;
 
 /**
- * An open event is in the address (#event/46274): a refresh or a shared link opens it again, Back
- * closes it, Forward reopens it, and a link to #event/<id> (the notifications drawer) opens it.
- * Only on pages with intra's event modal.
+ * An open event is in the address, as intra's own link to it (/events/46274): a refresh or a shared
+ * link opens it again (content.ts sends /events/<id> to the home page with #event/<id>, which opens
+ * it here), Back closes it and Forward reopens it. Only on pages with intra's event modal.
  */
 export function initEventHash() {
   const modal = document.getElementById('smartModal');
@@ -487,13 +545,13 @@ export function initEventHash() {
   new MutationObserver(() => {
     const now = modal.classList.contains('in');
     if (open && !now && shownEvent !== undefined) {
-      if (location.hash === `#event/${shownEvent}`) history.replaceState(history.state, '', address(hashBefore));
+      if (location.pathname === eventPath(shownEvent)) history.replaceState(history.state, '', addressBefore || '/');
       shownEvent = undefined;
     }
     open = now;
   }).observe(modal, { attributes: true, attributeFilter: ['class'] });
   const sync = () => {
-    const id = Number(EVENT_HASH.exec(location.hash)?.[1]);
+    const id = eventOfPath(location.pathname) ?? (Number(EVENT_HASH.exec(location.hash)?.[1]) || undefined);
     if (id && id !== shownEvent) void openEventPanel(id);
     else if (!id && shownEvent !== undefined && modal.classList.contains('in')) {
       shownEvent = undefined; // the address has already moved on: nothing to put back
@@ -501,6 +559,7 @@ export function initEventHash() {
     }
   };
   window.addEventListener('hashchange', sync);
+  window.addEventListener('popstate', sync); // Back / Forward between / and /events/<id>
   sync();
 }
 

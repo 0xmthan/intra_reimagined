@@ -18,7 +18,7 @@ import { tidyEvaluations } from './profile/evaluations';
 import { layoutHome } from './profile/home-grid';
 import { reworkLogtime } from './profile/logtime';
 import { reworkAgenda } from './profile/agenda';
-import { initEventHash } from './profile/logtime-events';
+import { eventOfPath, initEventHash } from './profile/logtime-events';
 import { initFamiliesHash } from './profile/families';
 import { renderFamilyTree } from './profile/family';
 import { layoutUserPage } from './profile/user-page';
@@ -93,14 +93,19 @@ async function main() {
     });
   } else if (!(await loggedIn())) return; // skipped the login: leave intra exactly as it is
   if (document.getElementById(STYLE_ID)) return;
-  // Your own /users/<you> page: your home page (/) is the full version of it.
-  if (location.origin === V2_ORIGIN && isOwnProfilePath(rememberedLogin())) {
-    // Stay dark while we leave: intra's page is white until our styles would load.
+  // Stay dark while we leave: intra's page is white until our styles would load.
+  const leave = (to: string) => {
     const cover = document.createElement('style');
     cover.textContent = 'html { background: #0b0d11 !important; } body { visibility: hidden !important; }';
     (document.head ?? document.documentElement).appendChild(cover);
-    return void location.replace('/');
-  }
+    location.replace(to);
+  };
+  // Your own /users/<you> page: your home page (/) is the full version of it.
+  if (location.origin === V2_ORIGIN && isOwnProfilePath(rememberedLogin())) return leave('/');
+  // An event's page (/events/<id>, intra's link to it): the home page with the event open on top,
+  // where the address goes back to /events/<id> (logtime-events.ts).
+  const event = location.origin === V2_ORIGIN ? eventOfPath(location.pathname) : undefined;
+  if (event) return leave(`/#event/${event}`);
 
   injectStyles();
   initTheme();
@@ -160,7 +165,7 @@ async function build(): Promise<'leaving' | void> {
   document.documentElement.classList.remove(HERO_PENDING); // mounted, or not happening: show intra's banner again
   if (location.origin === V2_ORIGIN) {
     initNews();
-    initEventHash(); // #event/<id>: intra's event modal, our way (Agenda, Logtime, notifications)
+    initEventHash(); // /events/<id>: intra's event modal, our way (Agenda, Logtime, notifications)
     initFamiliesHash(); // #families/<login>: every patronage family
   }
   reworkSlotsPage();
