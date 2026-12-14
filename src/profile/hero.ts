@@ -5,7 +5,7 @@
 // Built in layers so animated backgrounds can drop in later without touching the rest:
 //   .bg (cover image today; canvas/video later) → .scrim (keeps text readable) → .inner (content)
 import css from './hero.css?inline';
-import { checkBannerUrl, fetchBanner, fetchStatus, fetchCoalition, fetchEvalStats, fetchGoals, fetchIrUser, fetchLogtimeSessions, fetchLogtimeWeeks, fetchPiscine, fetchPiscineFromProfile, readHero, type ApiPiscine, type Badge, type EvalStats, type Goals, type HeroData, type ProfileStatus, type Week, weeksFromSessions } from './data';
+import { checkBannerUrl, fetchAvatar, fetchBanner, fetchStatus, fetchCoalition, fetchEvalStats, fetchGoals, fetchIrUser, fetchLogtimeSessions, fetchLogtimeWeeks, fetchPiscine, fetchPiscineFromProfile, readHero, type ApiPiscine, type Badge, type EvalStats, type Goals, type HeroData, type ProfileStatus, type Week, weeksFromSessions } from './data';
 import { PACES } from '../pace/types';
 import { rememberCoalitionColor, syncOwnTheme, showVisitedTheme } from '../theme';
 import { bindPaceTooltips, fmtIsoDate, loadPace, paceSegments, paceTrackHtml } from '../pace/timeline';
@@ -16,6 +16,7 @@ import { openPiscineList } from './piscine-list';
 import { NEEDS_LOGIN, connect } from '../auth';
 import { openBannerEditor } from './banner';
 import { clearsIn, openStatusEditor } from './status';
+import { cacheAvatar, cachedAvatar, openAvatarEditor } from './avatar';
 import { setHTML } from '../html';
 import { openClusters } from '../clusters';
 import { bindFriendButton } from '../friends';
@@ -65,6 +66,10 @@ interface State {
   coal?: Awaited<ReturnType<typeof fetchCoalition>>;
   /** Custom banner from our server; null = none (coalition cover), undefined = not known yet. */
   banner?: string | null;
+  /** Custom profile photo from our server; null = none (intra's), undefined = not known yet. */
+  avatar?: string | null;
+  /** intra's own photo, kept from before we swap in a custom one (for the editor's "default"). */
+  intraPhoto?: string;
   /** Their status bubble above the photo (status.ts); null = none, undefined = not known (yet). */
   status?: ProfileStatus | null;
   /** They use Intra Reimagined (and didn't hide it): shows the badge next to the name. */
@@ -112,7 +117,7 @@ export function mountHero() {
   // Your coalition's color, for the Coalition accent (42cursus wins over the piscine; see theme.ts).
   if (data.own) rememberCoalitionColor(data.coalition?.color, data.cursus.value);
 
-  const state: State = { data };
+  const state: State = { data, intraPhoto: data.avatar, avatar: cachedAvatar(data.login) };
   const paint = () => render(hero, state);
   paint();
 
@@ -154,6 +159,14 @@ export function mountHero() {
     cacheBanner(data.login, banner);
     if (banner !== state.banner) {
       state.banner = banner;
+      paint();
+    }
+  });
+  fetchAvatar(data.login).then((avatar) => {
+    if (avatar === undefined) return; // unknown (offline / signed out): keep what we have
+    cacheAvatar(data.login, avatar);
+    if (avatar !== state.avatar) {
+      state.avatar = avatar;
       paint();
     }
   });
@@ -222,6 +235,17 @@ export function mountHero() {
     }
     if ((e.target as Element).closest('[data-act="status"]') && state.data.own) {
       return void openStatusEditor({ current: state.status ?? null, onSaved: setStatus });
+    }
+    if ((e.target as Element).closest('[data-act="photo"]') && state.data.own) {
+      return void openAvatarEditor({
+        current: state.avatar ?? null,
+        intraPhoto: state.intraPhoto,
+        onSaved: (url) => {
+          state.avatar = url;
+          cacheAvatar(state.data.login, url);
+          paint();
+        },
+      });
     }
     const avatar = (e.target as Element).closest<HTMLImageElement>('img.avatar');
     if (avatar) return void openAvatar(avatar);
@@ -369,6 +393,7 @@ const ICON = {
   graph: '<circle cx="12" cy="12" r="3"/><circle cx="4" cy="5" r="2"/><circle cx="20" cy="5" r="2"/><circle cx="4" cy="19" r="2"/><circle cx="20" cy="19" r="2"/><path d="m6 6 4 4M18 6l-4 4M6 18l4-4M18 18l-4-4"/>',
   resume: '<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 13h18"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
+  camera: '<path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1Z"/><circle cx="12" cy="13" r="3.5"/>',
   edit: '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/>',
   mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>',
   pin: '<path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11Z"/><circle cx="12" cy="10" r="2.5"/>',
@@ -470,7 +495,7 @@ function toggleTogether(button: HTMLElement) {
   pop.showPopover();
 }
 
-function render(hero: HTMLElement, { data: d, goals, goalsLoaded, serverWeeks, logWeeks, pace, coal, piscine, piscineLabel, evals, banner, status, irUser, irContributor }: State) {
+function render(hero: HTMLElement, { data: d, goals, goalsLoaded, serverWeeks, logWeeks, pace, coal, piscine, piscineLabel, evals, banner, avatar, intraPhoto, status, irUser, irContributor }: State) {
   // Coalition look for the selected cursus. Until that cursus's data has loaded, keep showing the
   // previous one as a whole (intra's banner may be half-switched), never a mix of the two.
   const c = goalsLoaded
@@ -533,7 +558,8 @@ function render(hero: HTMLElement, { data: d, goals, goalsLoaded, serverWeeks, l
       <section class="identity${status || (d.own && status === null) ? ' has-status' : ''}">
         <div class="avatar-wrap">
           ${d.level ? `<svg class="lvl-ring" viewBox="0 0 100 100"><circle class="bg" cx="50" cy="50" r="47"/><circle class="fg" cx="50" cy="50" r="47" pathLength="100" stroke-dasharray="${d.level.pct} 100"/></svg>` : ''}
-          ${d.avatar ? `<img class="avatar" src="${esc(d.avatar)}" alt="${esc(d.login)}">` : `<div class="avatar"></div>`}
+          ${avatar || intraPhoto || d.avatar ? `<img class="avatar" src="${esc(avatar || intraPhoto || d.avatar!)}" alt="${esc(d.login)}">` : `<div class="avatar"></div>`}
+          ${d.own && NEEDS_LOGIN ? `<button class="photo-btn" data-act="photo" data-tip="Change photo" aria-label="Change photo">${icon('camera')}</button>` : ''}
           ${statusHtml(status, d.own)}
           <span class="presence ${d.location.available ? 'on' : ''}" data-tip="${d.location.available ? `At ${esc(d.location.text)}` : 'Not on campus right now'}"></span>
           ${d.level ? `<a class="lvl-chip" href="${esc(d.level.href ?? '#')}" data-tip="${d.level.pct}% to level ${d.level.level + 1}">Level <b>${d.level.level}</b> · ${d.level.pct}%</a>` : ''}

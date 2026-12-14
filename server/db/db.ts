@@ -135,6 +135,26 @@ export class Db {
     await this.#sql`delete from banners where login = ${login}`;
   }
 
+  async getAvatarOf(login: string): Promise<{ hash: string; type: string } | undefined> {
+    const [row] = await this.#sql<{ hash: string; type: string }[]>`select hash, type from avatars where login = ${login}`;
+    return row;
+  }
+
+  async getAvatarData(hash: string): Promise<{ type: string; data: Buffer } | undefined> {
+    const [row] = await this.#sql<{ type: string; data: Buffer }[]>`select type, data from avatars where hash = ${hash} limit 1`;
+    return row;
+  }
+
+  async saveAvatar(login: string, hash: string, type: string, data: Buffer) {
+    await this.#sql`
+      insert into avatars (login, hash, type, data) values (${login}, ${hash}, ${type}, ${data})
+      on conflict (login) do update set hash = excluded.hash, type = excluded.type, data = excluded.data, updated_at = now()`;
+  }
+
+  async deleteAvatar(login: string) {
+    await this.#sql`delete from avatars where login = ${login}`;
+  }
+
   async getOutstanding(login: string): Promise<Outstanding | undefined> {
     const [row] = await this.#sql<(Omit<Outstanding, 'givers'> & { givers: Outstanding['givers'] | null })[]>`
       select login, projects, givers, refreshed_at as "refreshedAt" from outstanding where login = ${login}`;

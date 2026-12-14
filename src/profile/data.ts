@@ -341,6 +341,44 @@ export async function saveBanner(file: File | null): Promise<{ url: string | nul
   }
 }
 
+// ---------- custom profile photos (server: /v1/users/:login/avatar, /v1/me/avatar) ----------
+
+const AVATAR_PATH = /^\/avatars\/[a-f0-9]{64}\.(png|jpg|gif|webp)$/;
+const avatarUrl = (path: unknown) => (typeof path === 'string' && AVATAR_PATH.test(path) ? `${IR_API}${path}` : null);
+
+/** A full photo URL we built earlier (e.g. read back from a cache), or null if it isn't one. */
+export const checkAvatarUrl = (url: unknown) =>
+  typeof url === 'string' && IR_API && url.startsWith(IR_API) ? avatarUrl(url.slice(IR_API.length)) : null;
+
+/** Someone's custom profile photo URL; null = none (intra's photo); undefined = unknown. */
+export async function fetchAvatar(login: string): Promise<string | null | undefined> {
+  if (!IR_API) return undefined;
+  const j = await irGet<{ url: unknown }>(`/v1/users/${encodeURIComponent(login)}/avatar`, 'no-cache');
+  return j && j !== 'auth' ? avatarUrl(j.url) : undefined;
+}
+
+export const AVATAR_MAX_BYTES = 5 * 1024 * 1024; // same as server/routes/profile.ts AVATAR_MAX_BYTES
+
+/** Upload a new profile photo (or `null` to go back to intra's). Returns the new URL or an error. */
+export async function saveAvatar(file: File | null): Promise<{ url: string | null } | { error: string }> {
+  const token = await getToken();
+  if (!IR_API || !token) return { error: 'Log in with 42 first.' };
+  try {
+    const res = await fetch(`${IR_API}/v1/me/avatar`, {
+      method: file ? 'PUT' : 'DELETE',
+      credentials: 'omit',
+      headers: { Authorization: `Bearer ${token}`, ...(file ? { 'Content-Type': file.type || 'application/octet-stream' } : {}) },
+      body: file ?? undefined,
+    });
+    const j = (await res.json().catch(() => ({}))) as { url?: unknown; error?: unknown };
+    if (res.status === 401) dropToken();
+    if (!res.ok) return { error: typeof j.error === 'string' ? j.error : `Couldn't save (${res.status}).` };
+    return { url: avatarUrl(j.url) };
+  } catch {
+    return { error: "Couldn't reach the server. Try again." };
+  }
+}
+
 // ---------- outstanding flags per project (server: /v1/users/:login/outstanding) ----------
 
 /**
