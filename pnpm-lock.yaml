@@ -177,6 +177,9 @@ importers:
       typescript:
         specifier: ^7.0.2
         version: 7.0.2
+      unicode-emoji-json:
+        specifier: 0.9.0
+        version: 0.9.0
       vite:
         specifier: ^8.3.8
         version: 8.3.8(@types/node@26.6.6)
@@ -1642,6 +1645,9 @@ packages:
   undici@7.30.2:
     resolution: {integrity: sha512-mLyPQnHwUxaM/rideoK/+KL8DaAJLRl4aBCfmX444aCSLnIaomqPLtNRe2jdCYcsk5wZzXrDIQC8ZeYNRAYyIA==}
     engines: {node: '>=20.18.1'}
+
+  unicode-emoji-json@0.9.0:
+    resolution: {integrity: sha512-HdrQW/7SdbXUsTd8uTATv7LvQJkCSgbAgRCDCtOhQ6xn3EAx+xZHQtRniOXWJK3ywIqPegkNhP4U4EbuFsiQng==}
 
   universalify@2.0.1:
     resolution: {integrity: sha512-gptHNQghINnc/vTGIk0SOFGFNXw7JVrlRUtConJRlvaw6DuX0wO5Jeko9sWrMBhh+PsYAZ7oXAiOnf/UKogyiw==}
@@ -3138,6 +3144,8 @@ snapshots:
   undici-types@8.9.0: {}
 
   undici@7.30.2: {}
+
+  unicode-emoji-json@0.9.0: {}
 
   universalify@2.0.1: {}
 

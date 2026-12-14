@@ -33,6 +33,8 @@ export interface Ctx {
   authLimiter: RateLimiter;
   /** per login: banner changes per hour */
   uploadLimiter: RateLimiter;
+  /** per login: status changes (set or clear) */
+  statusLimiter: RateLimiter;
   /** per client IP, for /banners/ images */
   imageLimiter: RateLimiter;
   /** The friends panel's share of 42's requests (see index.ts). */

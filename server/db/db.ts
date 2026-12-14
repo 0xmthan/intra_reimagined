@@ -5,6 +5,7 @@ import { createSchema } from './schema.ts';
 import type { Coalition } from '../services/coalitions.ts';
 import type { CampusShop } from '../services/products.ts';
 import type { Outstanding } from '../services/outstanding.ts';
+import type { Status } from '../lib/status.ts';
 import type { EvalStats, IrUser, MilestoneStudent, Patronage, Piscine, PiscineList, ProjectComment, ProjectName, Session, Standing } from './types.ts';
 
 export type * from './types.ts';
@@ -159,6 +160,26 @@ export class Db {
     await this.#sql`
       insert into achievement_pins (login, names) values (${login}, ${this.#sql.json(names)})
       on conflict (login) do update set names = excluded.names, updated_at = now()`;
+  }
+
+  /** `login`'s status, unless they have none or it has expired. */
+  async getStatus(login: string): Promise<Status | undefined> {
+    const [row] = await this.#sql<{ emoji: string | null; body: string | null; expiresAt: Date | null }[]>`
+      select emoji, body, expires_at as "expiresAt" from statuses
+      where login = ${login} and (expires_at is null or expires_at > now())`;
+    return row && { emoji: row.emoji, text: row.body, expiresAt: row.expiresAt?.getTime() ?? null };
+  }
+
+  async saveStatus(login: string, s: Status) {
+    await this.#sql`
+      insert into statuses (login, emoji, body, expires_at)
+      values (${login}, ${s.emoji}, ${s.text}, ${s.expiresAt === null ? null : new Date(s.expiresAt)})
+      on conflict (login) do update set emoji = excluded.emoji, body = excluded.body,
+        expires_at = excluded.expires_at, updated_at = now()`;
+  }
+
+  async deleteStatus(login: string) {
+    await this.#sql`delete from statuses where login = ${login}`;
   }
 
   /** Records that `login` used the extension just now. */

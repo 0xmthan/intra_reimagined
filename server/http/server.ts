@@ -24,7 +24,7 @@ export function createHandler(ctx: Ctx, allowedOrigins: string[]) {
       });
       return res.end();
     }
-    // Only the banner, pins, badge, friends and comment routes take writes; everything else is read-only.
+    // Only the banner, pins, badge, status, friends and comment routes take writes; everything else is read-only.
     const write = req.method === 'PUT' || req.method === 'DELETE';
     const commentRoute = isCommentRoute(url.pathname);
     if (
