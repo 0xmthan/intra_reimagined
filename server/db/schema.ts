@@ -65,6 +65,10 @@ export async function createSchema(sql: postgres.Sql) {
       updated_at timestamptz not null default now()
     )`;
   await sql`create index if not exists banners_hash on banners (hash)`;
+  // Where the banner sits in the header (Twitter-style crop): focal point in % and zoom (1 = cover).
+  await sql`alter table banners add column if not exists pos_x real not null default 50`;
+  await sql`alter table banners add column if not exists pos_y real not null default 50`;
+  await sql`alter table banners add column if not exists zoom real not null default 1`;
   // One custom profile photo per student (routes/profile.ts), shown instead of intra's; same rules as banners.
   await sql`
     create table if not exists avatars (

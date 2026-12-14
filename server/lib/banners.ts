@@ -235,3 +235,22 @@ export async function serveBanner(
   res.end(found.data);
   return true;
 }
+
+/** Where a banner sits in the header: the image point at (x%, y%) stays at the header's (x%, y%), zoomed by `zoom` over "cover". */
+export interface BannerPosition {
+  x: number;
+  y: number;
+  zoom: number;
+}
+export const DEFAULT_POSITION: BannerPosition = { x: 50, y: 50, zoom: 1 };
+export const MAX_ZOOM = 4;
+
+/** Validates a position from JSON or query values; undefined when it isn't one. */
+export function parsePosition(x: unknown, y: unknown, zoom: unknown): BannerPosition | undefined {
+  const n = (v: unknown) => (typeof v === 'number' ? v : typeof v === 'string' && v.trim() !== '' ? Number(v) : NaN);
+  const [px, py, z] = [n(x), n(y), n(zoom)];
+  if (![px, py, z].every(Number.isFinite)) return undefined;
+  if (px < 0 || px > 100 || py < 0 || py > 100 || z < 1 || z > MAX_ZOOM) return undefined;
+  const r = (v: number) => Math.round(v * 100) / 100;
+  return { x: r(px), y: r(py), zoom: r(z) };
+}

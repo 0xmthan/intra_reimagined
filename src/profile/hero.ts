@@ -5,7 +5,7 @@
 // Built in layers so animated backgrounds can drop in later without touching the rest:
 //   .bg (cover image today; canvas/video later) → .scrim (keeps text readable) → .inner (content)
 import css from './hero.css?inline';
-import { checkBannerUrl, fetchAvatar, fetchBanner, fetchStatus, fetchCoalition, fetchEvalStats, fetchGoals, fetchIrUser, fetchLogtimeSessions, fetchLogtimeWeeks, fetchPiscine, fetchPiscineFromProfile, readHero, type ApiPiscine, type Badge, type EvalStats, type Goals, type HeroData, type ProfileStatus, type Week, weeksFromSessions } from './data';
+import { DEFAULT_BANNER_POSITION, checkBannerPosition, checkBannerUrl, fetchAvatar, fetchBanner, fetchStatus, fetchCoalition, fetchEvalStats, fetchGoals, fetchIrUser, fetchLogtimeSessions, fetchLogtimeWeeks, fetchPiscine, fetchPiscineFromProfile, readHero, type ApiPiscine, type Badge, type CustomBanner, type EvalStats, type Goals, type HeroData, type ProfileStatus, type Week, weeksFromSessions } from './data';
 import { PACES } from '../pace/types';
 import { rememberCoalitionColor, syncOwnTheme, showVisitedTheme } from '../theme';
 import { bindPaceTooltips, fmtIsoDate, loadPace, paceSegments, paceTrackHtml } from '../pace/timeline';
@@ -65,7 +65,7 @@ interface State {
   pace?: PaceProfile;
   coal?: Awaited<ReturnType<typeof fetchCoalition>>;
   /** Custom banner from our server; null = none (coalition cover), undefined = not known yet. */
-  banner?: string | null;
+  banner?: CustomBanner | null;
   /** Custom profile photo from our server; null = none (intra's), undefined = not known yet. */
   avatar?: string | null;
   /** intra's own photo, kept from before we swap in a custom one (for the editor's "default"). */
@@ -84,14 +84,19 @@ const BANNER_CACHE = 'intra-reimagined:banner:';
 const cachedBanner = (login: string) => {
   try {
     // intra's own scripts can write this page's storage too: only accept one of our image URLs.
-    return checkBannerUrl(localStorage.getItem(BANNER_CACHE + login)) ?? undefined;
+    const raw = localStorage.getItem(BANNER_CACHE + login);
+    if (!raw) return undefined;
+    // Older versions stored the bare URL; now { url, position }.
+    const j = raw.startsWith('{') ? (JSON.parse(raw) as { url?: unknown; position?: unknown }) : { url: raw };
+    const url = checkBannerUrl(j.url);
+    return url ? { url, position: checkBannerPosition(j.position) ?? DEFAULT_BANNER_POSITION } : undefined;
   } catch {
     return undefined;
   }
 };
-const cacheBanner = (login: string, url: string | null) => {
+const cacheBanner = (login: string, banner: CustomBanner | null) => {
   try {
-    if (url) localStorage.setItem(BANNER_CACHE + login, url);
+    if (banner) localStorage.setItem(BANNER_CACHE + login, JSON.stringify(banner));
     else localStorage.removeItem(BANNER_CACHE + login);
   } catch {
     /* ignore */
@@ -157,7 +162,7 @@ export function mountHero() {
   fetchBanner(data.login).then((banner) => {
     if (banner === undefined) return; // unknown (offline / signed out): keep what we have
     cacheBanner(data.login, banner);
-    if (banner !== state.banner) {
+    if (JSON.stringify(banner) !== JSON.stringify(state.banner)) {
       state.banner = banner;
       paint();
     }
@@ -226,9 +231,12 @@ export function mountHero() {
         current: state.banner ?? null,
         coalCover: state.coal?.cover ?? state.data.cover,
         editHref: state.data.links.edit,
-        onSaved: (url) => {
-          state.banner = url;
-          cacheBanner(state.data.login, url);
+        // The header's current shape, so the crop frame shows exactly what will be visible.
+        frame: hero.getBoundingClientRect(),
+        avatar: hero.querySelector('.avatar')?.getBoundingClientRect(),
+        onSaved: (banner) => {
+          state.banner = banner;
+          cacheBanner(state.data.login, banner);
           paint();
         },
       });
@@ -501,9 +509,12 @@ function render(hero: HTMLElement, { data: d, goals, goalsLoaded, serverWeeks, l
   const c = goalsLoaded
     ? coal
     : (coal ?? (d.coalition ? { name: d.coalition.name, color: d.coalition.color, score: d.coalition.score, rank: d.coalition.rank } : undefined));
-  const cover = banner || (coal?.cover ?? (goalsLoaded || !coal ? d.cover : undefined));
+  const cover = banner?.url || (coal?.cover ?? (goalsLoaded || !coal ? d.cover : undefined));
   hero.style.setProperty('--coal', c?.color ?? '#00babc');
   hero.classList.toggle('custom-banner', !!banner);
+  const pos = banner?.position ?? DEFAULT_BANNER_POSITION;
+  hero.style.setProperty('--cover-pos', `${pos.x}% ${pos.y}%`);
+  hero.style.setProperty('--cover-zoom', String(pos.zoom));
   if (cover || goalsLoaded) hero.style.setProperty('--cover', cover ? `url("${cover}")` : 'none');
 
   // ── deadline: next milestone (or blackhole while on probation) ──
