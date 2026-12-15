@@ -97,7 +97,8 @@ export function initSearchShortcut() {
 
 function onShortcut(e: KeyboardEvent) {
   const cmdK = e.key.toLowerCase() === 'k' && (isMac ? e.metaKey : e.ctrlKey) && !e.altKey && !e.shiftKey;
-  const typing = e.target instanceof HTMLElement && (e.target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName));
+  const at = e.composedPath()[0]; // the field itself, also inside our shadow roots (the admin panel)
+  const typing = at instanceof HTMLElement && (at.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(at.tagName));
   const slash = e.key === '/' && !typing && !e.metaKey && !e.ctrlKey && !e.altKey && !!document.getElementById(TOOLS_ID);
   if (!cmdK && !slash) return;
   e.preventDefault();

@@ -175,6 +175,10 @@ h2 svg {
   color: var(--ir-faint);
   font-size: 14px;
 }
+/* Ours, after intra's: one list, so the line between the two stays. */
+.ann:not(:empty) + .ours:not(:empty) {
+  border-top: 1px solid rgba(var(--ir-ink), 0.07);
+}
 h2.section {
   margin: 22px 0 4px;
   padding-top: 18px;

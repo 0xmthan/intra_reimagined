@@ -42,7 +42,8 @@ import { foldProjectCharts } from './project-charts';
 import { addProjectOutstanding } from './project-outstanding';
 import { addScaleTeam } from './scale-team';
 import { initSideMenu } from './side-menu';
-import { initNews } from './news';
+import { initNews, popupImportantNews } from './news';
+import { addAdminButton } from './admin';
 import { initFriends } from './friends';
 import { NEEDS_LOGIN, connect, consumeAuthRedirect, getToken, loginHint, setLoginHint } from './auth';
 import { ask, dismiss, dismissed, loginPill } from './gate';
@@ -132,7 +133,8 @@ async function main() {
     if (!leaving) requestAnimationFrame(reveal); // after the layout above has been applied
   }
   notifyUpdate();
-  if (!leaving) void showWhatsNew();
+  // One popup at a time: what's new first, then important announcements.
+  if (!leaving) void showWhatsNew().then(() => (NEEDS_LOGIN && location.origin === V2_ORIGIN ? popupImportantNews() : undefined));
 }
 
 /** Everything we do to the page once it has parsed; 'leaving' when it redirects instead. */
@@ -157,6 +159,7 @@ async function build(): Promise<'leaving' | void> {
   if (NEEDS_LOGIN) {
     initFriends();
     addMilestonesButton(); // the rings need our server
+    void addAdminButton(); // admins only
   }
   if (location.origin === V2_ORIGIN && isProfilePage()) {
     mountHero();

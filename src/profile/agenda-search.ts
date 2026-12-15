@@ -19,7 +19,7 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, text?: s
 }
 
 /** `text` with the parts that matched in <mark>. */
-function marked(tag: 'span' | 'div', cls: string, text: string, hits: Span[]) {
+export function marked(tag: 'span' | 'div', cls: string, text: string, hits: Span[]) {
   const e = el(tag, cls);
   let at = 0;
   for (const [start, end] of hits) {
@@ -64,6 +64,49 @@ function row(e: EventMatch) {
   return item;
 }
 
+/**
+ * Searches as `input` is typed in. `show` gets a status line, with the events once they're there
+ * (undefined while searching), or null when there's nothing to search for. Call the returned
+ * function after changing the field's value from code.
+ */
+export function liveSearch(input: HTMLInputElement, show: (r: { status: string; events?: EventMatch[] } | null) => void): () => void {
+  let timer: number | undefined;
+  let asked = 0; // only the latest search's answer is shown
+
+  const search = async (q: string) => {
+    const mine = ++asked;
+    const found = await searchCampusEvents(q);
+    if (mine !== asked) return;
+    if (found && found !== 'auth' && found !== 'pending') {
+      const { total, events } = found;
+      const status =
+        !total ? 'No events match'
+        : total > events.length ? `Best ${events.length} of ${total} events`
+        : `${total} event${total === 1 ? '' : 's'}`;
+      return show({ status, events });
+    }
+    show({
+      status:
+        found === 'auth' ? 'Log in with 42 to search events'
+        : found === 'pending' ? 'Getting your campus’s events for the first time…'
+        : 'Couldn’t search the events, try again in a moment',
+      events: [],
+    });
+    if (found === 'pending') timer = window.setTimeout(() => void search(q), PENDING_RETRY_MS);
+  };
+
+  const update = () => {
+    clearTimeout(timer);
+    asked++;
+    const q = input.value.trim();
+    if (q.length < MIN_CHARS) return show(null);
+    show({ status: 'Searching…' });
+    timer = window.setTimeout(() => void search(q), DEBOUNCE_MS);
+  };
+  input.addEventListener('input', update);
+  return update;
+}
+
 /** Adds the search field above the card's list; returns how to clear it (undefined: no server). */
 export function addAgendaSearch(box: HTMLElement): (() => void) | undefined {
   if (!HAS_API) return undefined;
@@ -99,54 +142,26 @@ export function addAgendaSearch(box: HTMLElement): (() => void) | undefined {
   else box.prepend(field);
   box.append(results);
 
-  let timer: number | undefined;
-  let asked = 0; // only the latest search's answer is shown
-
-  const search = async (q: string) => {
-    const mine = ++asked;
-    const found = await searchCampusEvents(q);
-    if (mine !== asked) return;
-    results.scrollTop = 0;
-    if (found && found !== 'auth' && found !== 'pending') {
-      const { total, events } = found;
-      status.textContent =
-        !total ? 'No events match'
-        : total > events.length ? `Best ${events.length} of ${total} events`
-        : `${total} event${total === 1 ? '' : 's'}`;
-      rows.replaceChildren(...events.map(row));
-      return;
-    }
-    rows.replaceChildren();
-    status.textContent =
-      found === 'auth' ? 'Log in with 42 to search events'
-      : found === 'pending' ? 'Getting your campus’s events for the first time…'
-      : 'Couldn’t search the events, try again in a moment';
-    if (found === 'pending') timer = window.setTimeout(() => void search(q), PENDING_RETRY_MS);
-  };
-
-  const update = () => {
-    clearTimeout(timer);
-    asked++;
-    const q = input.value.trim();
-    const on = q.length >= MIN_CHARS;
+  const update = liveSearch(input, (r) => {
     x.hidden = !input.value;
-    box.classList.toggle('ir-agenda-searching', on);
-    if (on) {
-      if (results.hidden) status.textContent = 'Searching…';
-      results.hidden = false;
-      timer = window.setTimeout(() => void search(q), DEBOUNCE_MS);
-    } else {
+    box.classList.toggle('ir-agenda-searching', !!r);
+    if (!r) {
       results.hidden = true;
       rows.replaceChildren();
+      return;
     }
-  };
+    if (r.events || results.hidden) status.textContent = r.status; // the last results stay while typing on
+    results.hidden = false;
+    if (!r.events) return;
+    results.scrollTop = 0;
+    rows.replaceChildren(...r.events.map(row));
+  });
   const clear = () => {
     if (!input.value) return;
     input.value = '';
     update();
   };
 
-  input.addEventListener('input', update);
   x.addEventListener('click', () => {
     clear();
     input.focus();

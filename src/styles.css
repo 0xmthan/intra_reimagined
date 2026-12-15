@@ -1214,6 +1214,26 @@ html body .ir-home-grid > [data-ir-card='agenda'] > .ir-agenda > .ir-agenda-sear
   background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 16%, transparent), transparent) !important;
   border-top: 4px solid var(--accent) !important;
 }
+/* An announcement's poster, tucked behind the panel (event-poster.ts places and moves it). */
+#smartModal .modal-dialog:has(> .ir-event-poster) { position: relative; isolation: isolate; }
+#smartModal .modal-dialog:has(> .ir-event-poster) > .modal-content { position: relative; z-index: 1; }
+#smartModal .ir-event-poster {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: block;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 16px;
+  background: none;
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.5);
+  transform-origin: 0 0;
+  cursor: pointer;
+}
+#smartModal .ir-event-poster img { display: block; width: 100%; height: auto; border-radius: inherit; transition: filter 0.15s; }
+#smartModal .ir-event-poster[aria-pressed='false']:hover img { filter: brightness(1.12); }
+#smartModal .ir-event-poster:focus-visible { outline: 3px solid var(--ir-accent); outline-offset: 3px; }
 /* "Copy link" (logtime-events.ts): a small pill in the header's top-right corner. */
 #smartModal:is(.event-modal, .exam-modal) .modal-header { position: relative; }
 #smartModal:is(.event-modal, .exam-modal) .modal-header .ir-event-copy {

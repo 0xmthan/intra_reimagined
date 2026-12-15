@@ -4,10 +4,11 @@
 // "See more". The list previews who's subscribed (a few photos and the count); "+N" or the row
 // opens the panel, which lists everyone.
 // The tooltip lives in its own shadow root on <body>, so the card's overflow never clips it.
+import { removeEventPoster, tuckEventPoster } from '../event-poster';
 import { getFriends } from '../friends';
 import { myLogin } from '../me';
 import { userPhoto } from '../user-tooltip';
-import { fetchEventFeedbacks, fetchEventUsers, type CampusEvent, type EventUser } from './data';
+import { fetchAnnouncements, fetchEventFeedbacks, fetchEventUsers, type CampusEvent, type EventUser } from './data';
 
 const DAY = 86_400_000;
 const MAX_SPAN_DAYS = 14; // a long event marks at most its first two weeks
@@ -431,9 +432,10 @@ function feedbackList(e: PanelInfo) {
  * Under the description: who's subscribed, then (once it's over) everyone's feedback.
  * Without the modal (or if the page can't be loaded), the event's page opens in a new tab.
  * While it's open the address is the event's own, /events/<id> (see initEventHash), and its header
- * has a button to copy that link.
+ * has a button to copy that link. An announcement about it has its poster behind the panel
+ * (event-poster.ts); `poster` gives one that isn't published yet.
  */
-export async function openEventPanel(id: number) {
+export async function openEventPanel(id: number, poster?: string) {
   const url = `/events/${id}`;
   const modal = document.getElementById('smartModal');
   const fallback = () => window.open(url, '_blank', 'noopener');
@@ -479,9 +481,14 @@ export async function openEventPanel(id: number) {
     show.dataset.target = '#smartModal';
     show.addEventListener('click', (e) => e.preventDefault());
     document.body.append(show);
+    removeEventPoster(); // another event's
     show.click();
     show.remove();
     shownEvent = id;
+    void (async () => {
+      const src = poster ?? (await fetchAnnouncements()).list.find((a) => a.eventId === id && a.image && a.endsAt > Date.now())?.image;
+      if (src && shownEvent === id) await tuckEventPoster(modal, src);
+    })();
     const path = eventPath(id);
     if (location.pathname !== path) {
       if (EVENT_HASH.test(location.hash)) {
@@ -545,6 +552,8 @@ export function initEventHash() {
   let open = false;
   new MutationObserver(() => {
     const now = modal.classList.contains('in');
+    // Once the panel has faded out (unless it's open again by then).
+    if (open && !now) setTimeout(() => !modal.classList.contains('in') && opening === undefined && removeEventPoster(), 300);
     if (open && !now && shownEvent !== undefined) {
       if (location.pathname === eventPath(shownEvent)) history.replaceState(history.state, '', addressBefore || '/');
       shownEvent = undefined;

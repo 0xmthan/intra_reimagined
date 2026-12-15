@@ -1,12 +1,15 @@
-// Campus announcements and your notifications: instead of a long block under the profile header
+// Campus announcements, our own (announcements.ts, until they end) and your notifications: instead of a long block under the profile header
 // (and a bell in the sidebar), a slim bar that says how many are new, and a drawer with all the
-// announcements, then all your notifications (intra's /notifications, page by page as you scroll).
+// announcements, then ours, then all your notifications (intra's /notifications, page by page as you scroll).
 // Opening the drawer marks announcements as seen (remembered in this browser, per announcement) and
 // notifications as read (intra's own "mark all as read", as its bell did). The unread count is
 // intra's bell's, which intra keeps up to date in its hidden top bar.
 import css from './news.css?inline';
 import { setHTML } from './html';
 import { openEventPanel } from './profile/logtime-events';
+import { fetchAnnouncements, type Announcement } from './profile/data';
+import { CARD_CSS, announcementCard, announcementPopup } from './announcements';
+import { settingsUrl } from './settings';
 
 const BAR_ID = 'ir-news-bar';
 const DRAWER_ID = 'ir-news-drawer';
@@ -44,6 +47,31 @@ function saveSeen(seen: Set<string>) {
     localStorage.setItem(SEEN_KEY, JSON.stringify([...seen].slice(-MAX_SEEN)));
   } catch {
     /* storage blocked: everything just counts as new again next time */
+  }
+}
+
+/** Our announcements in the same list of seen ones. */
+const seenId = (a: Announcement) => `ir|${a.id}`;
+/** The page may stay open past an announcement's end. */
+const running = (list: Announcement[]) => list.filter((a) => a.endsAt > Date.now());
+
+/** Redraws the bar with what's seen by now; set once there is one. */
+let repaintBar: (() => void) | undefined;
+
+/** Our important announcements you haven't seen yet, one popup after the other. */
+export async function popupImportantNews() {
+  const settings = settingsUrl();
+  if (location.hash === new URL(settings).hash) return; // not over the switch that turns them off
+  const { popups, list } = await fetchAnnouncements();
+  if (!popups) return; // switched off in the settings
+  for (const a of list.filter((x) => x.important).reverse()) {
+    if (readSeen().has(seenId(a)) || !running([a]).length) continue; // maybe seen in the drawer meanwhile
+    const result = await announcementPopup(a, settings);
+    saveSeen(readSeen().add(seenId(a)));
+    repaintBar?.();
+    if (result === 'note') location.href = settings;
+    if (result === 'action' && a.eventId) void openEventPanel(a.eventId);
+    if (result !== 'closed') return; // off to something: the next ones wait for the next page
   }
 }
 
@@ -177,33 +205,45 @@ export function initNews() {
     list.before(host);
   } else banner!.append(host);
 
-  const seen = readSeen();
+  let published: Announcement[] = [];
   const paint = () => {
-    const fresh = items.filter((i) => !seen.has(i.id));
+    const seen = readSeen();
+    const ours = running(published);
+    // The bar's titles: intra's, then ours.
+    const all = [...items, ...ours.map((a) => ({ id: seenId(a), title: a.title, ago: ago(a.startsAt) }))];
+    const fresh = all.filter((i) => !seen.has(i.id));
     const unread = unreadCount();
-    const latest = items[0];
+    const latest = all[0];
     setHTML(
       root,
       `<style>${css}</style>
        <button class="bar${fresh.length || unread ? ' has-new' : ''}" aria-label="Open announcements and notifications">
          <span class="ico">${ICON.megaphone}</span>
          ${fresh.length ? `<b class="count">${fresh.length} new</b><span class="dot-sep">·</span>` : '<span class="label">Announcements</span><span class="dot-sep">·</span>'}
-         <span class="titles">${items
+         <span class="titles">${all
            .map((i) => `<span class="t${seen.has(i.id) ? '' : ' fresh'}">${esc(i.title)}</span>`)
            .join('<span class="dot-sep">·</span>') || '<span class="t">none rn</span>'}</span>
          ${latest ? `<span class="when">${esc(latest.ago)}</span>` : ''}
-         ${unread || !items.length ? `<span class="notes" title="${unread || 'No'} unread notification${unread === 1 ? '' : 's'}">${ICON.bell}${unread || ''}</span>` : ''}
+         ${unread || !all.length ? `<span class="notes" title="${unread || 'No'} unread notification${unread === 1 ? '' : 's'}">${ICON.bell}${unread || ''}</span>` : ''}
          <span class="chev">${ICON.chevron}</span>
        </button>`,
     );
     root.querySelector('.bar')!.addEventListener('click', () => {
-      openDrawer(items, new Set(seen), unreadCount(), paint);
-      for (const i of items) seen.add(i.id);
+      openDrawer(items, running(published), new Set(seen), unreadCount(), paint);
+      for (const i of all) seen.add(i.id);
       saveSeen(seen);
       paint();
     });
   };
   paint();
+  repaintBar = paint;
+  void fetchAnnouncements().then(({ list: ours }) => {
+    published = ours;
+    if (!ours.length) return;
+    paint();
+    // Each goes away when it ends (timers hold about 24 days at most; a page won't stay open that long).
+    for (const a of ours) if (a.endsAt - Date.now() < 2 ** 31) setTimeout(paint, a.endsAt - Date.now() + 500);
+  });
   // intra updates the bell's count on its own (new notifications, read elsewhere).
   const c = counter();
   if (c) new MutationObserver(paint).observe(c, { attributes: true, attributeFilter: ['data-counter-count'] });
@@ -221,19 +261,20 @@ function closeDrawer() {
  * `seenBefore`: what was already seen before this opening (those don't get the "new" dot).
  * `unread`: how many of the newest notifications are unread (they get it).
  */
-function openDrawer(items: Item[], seenBefore: Set<string>, unread: number, repaint: () => void) {
+function openDrawer(items: Item[], ours: Announcement[], seenBefore: Set<string>, unread: number, repaint: () => void) {
   closeDrawer();
   const host = document.createElement('div');
   host.id = DRAWER_ID;
   const root = host.attachShadow({ mode: 'open' });
   setHTML(
     root,
-    `<style>${css}</style>
+    `<style>${css}${CARD_CSS}</style>
      <div class="bg">
        <aside class="drawer" role="dialog" aria-label="Announcements">
          <header><h2>${ICON.megaphone} Announcements</h2><button class="x" aria-label="Close">✕</button></header>
          <div class="items">
            <div class="ann"></div>
+           <div class="ours"></div>
            <h2 class="section">${ICON.bell} Notifications</h2>
            <div class="notes-list"></div>
            <p class="more">Loading notifications…</p>
@@ -242,7 +283,7 @@ function openDrawer(items: Item[], seenBefore: Set<string>, unread: number, repa
      </div>`,
   );
   const list = root.querySelector('.ann')!;
-  if (!items.length) setHTML(list, '<p class="none">No announcements right now.</p>');
+  if (!items.length && !ours.length) setHTML(list, '<p class="none">No announcements right now.</p>');
   for (const it of items) {
     const art = document.createElement('article');
     if (!seenBefore.has(it.id)) art.classList.add('new');
@@ -254,6 +295,17 @@ function openDrawer(items: Item[], seenBefore: Set<string>, unread: number, repa
     if (it.body) art.querySelector('.body')!.append(...[...it.body.childNodes].map((n) => n.cloneNode(true)));
     for (const a of art.querySelectorAll('a')) a.target = '_blank';
     list.append(art);
+  }
+  for (const a of ours) {
+    const art = document.createElement('article');
+    if (!seenBefore.has(seenId(a))) art.classList.add('new');
+    art.append(
+      announcementCard(a, ago(a.startsAt), (id) => {
+        closeDrawer();
+        void openEventPanel(id);
+      }),
+    );
+    root.querySelector('.ours')!.append(art);
   }
   document.body.appendChild(host);
   document.documentElement.classList.add('ir-scroll-lock');

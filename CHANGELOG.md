@@ -2,6 +2,24 @@
 
 What changed in each version of Intra Reimagined.
 
+## 1.0.2 - 2026-12-16
+
+[All commits](https://github.com/0xmthan/intra_reimagined/compare/v1.0.1...v1.0.2)
+
+### Added
+
+- **Announcements** from Intra Reimagined, the student council, coalition leaders and others. They're in the announcements bar and drawer on your home page, after intra's own, and go away when they end.
+- They can have a poster, and a button that opens an event or a link. An event's poster peeks out from behind its panel: click it to bring it to the front, and again to put it back.
+- Important announcements also pop up once. You can turn these popups off in the settings.
+- **What's new**: after an update, a popup shows what changed in the new version.
+
+### Code
+
+- Admin panel for the logins in `ADMIN_LOGINS`, opened from the sidebar: write, preview, schedule and delete announcements, and choose who gets them.
+- New `GET /v1/announcements` and `/v1/admin` routes, with new `announcements` and `announcement_images` tables. The popup setting is saved through `PUT /v1/me/ir`.
+- The Agenda's event search is shared with the admin panel (`liveSearch`).
+- The update popup's text comes from this file at build time, without the "Code" part.
+
 ## 1.0.1 - 2026-12-15
 
 [All commits](https://github.com/0xmthan/intra_reimagined/compare/v1.0.0...v1.0.1)

@@ -737,7 +737,7 @@ export interface IrTheme {
 
 /**
  * Whether `login` uses the extension, and their theme (someone else's only if they share it).
- * For yourself, also whether you hid the badge. undefined = unknown.
+ * For yourself, also whether you hid the badge and want announcement popups. undefined = unknown.
  */
 /** `commits` only orders the list (most first); it isn't shown. */
 export type Contributor = { github: string; avatar: string; commits: number; intra?: string };
@@ -759,20 +759,26 @@ export async function fetchContributors(): Promise<Contributor[] | undefined> {
   );
 }
 
-export async function fetchIrUser(login: string): Promise<{ user: boolean; hidden?: boolean; contributor?: boolean; theme?: IrTheme } | undefined> {
+export async function fetchIrUser(login: string): Promise<{ user: boolean; hidden?: boolean; announcementPopups?: boolean; contributor?: boolean; theme?: IrTheme } | undefined> {
   if (!IR_API) return undefined;
-  const j = await irGet<{ user: unknown; hidden?: unknown; contributor?: unknown; theme?: Record<string, unknown> }>(`/v1/users/${encodeURIComponent(login)}/ir`, 'no-cache');
+  const j = await irGet<{ user: unknown; hidden?: unknown; announcementPopups?: unknown; contributor?: unknown; theme?: Record<string, unknown> }>(`/v1/users/${encodeURIComponent(login)}/ir`, 'no-cache');
   if (!j || j === 'auth') return undefined;
   const t = j.theme;
   const theme =
     t && typeof t.mode === 'string' && typeof t.accent === 'string'
       ? { mode: t.mode, accent: t.accent, share: typeof t.share === 'boolean' ? t.share : undefined, saved: t.saved === true }
       : undefined;
-  return { user: j.user === true, hidden: typeof j.hidden === 'boolean' ? j.hidden : undefined, contributor: j.contributor === true, theme };
+  return {
+    user: j.user === true,
+    hidden: typeof j.hidden === 'boolean' ? j.hidden : undefined,
+    announcementPopups: typeof j.announcementPopups === 'boolean' ? j.announcementPopups : undefined,
+    contributor: j.contributor === true,
+    theme,
+  };
 }
 
-/** Saves your theme (any of mode, accent, shareTheme) on the server; returns an error message on failure. */
-export async function saveIrTheme(t: { mode?: string; accent?: string; shareTheme?: boolean }): Promise<{ error?: string }> {
+/** Saves some of your own settings on the server; returns an error message on failure. */
+async function saveIr(changes: Record<string, string | boolean | undefined>): Promise<{ error?: string }> {
   const token = await getToken();
   if (!IR_API || !token) return { error: 'Log in with 42 first.' };
   try {
@@ -780,7 +786,7 @@ export async function saveIrTheme(t: { mode?: string; accent?: string; shareThem
       method: 'PUT',
       credentials: 'omit',
       headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify(t),
+      body: JSON.stringify(changes),
     });
     if (res.status === 401) dropToken();
     return res.ok ? {} : { error: `Couldn't save (${res.status}).` };
@@ -789,23 +795,13 @@ export async function saveIrTheme(t: { mode?: string; accent?: string; shareThem
   }
 }
 
-/** Hides (or shows again) your badge; returns an error message on failure. */
-export async function saveIrHidden(hidden: boolean): Promise<{ error?: string }> {
-  const token = await getToken();
-  if (!IR_API || !token) return { error: 'Log in with 42 first.' };
-  try {
-    const res = await fetch(`${IR_API}/v1/me/ir`, {
-      method: 'PUT',
-      credentials: 'omit',
-      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ hidden }),
-    });
-    if (res.status === 401) dropToken();
-    return res.ok ? {} : { error: `Couldn't save (${res.status}).` };
-  } catch {
-    return { error: "Couldn't reach the server. Try again." };
-  }
-}
+export const saveIrTheme = (t: { mode?: string; accent?: string; shareTheme?: boolean }) => saveIr(t);
+
+/** Hides (or shows again) your badge. */
+export const saveIrHidden = (hidden: boolean) => saveIr({ hidden });
+
+/** Whether important announcements pop up for you. */
+export const saveAnnouncementPopups = (on: boolean) => saveIr({ announcementPopups: on });
 
 // ---------- profile status (server: /v1/users/:login/status, /v1/me/status) ----------
 
@@ -1228,3 +1224,91 @@ export async function fetchMilestones(): Promise<Milestones> {
   const at = typeof j.refreshedAt === 'string' || typeof j.refreshedAt === 'number' ? new Date(j.refreshedAt).getTime() : NaN;
   return { state: 'ok', refreshedAt: Number.isNaN(at) ? Date.now() : at, students };
 }
+
+// ---------- our own announcements, and the admin panel (server: /v1/announcements, /v1/admin) ----------
+
+export interface Announcement {
+  id: number;
+  source: 'ir' | 'council' | 'coalition' | 'other';
+  /** The custom sender's name, for `other`. */
+  sourceName: string | null;
+  title: string;
+  /** Markdown. */
+  body: string;
+  /** The poster's URL. */
+  image: string | null;
+  /** Its button goes to this event, or to `link`; neither = no button. */
+  eventId: number | null;
+  link: string | null;
+  /** What the button says; null = the usual words. */
+  buttonText: string | null;
+  /** Shown once as a popup too. */
+  important: boolean;
+  startsAt: number;
+  endsAt: number;
+}
+
+const POSTER_PATH = /^\/announcement-images\/[a-f0-9]{64}\.(png|jpg|gif|webp)$/;
+const checkAnnouncement = <T extends Announcement>(a: T): T => ({
+  ...a,
+  image: typeof a.image === 'string' && POSTER_PATH.test(a.image) ? `${IR_API}${a.image}` : null,
+  eventId: Number.isInteger(a.eventId) ? a.eventId : null,
+  link: typeof a.link === 'string' && /^https?:\/\//i.test(a.link) ? a.link : null,
+  buttonText: typeof a.buttonText === 'string' ? a.buttonText : null,
+});
+
+let announcements: Promise<{ admin: boolean; popups: boolean; list: Announcement[] }> | undefined;
+
+/** The announcements running now that are for you, newest first, whether the important ones pop up for you, and whether you're an admin. Asked once per page. */
+export function fetchAnnouncements() {
+  return (announcements ??= (async () => {
+    const j = IR_API ? await irGet<{ admin: unknown; popups?: unknown; announcements: Announcement[] }>('/v1/announcements', 'no-cache') : undefined;
+    if (!j || j === 'auth' || !Array.isArray(j.announcements)) return { admin: false, popups: false, list: [] };
+    return { admin: j.admin === true, popups: j.popups !== false, list: j.announcements.map(checkAnnouncement) };
+  })());
+}
+
+export interface AdminAnnouncement extends Announcement {
+  author: string;
+  audience: 'everyone' | 'only' | 'except' | 'coalition';
+  allCampuses: boolean;
+  logins: string[];
+  coalition: string | null;
+}
+
+export interface AdminPanel {
+  campusId: number | null;
+  /** null = the server is still loading them. */
+  coalitions: { name: string; color: string; piscine?: true; members: number }[] | null;
+  /** The last ones, upcoming and finished ones too. */
+  announcements: AdminAnnouncement[];
+}
+
+export async function fetchAdminPanel(): Promise<AdminPanel | undefined> {
+  const j = await irGet<AdminPanel>('/v1/admin', 'no-store');
+  return j && j !== 'auth' ? { ...j, announcements: j.announcements.map(checkAnnouncement) } : undefined;
+}
+
+async function adminWrite(path: string, init: Parameters<typeof authFetch>[1]): Promise<{ data: Record<string, unknown> } | { error: string }> {
+  try {
+    const r = await authFetch(path, init);
+    if (r === 'login') return { error: 'Log in with 42 first.' };
+    return r.res.ok ? { data: r.j } : failed(r.res, r.j);
+  } catch {
+    return { error: "Couldn't reach the server. Try again." };
+  }
+}
+
+/** Uploads a poster; `image` is what publishAnnouncement takes. */
+export async function uploadPoster(file: File): Promise<{ image: string } | { error: string }> {
+  const r = await adminWrite('/v1/admin/images', { method: 'POST', headers: { 'Content-Type': file.type || 'application/octet-stream' }, body: file });
+  if ('error' in r) return r;
+  return typeof r.data.image === 'string' ? { image: r.data.image } : { error: 'Unexpected answer from the server.' };
+}
+
+export type NewAnnouncement = Omit<AdminAnnouncement, 'id' | 'author'>;
+
+export const publishAnnouncement = (a: NewAnnouncement) =>
+  adminWrite('/v1/admin/announcements', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(a) });
+
+export const deleteAnnouncement = (id: number) => adminWrite(`/v1/admin/announcements/${id}`, { method: 'DELETE' });

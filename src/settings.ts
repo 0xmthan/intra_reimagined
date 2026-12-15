@@ -3,7 +3,7 @@
 import { setHTML } from './html';
 import { myLogin } from './me';
 import { installUrl, updateInfo } from './update';
-import { fetchCoalition, fetchContributors, fetchIrUser, saveIrHidden, saveIrTheme } from './profile/data';
+import { fetchCoalition, fetchContributors, fetchIrUser, saveAnnouncementPopups, saveIrHidden, saveIrTheme } from './profile/data';
 import { IR_MARK, IR_MARK_GOLD } from './profile/hero';
 import { ACCENTS, MODES, coalitionColor, currentAccent, currentMode, hasMainCoalition, rememberCoalitionColor, setPref } from './theme';
 
@@ -32,7 +32,7 @@ const onProfileSite = () => location.origin === 'https://profile.intra.42.fr';
 const onSettingsPage = () => onProfileSite() && SETTINGS_PATHS.some((re) => re.test(location.pathname));
 const onEditPage = () => onProfileSite() && /^\/users\/[^/]+\/edit\/?$/.test(location.pathname);
 
-function settingsUrl() {
+export function settingsUrl() {
   return `https://profile.intra.42.fr/users/${myLogin() ?? 'me'}/edit${HASH}`;
 }
 
@@ -156,6 +156,13 @@ async function addAccountToggles(section: HTMLElement) {
     'Show the Intra Reimagined badge on my profile',
     'Other Intra Reimagined users see it next to your name.',
     (on) => saveIrHidden(!on),
+  );
+  addServerCheck(
+    section,
+    ir.announcementPopups ?? true,
+    'Show important announcements as popups',
+    'Without them, they are still in the announcements on your home page.',
+    saveAnnouncementPopups,
   );
 }
 
