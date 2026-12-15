@@ -107,6 +107,17 @@ The extension is in `src/`, written in TypeScript without a framework. The serve
 
 [CONTRIBUTING.md](CONTRIBUTING.md) explains how to run both, and how to send a pull request.
 
+## Contributors
+
+<p>
+  <a href="https://github.com/0xmthan"><img src="docs/contributors/0xmthan.webp" width="64" height="64" alt="0xmthan" title="0xmthan" /></a>
+  <a href="https://github.com/abdkayaa"><img src="docs/contributors/abdkayaa.webp" width="64" height="64" alt="abdkayaa" title="abdkayaa" /></a>
+  <a href="https://github.com/Aeztrest"><img src="docs/contributors/Aeztrest.webp" width="64" height="64" alt="Aeztrest" title="Aeztrest" /></a>
+  <a href="https://github.com/Ayssoz"><img src="docs/contributors/Ayssoz.webp" width="64" height="64" alt="Ayssoz" title="Ayssoz" /></a>
+  <a href="https://github.com/murmurlab"><img src="docs/contributors/murmurlab.webp" width="64" height="64" alt="murmurlab" title="murmurlab" /></a>
+  <a href="https://github.com/Restilov"><img src="docs/contributors/Restilov.webp" width="64" height="64" alt="Restilov" title="Restilov" /></a>
+</p>
+
 ## License
 
 [MIT](LICENSE). This is a student project.
