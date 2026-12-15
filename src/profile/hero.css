@@ -204,6 +204,40 @@ select {
   background: var(--ok);
 }
 
+/* Your own profile: change the photo (avatar.ts). Shows on hover; always on touch screens. */
+.photo-btn {
+  position: absolute;
+  right: 6px;
+  bottom: 26px;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid color-mix(in srgb, var(--coal) 55%, transparent);
+  background: rgba(12, 14, 19, 0.85);
+  color: #fff;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 150ms;
+  backdrop-filter: blur(10px);
+}
+.photo-btn svg {
+  width: 16px;
+  height: 16px;
+}
+.avatar-wrap:hover .photo-btn,
+.photo-btn:focus-visible {
+  opacity: 1;
+}
+@media (hover: none) {
+  .photo-btn {
+    opacity: 0.9;
+  }
+}
+
 /* Status bubble above the photo (status.ts): a note with a little tail pointing at the photo. */
 .status {
   position: absolute;

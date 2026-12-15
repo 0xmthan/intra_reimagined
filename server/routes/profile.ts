@@ -2,12 +2,18 @@
 //   GET /v1/users/:login/banner, PUT|DELETE /v1/me/banner  →  custom banners (lib/banners.ts)
 //   GET /v1/users/:login/pins, PUT /v1/me/pins  →  { pins: ["Bonus Hunter 4", …] }: up to 2 pinned achievements
 //   GET /v1/users/:login/ir, PUT /v1/me/ir  →  { user, hidden?, contributor?, theme? }: the badge, and their theme
+//   GET /v1/users/:login/avatar, PUT|DELETE /v1/me/avatar  →  { url: "/avatars/<sha256>.<ext>" | null }: custom profile photo
 //   GET /v1/users/:login/status, PUT|DELETE /v1/me/status  →  { status: { emoji, text, expiresAt } | null } (lib/status.ts)
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { guard, type Ctx } from '../http/context.ts';
 import { send } from '../http/respond.ts';
-import { BannerError, MAX_BYTES, MIME, bannerPath, processUpload, readBody, type ImageType } from '../lib/banners.ts';
+import { BannerError, MAX_BYTES, MIME, bannerPath, dimensions, processUpload, readBody, sniff, type ImageType } from '../lib/banners.ts';
 import { StatusError, parseStatus } from '../lib/status.ts';
+
+// Profile photos: smaller files than banners, and roughly square (they're shown in a circle).
+const AVATAR_MAX_BYTES = 5 * 1024 * 1024;
+const AVATAR_MIN_SIDE = 128;
+const AVATAR_MAX_RATIO = 2;
 
 // Theme choices the extension offers (src/theme.ts MODES / ACCENTS).
 const MODES = ['dark', 'light'];
@@ -15,12 +21,17 @@ const ACCENTS = ['default', 'green', 'coalition'];
 
 /** The paths here that take PUT / DELETE. */
 export const isProfileWrite = (path: string) =>
-  path === '/v1/me/banner' || path === '/v1/me/pins' || path === '/v1/me/ir' || path === '/v1/me/status';
+  path === '/v1/me/banner' || path === '/v1/me/avatar' || path === '/v1/me/pins' || path === '/v1/me/ir' || path === '/v1/me/status';
 
 export async function profileRoutes(ctx: Ctx, req: IncomingMessage, res: ServerResponse, url: URL): Promise<boolean> {
   const bm = url.pathname.match(/^\/v1\/users\/([a-z0-9-]{1,32})\/banner$/i);
   if (bm || url.pathname === '/v1/me/banner') {
     await banner(ctx, req, res, bm?.[1]);
+    return true;
+  }
+  const am = url.pathname.match(/^\/v1\/users\/([a-z0-9-]{1,32})\/avatar$/i);
+  if (am || url.pathname === '/v1/me/avatar') {
+    await avatar(ctx, req, res, am?.[1]);
     return true;
   }
   const pinsOf = url.pathname.match(/^\/v1\/users\/([a-z0-9-]{1,32})\/pins$/i);
@@ -79,6 +90,48 @@ async function banner(ctx: Ctx, req: IncomingMessage, res: ServerResponse, of: s
     if (e instanceof BannerError) return rejectBody(req, res, e);
     console.error(e);
     return send(res, 500, { error: 'could not save the banner' });
+  }
+}
+
+/** `of`: the login in /v1/users/:login/avatar; undefined for /v1/me/avatar. Same checks as banners. */
+async function avatar(ctx: Ctx, req: IncomingMessage, res: ServerResponse, of: string | undefined) {
+  const { db, uploadLimiter } = ctx;
+  const me = guard(ctx, req, res);
+  if (!me) return;
+  if (!db) {
+    req.resume();
+    return send(res, 503, { error: 'profile photos need the database' });
+  }
+  try {
+    if (of) {
+      const a = await db.getAvatarOf(of.toLowerCase());
+      const url = a && a.type in MIME ? bannerPath(a.hash, a.type as ImageType, 'avatars') : null;
+      return send(res, 200, { url }, { 'Cache-Control': 'private, no-cache' });
+    }
+    if (req.method === 'GET') return send(res, 405, { error: 'method not allowed' });
+    if (!uploadLimiter.take(me)) {
+      req.resume();
+      return send(res, 429, { error: 'Too many photo changes; try again in an hour.' }, { 'Retry-After': '3600' });
+    }
+    if (req.method === 'DELETE') {
+      req.resume();
+      await db.deleteAvatar(me);
+      return send(res, 200, { url: null });
+    }
+    const raw = await readBody(req, AVATAR_MAX_BYTES);
+    const type = sniff(raw);
+    if (type) {
+      const { width, height } = dimensions(type, raw);
+      if (width && height && Math.max(width, height) / Math.min(width, height) > AVATAR_MAX_RATIO)
+        throw new BannerError(422, `Too narrow: ${width}×${height}. Use a roughly square image.`);
+    }
+    const img = processUpload(raw, { width: AVATAR_MIN_SIDE, height: AVATAR_MIN_SIDE });
+    await db.saveAvatar(me, img.hash, img.type, img.data);
+    return send(res, 200, { url: bannerPath(img.hash, img.type, 'avatars') });
+  } catch (e) {
+    if (e instanceof BannerError) return rejectBody(req, res, e);
+    console.error(e);
+    return send(res, 500, { error: 'could not save the photo' });
   }
 }
 

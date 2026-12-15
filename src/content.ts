@@ -11,6 +11,7 @@ import { V2_ORIGIN, V3_ORIGIN } from './pace/types';
 import { initTheme } from './theme';
 import { pinLogo } from './logo';
 import { mountHero } from './profile/hero';
+import { applyOwnAvatar } from './profile/avatar';
 import { addHomePatronages } from './profile/patronages';
 import { addFinishedProjects } from './profile/projects';
 import { mergeSkillsAndExpertises } from './profile/skills';
@@ -163,6 +164,7 @@ async function build(): Promise<'leaving' | void> {
     if (pane) renderFamilyTree(pane); // no-op if the layout already made it a card
   }
   document.documentElement.classList.remove(HERO_PENDING); // mounted, or not happening: show intra's banner again
+  if (NEEDS_LOGIN) applyOwnAvatar(); // after the hero has read intra's own photo
   if (location.origin === V2_ORIGIN) {
     initNews();
     initEventHash(); // /events/<id>: intra's event modal, our way (Agenda, Logtime, notifications)

@@ -65,6 +65,16 @@ export async function createSchema(sql: postgres.Sql) {
       updated_at timestamptz not null default now()
     )`;
   await sql`create index if not exists banners_hash on banners (hash)`;
+  // One custom profile photo per student (routes/profile.ts), shown instead of intra's; same rules as banners.
+  await sql`
+    create table if not exists avatars (
+      login      text primary key,
+      hash       text not null,
+      type       text not null,
+      data       bytea not null,
+      updated_at timestamptz not null default now()
+    )`;
+  await sql`create index if not exists avatars_hash on avatars (hash)`;
   // Project comments (comments.ts): keyed by 42's project id, found from the page's slug once.
   await sql`
     create table if not exists project_slugs (
