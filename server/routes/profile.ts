@@ -124,7 +124,8 @@ async function bannerPosition(ctx: Ctx, req: IncomingMessage, res: ServerRespons
     let body: { x?: unknown; y?: unknown; zoom?: unknown };
     try {
       body = JSON.parse((await readBody(req, 256)).toString('utf8')) ?? {};
-    } catch {
+    } catch (e) {
+      if (e instanceof BannerError) throw e;
       return send(res, 400, { error: 'expected JSON' });
     }
     const position = parsePosition(body.x, body.y, body.zoom);

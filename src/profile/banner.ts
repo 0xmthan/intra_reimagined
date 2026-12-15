@@ -14,6 +14,7 @@ import {
   type BannerPosition,
   type CustomBanner,
 } from './data';
+import { dataUrl, prepareImage } from './image';
 
 interface Rect {
   left: number;
@@ -37,6 +38,8 @@ interface Options {
 }
 
 const HOST = 'ir-banner-editor';
+// Sharp on wide screens, and any shape stays within the server's 8 megapixels (server/lib/banners.ts).
+const MAX_SIDE = 2880;
 const cssUrl = (u: string) => `url("${u.replace(/["\\\n]/g, '')}")`;
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 const round = (v: number) => Math.round(v * 100) / 100;
@@ -96,9 +99,10 @@ export function openBannerEditor(o: Options) {
   const zoom = $<HTMLInputElement>('.zoom');
   const saveBtn = $<HTMLButtonElement>('[data-act=save]');
 
-  // The frame has the header's shape (within reason: very tall or very thin windows still work).
-  const aspect = o.frame && o.frame.height > 0 ? clamp(o.frame.width / o.frame.height, 1.6, 6) : 16 / 5;
+  // The frame has the header's shape. On phones that's taller than wide: narrower then, so it fits.
+  const aspect = o.frame && o.frame.width > 0 && o.frame.height > 0 ? o.frame.width / o.frame.height : 16 / 5;
   frame.style.aspectRatio = String(aspect);
+  frame.style.width = `min(100%, ${aspect * 46}vh)`;
   // Your photo as a faint circle, where it sits in the header, so you can keep faces clear of it.
   if (o.frame && o.avatar && o.frame.width > 0) {
     const g = $<HTMLElement>('.ghost');
@@ -222,10 +226,12 @@ export function openBannerEditor(o: Options) {
   zoom.addEventListener('input', () => setZoom(Number(zoom.value)));
 
   const input = $<HTMLInputElement>('input[type=file]');
+  let picks = 0; // getting an image ready takes a moment: only the last choice counts
   root.addEventListener('click', (e) => {
     const t = e.target as Element;
     const pick = t.closest<HTMLElement>('[data-pick]')?.dataset.pick;
     if (pick === 'coal') {
+      picks++;
       error('');
       file = o.current ? null : undefined;
       show(null, 'Coalition cover');
@@ -237,23 +243,28 @@ export function openBannerEditor(o: Options) {
     else if (t.closest('[data-act=save]')) void save();
   });
 
-  input.addEventListener('change', () => {
-    const f = input.files?.[0];
+  input.addEventListener('change', async () => {
+    const picked = input.files?.[0];
     input.value = '';
-    if (!f) return;
-    if (!BANNER_TYPES.includes(f.type)) return error('Only PNG, JPG, GIF or WebP images.');
-    if (f.size > BANNER_MAX_BYTES) return error(`Too big (${(f.size / 1024 / 1024).toFixed(1)} MB): up to 10 MB.`);
+    if (!picked) return;
+    if (!BANNER_TYPES.includes(picked.type)) return error('Only PNG, JPG, GIF or WebP images.');
     error('');
-    // A data: URL for the preview (blob: URLs made in a content script don't always load in the page).
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result !== 'string') return;
-      file = f;
-      pos = { ...DEFAULT_BANNER_POSITION };
-      show(reader.result, 'Preview');
-      frame.focus({ preventScroll: true });
-    };
-    reader.readAsDataURL(f);
+    const mine = ++picks;
+    let ready: File;
+    let preview: string;
+    try {
+      ready = await prepareImage(picked, MAX_SIDE);
+      preview = await dataUrl(ready);
+    } catch {
+      if (mine === picks) error("Couldn't read that image. Try another one.");
+      return;
+    }
+    if (mine !== picks) return;
+    if (ready.size > BANNER_MAX_BYTES) return error(`Too big (${(ready.size / 1024 / 1024).toFixed(1)} MB): up to 10 MB.`);
+    file = ready;
+    pos = { ...DEFAULT_BANNER_POSITION };
+    show(preview, 'Preview');
+    frame.focus({ preventScroll: true });
   });
 
   async function save() {
@@ -307,7 +318,7 @@ const CSS = `
 h2 { margin: 0 0 4px; font-size: 20px; font-weight: 600; }
 .sub { margin: 0 0 16px; color: var(--ir-muted); font-size: 14px; }
 .frame {
-  position: relative; border-radius: 12px; overflow: hidden; background: #0d0f14;
+  position: relative; margin: 0 auto; border-radius: 12px; overflow: hidden; background: #0d0f14;
   touch-action: none; user-select: none; -webkit-user-select: none; outline-offset: 3px;
 }
 .frame.movable { cursor: grab; }

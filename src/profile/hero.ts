@@ -231,13 +231,19 @@ export function mountHero() {
     const together = (e.target as Element).closest<HTMLElement>('[data-act="together"]');
     if (together) return void toggleTogether(together);
     if ((e.target as Element).closest('[data-act="banner"]')) {
+      // The header's shape with a custom banner (taller on wide screens), so the crop frame shows
+      // exactly what will be visible, also while the coalition cover is still up.
+      const custom = hero.classList.contains('custom-banner');
+      hero.classList.add('custom-banner');
+      const frame = hero.getBoundingClientRect();
+      const avatar = hero.querySelector('.avatar')?.getBoundingClientRect();
+      hero.classList.toggle('custom-banner', custom);
       return void openBannerEditor({
         current: state.banner ?? null,
         coalCover: state.coal?.cover ?? state.data.cover,
         editHref: state.data.links.edit,
-        // The header's current shape, so the crop frame shows exactly what will be visible.
-        frame: hero.getBoundingClientRect(),
-        avatar: hero.querySelector('.avatar')?.getBoundingClientRect(),
+        frame,
+        avatar,
         onSaved: (banner) => {
           state.banner = banner;
           cacheBanner(state.data.login, banner);
