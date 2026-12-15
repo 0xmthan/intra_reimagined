@@ -20,7 +20,9 @@ export async function campusRoutes(ctx: Ctx, req: IncomingMessage, res: ServerRe
   const em = url.pathname.match(/^\/v1\/events\/(\d{1,9})\/(users|feedbacks)$/);
   if (em) {
     const me = guard(ctx, req, res);
-    if (me) await event(ctx, res, me, Number(em[1]), em[2] as 'users' | 'feedbacks');
+    // ?count=<n>: how many subscribers intra shows, so an outdated list is noticed.
+    const count = url.searchParams.get('count') ?? '';
+    if (me) await event(ctx, res, me, Number(em[1]), em[2] as 'users' | 'feedbacks', /^\d{1,5}$/.test(count) ? Number(count) : undefined);
     return true;
   }
   return false;
@@ -74,12 +76,13 @@ async function milestones({ userPiscines, campusMilestones }: Ctx, res: ServerRe
   }
 }
 
-async function event({ userPiscines, campusEvents, campusCoalitions }: Ctx, res: ServerResponse, me: string, id: number, what: 'users' | 'feedbacks') {
+async function event({ userPiscines, campusEvents, campusCoalitions }: Ctx, res: ServerResponse, me: string, id: number, what: 'users' | 'feedbacks', count?: number) {
   try {
     if (what === 'feedbacks') return send(res, 200, { id, feedbacks: await campusEvents.feedbacks(id) }, { 'Cache-Control': 'private, max-age=300' });
-    const users = await campusEvents.users(id);
+    const users = await campusEvents.users(id, count);
     // Coalitions from the viewer's campus, and others' looked up behind; until all are known (the
     // campus's first load, someone from elsewhere) the answer isn't cached, so the next look gets more.
+    // Nor is a list that still doesn't match intra's count.
     const campusId = (await userPiscines.get(me))?.campusId;
     const found = campusId ? await campusCoalitions.of(campusId, users.map((u) => u.login)) : null;
     const coalitions = found?.coalitions;
@@ -87,7 +90,7 @@ async function event({ userPiscines, campusEvents, campusCoalitions }: Ctx, res:
       res,
       200,
       { id, users: users.map((u) => ({ ...u, coalition: coalitions?.[u.login] ?? null })) },
-      { 'Cache-Control': found?.complete ? 'private, max-age=300' : 'no-store' },
+      { 'Cache-Control': found?.complete && (count === undefined || users.length === count) ? 'private, max-age=300' : 'no-store' },
     );
   } catch (e) {
     if (e instanceof FtApiError && e.status === 404) return send(res, 404, { error: 'unknown event' });

@@ -424,27 +424,36 @@ const eventCoalition = (c: unknown): EventUser['coalition'] => {
     : undefined;
 };
 
-/** Who's subscribed to an event (once per page load; a failed fetch is tried again next time). */
-export function fetchEventUsers(id: number): Promise<EventUser[] | undefined> {
-  let p = eventUsers.get(id);
-  if (!p) {
-    p = (async () => {
-      if (!IR_API) return undefined;
-      const j = await irGet<{ users: unknown }>(`/v1/events/${id}/users`);
-      if (!j || j === 'auth' || !Array.isArray(j.users)) return undefined;
-      return j.users
-        .filter((u): u is Record<string, unknown> => !!u && typeof u.login === 'string' && LOGIN_RE.test(u.login))
-        .map((u) => ({
-          login: u.login as string,
-          name: typeof u.name === 'string' ? u.name : (u.login as string),
-          image: typeof u.image === 'string' && CDN_IMAGE.test(u.image) ? u.image : undefined,
-          coalition: eventCoalition(u.coalition),
-        }));
-    })();
-    p.then((v) => v || eventUsers.delete(id));
-    eventUsers.set(id, p);
-  }
+/**
+ * Who's subscribed to an event (once per page load; a failed fetch is tried again next time).
+ * `count` is how many intra itself says there are: a list of another length is outdated, so it's
+ * fetched again (the count is in the address, so the browser's cached answer isn't used either).
+ */
+export function fetchEventUsers(id: number, count?: number): Promise<EventUser[] | undefined> {
+  const had = eventUsers.get(id);
+  if (had && count === undefined) return had;
+  const p = had
+    ? had.then(async (old) => (old?.length === count ? old : ((await loadEventUsers(id, count)) ?? old)))
+    : loadEventUsers(id, count);
+  eventUsers.set(id, p);
+  void p.then((v) => {
+    if (!v && eventUsers.get(id) === p) eventUsers.delete(id);
+  });
   return p;
+}
+
+async function loadEventUsers(id: number, count?: number): Promise<EventUser[] | undefined> {
+  if (!IR_API) return undefined;
+  const j = await irGet<{ users: unknown }>(`/v1/events/${id}/users${count === undefined ? '' : `?count=${count}`}`);
+  if (!j || j === 'auth' || !Array.isArray(j.users)) return undefined;
+  return j.users
+    .filter((u): u is Record<string, unknown> => !!u && typeof u.login === 'string' && LOGIN_RE.test(u.login))
+    .map((u) => ({
+      login: u.login as string,
+      name: typeof u.name === 'string' ? u.name : (u.login as string),
+      image: typeof u.image === 'string' && CDN_IMAGE.test(u.image) ? u.image : undefined,
+      coalition: eventCoalition(u.coalition),
+    }));
 }
 
 export interface EventFeedback {

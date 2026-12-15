@@ -309,7 +309,8 @@ function subscriberList(e: PanelInfo) {
   scroll.append(grid);
   box.append(head, scroll);
   // Your friends among them get a row of their own, above everyone else (and aren't repeated there).
-  Promise.all([fetchEventUsers(e.id), getFriends().catch(() => undefined)]).then(([users, friends]) => {
+  // Intra's count (0: it showed none) tells whether the list we have is still right.
+  Promise.all([fetchEventUsers(e.id, e.subscribers || undefined), getFriends().catch(() => undefined)]).then(([users, friends]) => {
     grid.classList.remove('loading');
     if (!users) {
       grid.replaceChildren(el('span', 'ir-event-subs-none', "Couldn't load who's subscribed."));

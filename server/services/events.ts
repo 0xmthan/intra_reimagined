@@ -3,7 +3,7 @@
 // recent window (a month back, a year ahead) is fetched again and replaces what was there, so new,
 // changed and deleted events show up without refetching years of old ones.
 // Who's subscribed to one event (/v2/events/:id/users) and their feedback (/v2/events/:id/feedbacks)
-// are fetched on demand and cached briefly.
+// are fetched on demand and cached briefly; subscribers sooner when intra's own count says they changed.
 import type { FtApi } from '../lib/ft-api.ts';
 import { TtlCache } from '../lib/cache.ts';
 
@@ -13,6 +13,7 @@ const REFRESH_MS = 20 * 60_000;
 const DAY = 86_400_000;
 const USERS_TTL_MS = 10 * 60_000;
 const MAX_USER_PAGES = 10; // 1000 subscribers
+const USERS_MIN_AGE_MS = 30_000; // a list that doesn't match intra's count is fetched again at most this often
 
 export interface CampusEvent {
   id: number;
@@ -65,7 +66,7 @@ export class CampusEvents {
   readonly #api: FtApi;
   #memory = new Map<number, { events: Map<number, CampusEvent>; refreshedAt: number }>();
   #inflight = new Map<number, Promise<CampusEvent[]>>();
-  #users = new TtlCache<Promise<EventUser[]>>(500);
+  #users = new TtlCache<{ at: number; list: Promise<EventUser[]> }>(500);
   #feedbacks = new TtlCache<Promise<EventFeedback[]>>(500);
 
   constructor(api: FtApi) {
@@ -109,11 +110,27 @@ export class CampusEvents {
     return p;
   }
 
-  /** Everyone subscribed to an event, in subscription order. Throws FtApiError (404: no such event). */
-  users(eventId: number): Promise<EventUser[]> {
-    let p = this.#users.get(String(eventId));
-    if (!p) {
-      p = (async () => {
+  /**
+   * Everyone subscribed to an event, in subscription order. `count` is how many intra says there are:
+   * a cached list of another length is fetched again. Throws FtApiError (404: no such event).
+   */
+  async users(eventId: number, count?: number): Promise<EventUser[]> {
+    const key = String(eventId);
+    const hit = this.#users.get(key);
+    if (!hit) return this.#loadUsers(eventId);
+    const list = await hit.list;
+    const want = count === undefined ? list.length : Math.min(count, PER_PAGE * MAX_USER_PAGES);
+    if (list.length === want || Date.now() - hit.at < USERS_MIN_AGE_MS) return list;
+    // Someone else may have started the refetch while we waited: share theirs.
+    const now = this.#users.get(key);
+    return now && now !== hit ? now.list : this.#loadUsers(eventId, list);
+  }
+
+  /** Fetches and caches an event's subscribers; `old` is kept if that fails. */
+  #loadUsers(eventId: number, old?: EventUser[]): Promise<EventUser[]> {
+    const key = String(eventId);
+    const list = (async () => {
+      try {
         const out: EventUser[] = [];
         for (let page = 1; page <= MAX_USER_PAGES; page++) {
           const batch = await this.#api.get<{ login: string; displayname?: string; usual_full_name?: string; image?: { versions?: { small?: string | null } } | null }[]>(
@@ -123,11 +140,15 @@ export class CampusEvents {
           if (batch.length < PER_PAGE) break;
         }
         return out;
-      })();
-      p.catch(() => this.#users.delete(String(eventId))); // failures aren't cached
-      this.#users.set(String(eventId), p, USERS_TTL_MS);
-    }
-    return p;
+      } catch (e) {
+        if (!old) throw e;
+        console.error('event users refresh failed', eventId, e);
+        return old;
+      }
+    })();
+    list.catch(() => this.#users.delete(key)); // failures aren't cached
+    this.#users.set(key, { at: Date.now(), list }, USERS_TTL_MS);
+    return list;
   }
 
   /** Everyone's feedback on an event, oldest first. Throws FtApiError (404: no such event). */
