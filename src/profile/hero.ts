@@ -70,6 +70,8 @@ interface State {
   avatar?: string | null;
   /** intra's own photo, kept from before we swap in a custom one (for the editor's "default"). */
   intraPhoto?: string;
+  /** When the custom photo came up (performance.now()): the intra photo fades in and out once after it. */
+  peekAt: number;
   /** Their status bubble above the photo (status.ts); null = none, undefined = not known (yet). */
   status?: ProfileStatus | null;
   /** The status just changed: its bubble pops in on the next paint only, not on every repaint. */
@@ -124,7 +126,7 @@ export function mountHero() {
   // Your coalition's color, for the Coalition accent (42cursus wins over the piscine; see theme.ts).
   if (data.own) rememberCoalitionColor(data.coalition?.color, data.cursus.value);
 
-  const state: State = { data, intraPhoto: data.avatar, avatar: cachedAvatar(data.login) };
+  const state: State = { data, intraPhoto: data.avatar, avatar: cachedAvatar(data.login), peekAt: performance.now() };
   const paint = () => render(hero, state);
   paint();
 
@@ -174,6 +176,7 @@ export function mountHero() {
     cacheAvatar(data.login, avatar);
     if (avatar !== state.avatar) {
       state.avatar = avatar;
+      state.peekAt = performance.now();
       paint();
     }
   });
@@ -260,13 +263,14 @@ export function mountHero() {
         intraPhoto: state.intraPhoto,
         onSaved: (url) => {
           state.avatar = url;
+          state.peekAt = performance.now();
           cacheAvatar(state.data.login, url);
           paint();
         },
       });
     }
     const avatar = (e.target as Element).closest<HTMLImageElement>('img.avatar');
-    if (avatar) return void openAvatar(avatar);
+    if (avatar) return void openAvatar(avatar, state.avatar ? state.intraPhoto : undefined);
     if (!(e.target as Element).closest('[data-act="piscine"]') || !state.piscine) return;
     openPiscineList(state.piscine, { campus: state.data.campus, current: state.data.login });
   });
@@ -316,8 +320,9 @@ function badgeHtml(b: Badge) {
 }
 
 /** Profile picture, big and centered (like Instagram). Click it to zoom in more (and back);
- * click outside it or press Escape to close. Its own layer on <html>, above intra's sidebar. */
-function openAvatar(img: HTMLImageElement) {
+ * click outside it or press Escape to close. Its own layer on <html>, above intra's sidebar.
+ * `old`: the intra photo behind a custom one, small at the top left; clicking it swaps the two. */
+function openAvatar(img: HTMLImageElement, old?: string) {
   if (document.querySelector('ir-avatar-zoom')) return;
   const host = document.createElement('ir-avatar-zoom');
   const root = host.attachShadow({ mode: 'open' });
@@ -327,14 +332,39 @@ function openAvatar(img: HTMLImageElement) {
   zoom.className = 'avatar-zoom';
   zoom.setAttribute('role', 'dialog');
   zoom.setAttribute('aria-label', img.alt);
+  const photos = document.createElement('div');
+  photos.className = 'photos';
   const big = document.createElement('img');
+  big.className = 'big';
   big.src = img.currentSrc || img.src;
   big.alt = img.alt;
   big.addEventListener('click', (e) => {
     e.stopPropagation();
     zoom.classList.toggle('more');
   });
-  zoom.append(big);
+  photos.append(big);
+  if (old) {
+    const swap = document.createElement('button');
+    swap.className = 'swap';
+    const small = document.createElement('img');
+    small.src = old;
+    small.alt = '';
+    swap.append(small);
+    let showsOld = false;
+    const label = () => swap.setAttribute('aria-label', showsOld ? 'Show the custom photo' : 'Show the intra photo');
+    label();
+    swap.addEventListener('click', (e) => {
+      e.stopPropagation();
+      [big.src, small.src] = [small.src, big.src];
+      showsOld = !showsOld;
+      label();
+      photos.classList.remove('swapped');
+      void photos.offsetWidth; // restart the animation
+      photos.classList.add('swapped');
+    });
+    photos.append(swap);
+  }
+  zoom.append(photos);
   const close = () => {
     document.removeEventListener('keydown', onKey, true);
     zoom.classList.add('closing');
@@ -364,20 +394,54 @@ const ZOOM_CSS = `
   cursor: zoom-out;
   animation: zoom-fade 160ms ease-out;
 }
-.avatar-zoom img {
+.photos {
+  position: relative;
   width: min(420px, 82vw, 82vh);
   aspect-ratio: 1;
-  border-radius: 50%;
-  object-fit: cover;
-  background: #1c2030;
-  box-shadow: 0 24px 80px rgba(0, 0, 0, 0.6);
-  cursor: zoom-in;
   transition: width 220ms cubic-bezier(0.2, 0.9, 0.3, 1);
   animation: zoom-pop 200ms cubic-bezier(0.2, 0.9, 0.3, 1.2);
 }
-.avatar-zoom.more img {
+.avatar-zoom.more .photos {
   width: min(760px, 94vw, 94vh);
+}
+.photos img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+  background: #1c2030;
+}
+.big {
+  box-shadow: 0 24px 80px rgba(0, 0, 0, 0.6);
+  cursor: zoom-in;
+}
+.more .big {
   cursor: zoom-out;
+}
+.swap {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 27%;
+  aspect-ratio: 1;
+  padding: 0;
+  border: 4px solid var(--ir-accent, #00babc);
+  border-radius: 50%;
+  background: #1c2030;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.55);
+  cursor: pointer;
+  transition: transform 150ms;
+}
+.swap:hover {
+  transform: scale(1.07);
+}
+.swap:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 2px;
+}
+.swapped img {
+  animation: photo-swap 260ms ease-out;
 }
 .avatar-zoom.closing {
   opacity: 0;
@@ -389,9 +453,14 @@ const ZOOM_CSS = `
 @keyframes zoom-pop {
   from { transform: scale(0.4); opacity: 0; }
 }
+@keyframes photo-swap {
+  from { transform: scale(0.85); opacity: 0; }
+}
 @media (prefers-reduced-motion: reduce) {
   .avatar-zoom,
-  .avatar-zoom img {
+  .photos,
+  .photos img,
+  .swap {
     animation: none;
     transition: none;
   }
@@ -514,7 +583,11 @@ function toggleTogether(button: HTMLElement) {
   pop.showPopover();
 }
 
-function render(hero: HTMLElement, { data: d, goals, goalsLoaded, serverWeeks, logWeeks, pace, coal, piscine, piscineLabel, evals, banner, avatar, intraPhoto, status, statusPop, irUser, irContributor }: State) {
+// The intra photo shows over a custom one for a moment, this long after it came up. A negative delay
+// picks the fade up where it was: every paint makes new elements.
+const PEEK_AFTER_MS = 300;
+
+function render(hero: HTMLElement, { data: d, goals, goalsLoaded, serverWeeks, logWeeks, pace, coal, piscine, piscineLabel, evals, banner, avatar, intraPhoto, peekAt, status, statusPop, irUser, irContributor }: State) {
   // Coalition look for the selected cursus. Until that cursus's data has loaded, keep showing the
   // previous one as a whole (intra's banner may be half-switched), never a mix of the two.
   const c = goalsLoaded
@@ -581,6 +654,7 @@ function render(hero: HTMLElement, { data: d, goals, goalsLoaded, serverWeeks, l
         <div class="avatar-wrap">
           ${d.level ? `<svg class="lvl-ring" viewBox="0 0 100 100"><circle class="bg" cx="50" cy="50" r="47"/><circle class="fg" cx="50" cy="50" r="47" pathLength="100" stroke-dasharray="${d.level.pct} 100"/></svg>` : ''}
           ${avatar || intraPhoto || d.avatar ? `<img class="avatar" src="${esc(avatar || intraPhoto || d.avatar!)}" alt="${esc(d.login)}">` : `<div class="avatar"></div>`}
+          ${avatar && intraPhoto ? `<img class="avatar-old" src="${esc(intraPhoto)}" alt="" style="animation-delay:${Math.round(PEEK_AFTER_MS + peekAt - performance.now())}ms">` : ''}
           ${d.own && NEEDS_LOGIN ? `<button class="photo-btn" data-act="photo" data-tip="Change photo" aria-label="Change photo">${icon('camera')}</button>` : ''}
           ${statusHtml(status, d.own, statusPop)}
           <span class="presence ${d.location.available ? 'on' : ''}" data-tip="${d.location.available ? `At ${esc(d.location.text)}` : 'Not on campus right now'}"></span>

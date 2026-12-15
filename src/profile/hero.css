@@ -159,6 +159,24 @@ select {
   cursor: zoom-in;
 }
 
+/* Over a custom photo: the intra one fades in and back out, once (hero.ts sets the delay). */
+.avatar-old {
+  position: absolute;
+  inset: 9px;
+  width: calc(100% - 18px);
+  height: calc(100% - 18px);
+  border-radius: 50%;
+  object-fit: cover;
+  opacity: 0;
+  pointer-events: none; /* clicks reach the photo underneath */
+  animation: avatar-peek 1.6s ease-in-out;
+}
+@keyframes avatar-peek {
+  20%,
+  80% {
+    opacity: 1;
+  }
+}
 
 .lvl-ring {
   position: absolute;
@@ -1237,7 +1255,8 @@ a.mini-btn {
   .skeleton {
     animation: none;
   }
-  .status.pop {
+  .status.pop,
+  .avatar-old {
     animation: none;
   }
 }
