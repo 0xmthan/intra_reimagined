@@ -5,8 +5,9 @@ interface UpdateApi {
   runtime: {
     requestUpdateCheck(): Promise<unknown>;
     reload(): void;
+    getManifest(): { version: string };
     onStartup: { addListener(cb: () => void): void };
-    onInstalled: { addListener(cb: () => void): void };
+    onInstalled: { addListener(cb: (details: { reason: string; previousVersion?: string }) => void): void };
     onUpdateAvailable: { addListener(cb: () => void): void };
   };
   storage: { local: { set(items: Record<string, unknown>): Promise<void> } };
@@ -34,9 +35,12 @@ api.runtime.onStartup.addListener(() => {
   schedule();
   check();
 });
-api.runtime.onInstalled.addListener(() => {
+api.runtime.onInstalled.addListener(({ reason, previousVersion }) => {
   newSession();
   schedule();
+  // Updated (not a first install, nor a reload of the same version): the next intra page says so (whats-new.ts).
+  const { version } = api.runtime.getManifest();
+  if (reason === 'update' && previousVersion !== version) api.storage.local.set({ updatedTo: version }).catch(() => {});
 });
 api.alarms.onAlarm.addListener((alarm) => alarm.name === ALARM && check());
 

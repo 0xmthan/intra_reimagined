@@ -24,6 +24,7 @@ import { initFamiliesHash } from './profile/families';
 import { renderFamilyTree } from './profile/family';
 import { layoutUserPage } from './profile/user-page';
 import { notifyUpdate } from './update';
+import { showWhatsNew } from './whats-new';
 import { initSearchShortcut, setSidebarTools } from './topbar';
 import { tidySidebar } from './sidebar-links';
 import { isOwnProfilePath, myLogin, rememberLogin, rememberedLogin } from './me';
@@ -131,6 +132,7 @@ async function main() {
     if (!leaving) requestAnimationFrame(reveal); // after the layout above has been applied
   }
   notifyUpdate();
+  if (!leaving) void showWhatsNew();
 }
 
 /** Everything we do to the page once it has parsed; 'leaving' when it redirects instead. */

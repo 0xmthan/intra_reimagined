@@ -37,12 +37,37 @@ function emojiData(): Plugin {
   };
 }
 
+/** `virtual:ir-changelog`: what CHANGELOG.md says about the version being built, for the popup after
+ * an update (src/whats-new.ts). Without the commits link and the "Code" part, which is for developers. */
+function changelog(): Plugin {
+  const id = 'virtual:ir-changelog';
+  return {
+    name: 'ir-changelog',
+    resolveId: (s) => (s === id ? '\0' + id : undefined),
+    load(s) {
+      if (s !== '\0' + id) return;
+      const section = readFileSync('CHANGELOG.md', 'utf8')
+        .split(/^## /m)
+        .find((part) => part.split(/\s/, 1)[0] === pkg.version);
+      if (!section) this.warn(`CHANGELOG.md has no "## ${pkg.version}" section: the update popup won't say what changed.`);
+      const out = (section ?? '')
+        .replace(/^.*\n/, '') // the rest of the version's heading
+        .replace(/^\[All commits\]\(.*\)$/m, '')
+        .split(/^(?=### )/m)
+        .filter((part) => !/^### Code\s/.test(part))
+        .join('')
+        .trim();
+      return `export default ${JSON.stringify(out)};`;
+    },
+  };
+}
+
 // Two self-contained IIFE scripts, built one at a time (lib mode can't make several IIFEs at
 // once): the content script (default) and the background script (IR_ENTRY=background).
 const entry = process.env.IR_ENTRY === 'background' ? 'background' : 'content';
 
 export default defineConfig(({ mode }) => ({
-  plugins: [manifest(), emojiData()],
+  plugins: [manifest(), emojiData(), changelog()],
   build: {
     outDir: 'dist',
     emptyOutDir: false, // the two builds share dist/; `pnpm build` clears it first
