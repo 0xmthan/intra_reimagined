@@ -31,6 +31,8 @@ export interface Ctx {
   limiter: RateLimiter;
   /** per client IP, for the login routes */
   authLimiter: RateLimiter;
+  /** per login: event searches (one per pause in typing, so apart from `limiter`) */
+  searchLimiter: RateLimiter;
   /** per login: banner changes per hour */
   uploadLimiter: RateLimiter;
   /** per login: status changes (set or clear) */
@@ -71,15 +73,15 @@ export function signedInWith(auth: Auth, db: Db | undefined) {
   };
 }
 
-/** The signed-in login under the rate limit; otherwise answers 401 / 429 (leaving any body unread) and returns undefined. */
-export function guard(ctx: Ctx, req: IncomingMessage, res: ServerResponse): string | undefined {
+/** The signed-in login under the rate limit (`limiter` unless another is given); otherwise answers 401 / 429 (leaving any body unread) and returns undefined. */
+export function guard(ctx: Ctx, req: IncomingMessage, res: ServerResponse, limiter = ctx.limiter): string | undefined {
   const me = ctx.signedIn(req);
   if (!me) {
     req.resume();
     send(res, 401, { error: 'login with 42 required' });
     return undefined;
   }
-  if (!ctx.limiter.take(me)) {
+  if (!limiter.take(me)) {
     req.resume();
     send(res, 429, { error: 'too many requests' }, { 'Retry-After': '60' });
     return undefined;

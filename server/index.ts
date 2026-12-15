@@ -8,6 +8,9 @@
 //                                                        evals: [{ project, slug, at, you, team, scaleTeam }] } }
 //   GET /v1/users/:login/logtime      →  { login, sessions: [[startMs, endMs|null], …], syncedAt }: all-time logtime (logtime.ts)
 //   GET /v1/users/:login/events       →  { campusId, events: [{ id, name, kind, location, begin, end, subscribers, max }] }: every event at their campus (events.ts)
+//   GET /v1/events/search?q=<words>   →  { campusId, total, events: [{ …as above, nameHits: [[start, end], …], snippet: { text, hits } | null }] }:
+//                                     the viewer's campus's events, past ones too, by name then description, best 50 first
+//                                     (lib/event-search.ts); 202 { pending: true } while a campus's first load runs
 //   GET /v1/events/:id/users          →  { id, users: [{ login, name, image, coalition: { name, color, piscine? } | null }] }:
 //                                     who's subscribed to an event, with their coalition (coalitions.ts);
 //                                     ?count=<intra's count> refetches a cached list that doesn't match
@@ -119,6 +122,7 @@ const ctx: Ctx = {
   auth,
   limiter: new RateLimiter(60, 60_000),
   authLimiter: new RateLimiter(20, 60_000),
+  searchLimiter: new RateLimiter(120, 60_000),
   uploadLimiter: new RateLimiter(10, 3_600_000),
   statusLimiter: new RateLimiter(30, 600_000),
   imageLimiter: new RateLimiter(300, 60_000),
@@ -133,7 +137,7 @@ const ctx: Ctx = {
   campusMembers: new CampusMembers(api, db),
   userCards: new UserCards(api),
   campusMilestones: new CampusMilestones(api, db),
-  campusEvents: new CampusEvents(api),
+  campusEvents: new CampusEvents(api, db),
   contributors: new Contributors(),
   campusCoalitions: new CampusCoalitions(api, db),
   campusShops,

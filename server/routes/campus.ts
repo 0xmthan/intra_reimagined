@@ -1,5 +1,6 @@
 // Lists for the viewer's campus, and the extension's contributors:
-//   GET /v1/patronages, /v1/shops, /v1/milestones, /v1/contributors, /v1/events/:id/(users|feedbacks)
+//   GET /v1/patronages, /v1/shops, /v1/milestones, /v1/contributors, /v1/events/search,
+//   /v1/events/:id/(users|feedbacks)
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { guard, type Ctx } from '../http/context.ts';
 import { send } from '../http/respond.ts';
@@ -15,6 +16,11 @@ export async function campusRoutes(ctx: Ctx, req: IncomingMessage, res: ServerRe
   if (route) {
     const me = guard(ctx, req, res);
     if (me) await route(ctx, res, me);
+    return true;
+  }
+  if (url.pathname === '/v1/events/search') {
+    const me = guard(ctx, req, res, ctx.searchLimiter);
+    if (me) await eventSearch(ctx, res, me, (url.searchParams.get('q') ?? '').slice(0, 100).trim());
     return true;
   }
   const em = url.pathname.match(/^\/v1\/events\/(\d{1,9})\/(users|feedbacks)$/);
@@ -70,6 +76,21 @@ async function milestones({ userPiscines, campusMilestones }: Ctx, res: ServerRe
       return send(res, 502, { error: '42 API unavailable' }, { 'Retry-After': String(wait), 'Cache-Control': 'no-store' });
     }
     return send(res, 200, { campusId, refreshedAt: new Date(hit.refreshedAt).toISOString(), students: hit.students }, { 'Cache-Control': 'private, max-age=600' });
+  } catch (e) {
+    console.error(e);
+    return send(res, 502, { error: '42 API unavailable' });
+  }
+}
+
+async function eventSearch({ userPiscines, campusEvents }: Ctx, res: ServerResponse, me: string, q: string) {
+  if (!q) return send(res, 400, { error: 'q is missing' });
+  try {
+    const campusId = (await userPiscines.get(me))?.campusId;
+    if (!campusId) return send(res, 404, { error: 'unknown campus' });
+    const found = await campusEvents.search(campusId, q);
+    if (found === 'pending') return send(res, 202, { campusId, pending: true }, { 'Retry-After': '5', 'Cache-Control': 'no-store' });
+    if (found === 'failed') return send(res, 502, { error: '42 API unavailable' }, { 'Cache-Control': 'no-store' });
+    return send(res, 200, { campusId, ...found }, { 'Cache-Control': 'private, max-age=60' });
   } catch (e) {
     console.error(e);
     return send(res, 502, { error: '42 API unavailable' });

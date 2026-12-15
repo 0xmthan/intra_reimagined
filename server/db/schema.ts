@@ -48,6 +48,15 @@ export async function createSchema(sql: postgres.Sql) {
       coalitions   jsonb not null,
       refreshed_at timestamptz not null default now()
     )`;
+  // Every event of each campus, descriptions included (events.ts); full_at: when the whole history
+  // was last fetched, not just the recent ones.
+  await sql`
+    create table if not exists campus_events (
+      campus_id    integer primary key,
+      events       jsonb not null,
+      refreshed_at timestamptz not null,
+      full_at      timestamptz not null
+    )`;
   // Every campus's shop products (products.ts), for the shop window's "Other campuses".
   await sql`
     create table if not exists campus_shops (

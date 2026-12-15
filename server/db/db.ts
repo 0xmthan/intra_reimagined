@@ -3,6 +3,7 @@
 import postgres from 'postgres';
 import { createSchema } from './schema.ts';
 import type { Coalition } from '../services/coalitions.ts';
+import type { StoredEvent } from '../services/events.ts';
 import type { CampusShop } from '../services/products.ts';
 import type { Outstanding } from '../services/outstanding.ts';
 import type { Status } from '../lib/status.ts';
@@ -302,6 +303,20 @@ export class Db {
     await this.#sql`
       insert into campus_coalitions (campus_id, coalitions) values (${campusId}, ${this.#sql.json(coalitions as never)})
       on conflict (campus_id) do update set coalitions = excluded.coalitions, refreshed_at = now()`;
+  }
+
+  async getCampusEvents(campusId: number): Promise<{ events: StoredEvent[]; refreshedAt: Date; fullAt: Date } | undefined> {
+    const [row] = await this.#sql<{ events: StoredEvent[]; refreshedAt: Date; fullAt: Date }[]>`
+      select events, refreshed_at as "refreshedAt", full_at as "fullAt" from campus_events where campus_id = ${campusId}`;
+    return row;
+  }
+
+  async saveCampusEvents(campusId: number, events: StoredEvent[], refreshedAt: Date, fullAt: Date) {
+    await this.#sql`
+      insert into campus_events (campus_id, events, refreshed_at, full_at)
+      values (${campusId}, ${this.#sql.json(events as never)}, ${refreshedAt}, ${fullAt})
+      on conflict (campus_id) do update
+        set events = excluded.events, refreshed_at = excluded.refreshed_at, full_at = excluded.full_at`;
   }
 
   async getCampusShops(): Promise<{ shop: CampusShop; refreshedAt: Date }[]> {
