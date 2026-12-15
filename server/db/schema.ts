@@ -160,6 +160,8 @@ export async function createSchema(sql: postgres.Sql) {
   await sql`alter table ir_users add column if not exists mode text`;
   await sql`alter table ir_users add column if not exists accent text`;
   await sql`alter table ir_users add column if not exists share_theme boolean not null default true`;
+  // Whether important announcements pop up for them.
+  await sql`alter table ir_users add column if not exists announcement_popups boolean not null default true`;
   // Every patronage on 42 (family.ts keeps it in sync and in memory).
   await sql`
     create table if not exists patronages (
@@ -227,5 +229,9 @@ export async function createSchema(sql: postgres.Sql) {
       ends_at     timestamptz not null,
       created_at  timestamptz not null default now()
     )`;
+  // Their button: to an intra event or a link.
+  await sql`alter table announcements add column if not exists event_id integer`;
+  await sql`alter table announcements add column if not exists link text`;
+  await sql`alter table announcements add column if not exists button_text text`;
   await sql`create index if not exists announcements_ends_at on announcements (ends_at)`;
 }

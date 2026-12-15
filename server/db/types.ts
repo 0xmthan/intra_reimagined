@@ -104,6 +104,8 @@ export interface IrUser {
   mode: string | null;
   accent: string | null;
   shareTheme: boolean;
+  /** Important announcements pop up. */
+  announcementPopups: boolean;
 }
 
 /** Where a commenter stood on the project when they wrote (comments.ts). */

@@ -224,7 +224,7 @@ export class Db {
   /** undefined if they never signed in to the extension. */
   async getIrUser(login: string): Promise<IrUser | undefined> {
     const [row] = await this.#sql<IrUser[]>`
-      select hidden, mode, accent, share_theme as "shareTheme" from ir_users where login = ${login}`;
+      select hidden, mode, accent, share_theme as "shareTheme", announcement_popups as "announcementPopups" from ir_users where login = ${login}`;
     return row;
   }
 
@@ -244,6 +244,12 @@ export class Db {
     await this.#sql`
       insert into ir_users (login, hidden) values (${login}, ${hidden})
       on conflict (login) do update set hidden = excluded.hidden, last_seen = now()`;
+  }
+
+  async setAnnouncementPopups(login: string, on: boolean) {
+    await this.#sql`
+      insert into ir_users (login, announcement_popups) values (${login}, ${on})
+      on conflict (login) do update set announcement_popups = excluded.announcement_popups, last_seen = now()`;
   }
 
   async getEvalStats(login: string): Promise<EvalStats | undefined> {
@@ -419,7 +425,7 @@ export class Db {
   #announcements(where: postgres.Fragment, limit: number) {
     return this.#sql<Announcement[]>`
       select a.id::int as id, a.author, a.source, a.source_name as "sourceName", a.title, a.body, a.image, i.type as "imageType",
-        a.important, a.audience, a.campus_id as "campusId", a.logins, a.coalition, a.starts_at as "startsAt", a.ends_at as "endsAt"
+        a.event_id as "eventId", a.link, a.button_text as "buttonText", a.important, a.audience, a.campus_id as "campusId", a.logins, a.coalition, a.starts_at as "startsAt", a.ends_at as "endsAt"
       from announcements a left join announcement_images i on i.hash = a.image
       ${where} order by a.starts_at desc, a.id desc limit ${limit}`;
   }
@@ -436,8 +442,8 @@ export class Db {
 
   async addAnnouncement(author: string, a: AnnouncementInput): Promise<number> {
     const [row] = await this.#sql<{ id: number }[]>`
-      insert into announcements (author, source, source_name, title, body, image, important, audience, campus_id, logins, coalition, starts_at, ends_at)
-      values (${author}, ${a.source}, ${a.sourceName}, ${a.title}, ${a.body}, ${a.image}, ${a.important}, ${a.audience}, ${a.campusId},
+      insert into announcements (author, source, source_name, title, body, image, event_id, link, button_text, important, audience, campus_id, logins, coalition, starts_at, ends_at)
+      values (${author}, ${a.source}, ${a.sourceName}, ${a.title}, ${a.body}, ${a.image}, ${a.eventId}, ${a.link}, ${a.buttonText}, ${a.important}, ${a.audience}, ${a.campusId},
         ${this.#sql.json(a.logins)}, ${a.coalition}, ${a.startsAt}, ${a.endsAt})
       returning id::int as id`;
     return row.id;

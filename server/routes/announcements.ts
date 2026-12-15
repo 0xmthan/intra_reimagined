@@ -1,5 +1,6 @@
 // Our own announcements (lib/announcements.ts), published from the extension's admin panel:
-//   GET    /v1/announcements              →  { admin, announcements }: the ones running now that are for you
+//   GET    /v1/announcements              →  { admin, popups, announcements }: the ones running now that are for you,
+//                                            and whether you want the important ones as popups (PUT /v1/me/ir)
 //   GET    /v1/admin                      →  { campusId, coalitions: [{ name, color, piscine?, members }] | null, announcements }:
 //                                            what the panel needs; coalitions null while they're being loaded
 //   POST   /v1/admin/images               ←  raw image bytes; → { image: <sha256>, url }
@@ -25,6 +26,9 @@ const shown = (a: Announcement) => ({
   title: a.title,
   body: a.body,
   image: a.image && a.imageType ? bannerPath(a.image, a.imageType as ImageType, ANNOUNCEMENT_IMAGE_DIR) : null,
+  eventId: a.eventId,
+  link: a.link,
+  buttonText: a.buttonText,
   important: a.important,
   startsAt: a.startsAt.getTime(),
   endsAt: a.endsAt.getTime(),
@@ -73,14 +77,14 @@ const campusOf = async (ctx: Ctx, login: string) => {
 };
 
 async function mine(ctx: Ctx, db: NonNullable<Ctx['db']>, res: ServerResponse, me: string) {
-  const running = await db.getRunningAnnouncements();
+  const [running, prefs] = await Promise.all([db.getRunningAnnouncements(), db.getIrUser(me)]);
   const campusId = running.some((a) => a.campusId !== null) ? await campusOf(ctx, me) : undefined;
   const coalition =
     campusId !== undefined && running.some((a) => a.audience === 'coalition' && a.campusId === campusId)
       ? (await ctx.campusCoalitions.of(campusId, [me]))?.coalitions[me]?.name
       : undefined;
   const list = running.filter((a) => isFor(a, { login: me, campusId, coalition }));
-  send(res, 200, { admin: ctx.admins.has(me), announcements: list.map(shown) }, { 'Cache-Control': 'private, no-cache' });
+  send(res, 200, { admin: ctx.admins.has(me), popups: prefs?.announcementPopups ?? true, announcements: list.map(shown) }, { 'Cache-Control': 'private, no-cache' });
 }
 
 async function panel(ctx: Ctx, db: NonNullable<Ctx['db']>, req: IncomingMessage, res: ServerResponse, path: string, me: string) {

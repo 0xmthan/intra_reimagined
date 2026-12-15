@@ -2,7 +2,7 @@
 //   GET /v1/users/:login/banner, PUT|DELETE /v1/me/banner  →  { url, position: { x, y, zoom } }: custom banners (lib/banners.ts)
 //   PUT /v1/me/banner/position  →  move/zoom the current banner without uploading it again
 //   GET /v1/users/:login/pins, PUT /v1/me/pins  →  { pins: ["Bonus Hunter 4", …] }: up to 2 pinned achievements
-//   GET /v1/users/:login/ir, PUT /v1/me/ir  →  { user, hidden?, contributor?, theme? }: the badge, and their theme
+//   GET /v1/users/:login/ir, PUT /v1/me/ir  →  { user, hidden?, contributor?, theme?, announcementPopups? }: the badge, their theme, your popup setting
 //   GET /v1/users/:login/avatar, PUT|DELETE /v1/me/avatar  →  { url: "/avatars/<sha256>.<ext>" | null }: custom profile photo
 //   GET /v1/users/:login/status, PUT|DELETE /v1/me/status  →  { status: { emoji, text, expiresAt } | null } (lib/status.ts)
 import type { IncomingMessage, ServerResponse } from 'node:http';
@@ -233,7 +233,7 @@ async function ir(ctx: Ctx, req: IncomingMessage, res: ServerResponse, of: strin
       const contributor = (await contributors.has(login)) || undefined;
       const body =
         login === me
-          ? { user: true, hidden: row?.hidden ?? false, contributor, theme: { ...(theme ?? { mode: 'dark', accent: 'default' }), share: row?.shareTheme ?? true, saved: !!row?.mode || !!row?.accent } }
+          ? { user: true, hidden: row?.hidden ?? false, announcementPopups: row?.announcementPopups ?? true, contributor, theme: { ...(theme ?? { mode: 'dark', accent: 'default' }), share: row?.shareTheme ?? true, saved: !!row?.mode || !!row?.accent } }
           : { user: !!row && !row.hidden, contributor: row && !row.hidden ? contributor : undefined, theme: row?.shareTheme && (row.mode || row.accent) ? theme : undefined };
       return send(res, 200, body, { 'Cache-Control': 'private, max-age=600' });
     }
@@ -247,14 +247,16 @@ async function ir(ctx: Ctx, req: IncomingMessage, res: ServerResponse, of: strin
     } catch {
       return send(res, 400, { error: 'expected JSON' });
     }
-    const b = (body ?? {}) as { hidden?: unknown; mode?: unknown; accent?: unknown; shareTheme?: unknown };
+    const b = (body ?? {}) as { hidden?: unknown; mode?: unknown; accent?: unknown; shareTheme?: unknown; announcementPopups?: unknown };
     if (b.hidden !== undefined && typeof b.hidden !== 'boolean') return send(res, 400, { error: 'hidden: true or false' });
     if (b.mode !== undefined && !MODES.includes(b.mode as string)) return send(res, 400, { error: `mode: ${MODES.join(' or ')}` });
     if (b.accent !== undefined && !ACCENTS.includes(b.accent as string)) return send(res, 400, { error: `accent: ${ACCENTS.join(' or ')}` });
     if (b.shareTheme !== undefined && typeof b.shareTheme !== 'boolean') return send(res, 400, { error: 'shareTheme: true or false' });
-    if (b.hidden === undefined && b.mode === undefined && b.accent === undefined && b.shareTheme === undefined)
+    if (b.announcementPopups !== undefined && typeof b.announcementPopups !== 'boolean') return send(res, 400, { error: 'announcementPopups: true or false' });
+    if (b.hidden === undefined && b.mode === undefined && b.accent === undefined && b.shareTheme === undefined && b.announcementPopups === undefined)
       return send(res, 400, { error: 'nothing to save' });
     if (typeof b.hidden === 'boolean') await db.setIrHidden(me, b.hidden);
+    if (typeof b.announcementPopups === 'boolean') await db.setAnnouncementPopups(me, b.announcementPopups);
     if (b.mode !== undefined || b.accent !== undefined || b.shareTheme !== undefined)
       await db.setIrTheme(me, { mode: b.mode as string | undefined, accent: b.accent as string | undefined, shareTheme: b.shareTheme as boolean | undefined });
     return send(res, 200, { user: true });
