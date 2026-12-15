@@ -27,6 +27,8 @@ export interface Ctx {
   api: FtApi;
   db: Db | undefined;
   auth: Auth;
+  /** ADMIN_LOGINS: they publish announcements and can delete anyone's comment. */
+  admins: ReadonlySet<string>;
   /** per signed-in login: 60 requests / minute */
   limiter: RateLimiter;
   /** per client IP, for the login routes */

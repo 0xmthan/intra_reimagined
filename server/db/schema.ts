@@ -201,4 +201,31 @@ export async function createSchema(sql: postgres.Sql) {
       logins       jsonb not null,
       refreshed_at timestamptz not null default now()
     )`;
+  // Our own announcements and their posters (routes/announcements.ts). campus_id null = every campus.
+  await sql`
+    create table if not exists announcement_images (
+      hash       text primary key,
+      type       text not null,
+      data       bytea not null,
+      created_at timestamptz not null default now()
+    )`;
+  await sql`
+    create table if not exists announcements (
+      id          bigint generated always as identity primary key,
+      author      text not null,
+      source      text not null,
+      source_name text,
+      title       text not null,
+      body        text not null,
+      image       text,
+      important   boolean not null default false,
+      audience    text not null,
+      campus_id   integer,
+      logins      jsonb not null default '[]',
+      coalition   text,
+      starts_at   timestamptz not null,
+      ends_at     timestamptz not null,
+      created_at  timestamptz not null default now()
+    )`;
+  await sql`create index if not exists announcements_ends_at on announcements (ends_at)`;
 }

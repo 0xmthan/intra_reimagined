@@ -10,6 +10,7 @@ import { isProfileWrite, profileRoutes } from '../routes/profile.ts';
 import { friendRoutes, isFriendWrite } from '../routes/friends.ts';
 import { campusRoutes } from '../routes/campus.ts';
 import { userRoutes } from '../routes/users.ts';
+import { announcementRoutes, isAdminWrite } from '../routes/announcements.ts';
 
 export function createHandler(ctx: Ctx, allowedOrigins: string[]) {
   return async (req: IncomingMessage, res: ServerResponse) => {
@@ -24,12 +25,13 @@ export function createHandler(ctx: Ctx, allowedOrigins: string[]) {
       });
       return res.end();
     }
-    // Only the banner, pins, badge, status, friends and comment routes take writes; everything else is read-only.
+    // Only the banner, pins, badge, status, friends, comment and admin routes take writes; everything else is read-only.
     const write = req.method === 'PUT' || req.method === 'DELETE';
     const commentRoute = isCommentRoute(url.pathname);
     if (
       req.method !== 'GET' &&
       !(commentRoute && (write || req.method === 'POST')) &&
+      !isAdminWrite(url.pathname, req.method) &&
       !(write && (isProfileWrite(url.pathname) || isFriendWrite(url.pathname)))
     ) {
       req.resume();
@@ -68,6 +70,7 @@ export function createHandler(ctx: Ctx, allowedOrigins: string[]) {
       return ctx.comments.handle(req, res, url.pathname, me);
     }
 
+    if (await announcementRoutes(ctx, req, res, url)) return;
     if (await profileRoutes(ctx, req, res, url)) return;
     if (await friendRoutes(ctx, req, res, url)) return;
     if (await campusRoutes(ctx, req, res, url)) return;

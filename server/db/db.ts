@@ -8,6 +8,7 @@ import type { CampusShop } from '../services/products.ts';
 import type { Outstanding } from '../services/outstanding.ts';
 import type { Status } from '../lib/status.ts';
 import type { BannerPosition } from '../lib/banners.ts';
+import type { Announcement, AnnouncementInput } from '../lib/announcements.ts';
 import type { EvalStats, IrUser, MilestoneStudent, Patronage, Piscine, PiscineList, ProjectComment, ProjectName, Session, Standing } from './types.ts';
 
 export type * from './types.ts';
@@ -413,6 +414,57 @@ export class Db {
   async getCommentImage(hash: string): Promise<{ type: string; data: Buffer } | undefined> {
     const [row] = await this.#sql<{ type: string; data: Buffer }[]>`select type, data from comment_images where hash = ${hash}`;
     return row;
+  }
+
+  #announcements(where: postgres.Fragment, limit: number) {
+    return this.#sql<Announcement[]>`
+      select a.id::int as id, a.author, a.source, a.source_name as "sourceName", a.title, a.body, a.image, i.type as "imageType",
+        a.important, a.audience, a.campus_id as "campusId", a.logins, a.coalition, a.starts_at as "startsAt", a.ends_at as "endsAt"
+      from announcements a left join announcement_images i on i.hash = a.image
+      ${where} order by a.starts_at desc, a.id desc limit ${limit}`;
+  }
+
+  /** The ones running now, newest first. */
+  async getRunningAnnouncements(): Promise<Announcement[]> {
+    return this.#announcements(this.#sql`where a.starts_at <= now() and a.ends_at > now()`, 200);
+  }
+
+  /** The last ones published, whether they're still to come, running or over. */
+  async getRecentAnnouncements(limit: number): Promise<Announcement[]> {
+    return this.#announcements(this.#sql``, limit);
+  }
+
+  async addAnnouncement(author: string, a: AnnouncementInput): Promise<number> {
+    const [row] = await this.#sql<{ id: number }[]>`
+      insert into announcements (author, source, source_name, title, body, image, important, audience, campus_id, logins, coalition, starts_at, ends_at)
+      values (${author}, ${a.source}, ${a.sourceName}, ${a.title}, ${a.body}, ${a.image}, ${a.important}, ${a.audience}, ${a.campusId},
+        ${this.#sql.json(a.logins)}, ${a.coalition}, ${a.startsAt}, ${a.endsAt})
+      returning id::int as id`;
+    return row.id;
+  }
+
+  async deleteAnnouncement(id: number) {
+    await this.#sql`delete from announcements where id = ${id}`;
+    await this.#dropUnusedPosters();
+  }
+
+  async saveAnnouncementImage(hash: string, type: string, data: Buffer) {
+    await this.#dropUnusedPosters();
+    await this.#sql`
+      insert into announcement_images (hash, type, data) values (${hash}, ${type}, ${data})
+      on conflict (hash) do update set created_at = now()`;
+  }
+
+  async getAnnouncementImage(hash: string): Promise<{ type: string; data: Buffer } | undefined> {
+    const [row] = await this.#sql<{ type: string; data: Buffer }[]>`select type, data from announcement_images where hash = ${hash}`;
+    return row;
+  }
+
+  /** Posters no announcement uses; a day's grace for ones whose form is still open. */
+  async #dropUnusedPosters() {
+    await this.#sql`
+      delete from announcement_images i where i.created_at < now() - interval '1 day'
+        and not exists (select 1 from announcements a where a.image = i.hash)`;
   }
 
   async ping() {

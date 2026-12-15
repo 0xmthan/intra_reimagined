@@ -115,6 +115,20 @@ export class CampusCoalitions {
     return { coalitions, complete };
   }
 
+  /** The campus's coalitions and how many members each has, 42cursus ones first; null while its first load runs. */
+  async list(campusId: number): Promise<(Coalition & { members: number })[] | null> {
+    await this.of(campusId, []); // loads or refreshes it if due
+    const hit = this.#memory.get(campusId);
+    if (!hit) return null;
+    const byName = new Map<string, Coalition & { members: number }>();
+    for (const c of hit.byLogin.values()) {
+      const seen = byName.get(c.name);
+      if (seen) seen.members++;
+      else byName.set(c.name, { ...c, members: 1 });
+    }
+    return [...byName.values()].sort((a, b) => Number(!!a.piscine) - Number(!!b.piscine) || a.name.localeCompare(b.name));
+  }
+
   /** Looks up the queued outsiders one by one (failures aren't remembered: they're asked again next time). */
   async #drain() {
     if (this.#draining) return;

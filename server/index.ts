@@ -45,6 +45,8 @@
 //                                     (last: ms when last logged in on campus)
 //   GET|POST /v1/projects/:slug/comments, PUT|DELETE /v1/comments/:id[/helpful], POST /v1/comment-images,
 //     GET /comment-images/<hash>.<ext>  →  student comments under project pages (comments.ts)
+//   GET /v1/announcements, GET /v1/admin, POST /v1/admin/(images|announcements), DELETE /v1/admin/announcements/:id,
+//     GET /announcement-images/<hash>.<ext>  →  our own announcements and the admin panel (announcements.ts)
 //   GET /install, /updates.json, /xpi/<file>, /chrome/<file>  →  extension installs and updates (releases.ts)
 //   GET /friends                      →  your friends list on the web, for phones (friends-page.ts)
 //
@@ -110,7 +112,7 @@ else console.warn('No DATABASE_URL: data is only cached in memory.');
 const evals = new EvalService(api, db);
 const campusShops = new CampusShops(api, db);
 campusShops.start();
-// ADMIN_LOGINS (comma-separated) can delete anyone's comment; everyone else only their own.
+// ADMIN_LOGINS (comma-separated) get the admin panel (announcements) and can delete anyone's comment.
 const admins = (process.env.ADMIN_LOGINS ?? '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
 // The friends panel's share of 42's 2 requests/s (stats and logtime refreshes): about half, so
 // profiles, events and the rest always have room. Logtime leaves a reserve for seats.
@@ -120,6 +122,7 @@ const ctx: Ctx = {
   api,
   db,
   auth,
+  admins: new Set(admins),
   limiter: new RateLimiter(60, 60_000),
   authLimiter: new RateLimiter(20, 60_000),
   searchLimiter: new RateLimiter(120, 60_000),
