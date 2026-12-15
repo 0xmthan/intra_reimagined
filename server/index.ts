@@ -27,6 +27,8 @@
 //   GET /auth/start, /auth/callback   →  login with 42 (auth.ts); every /v1 route needs its Bearer token
 //   GET /v1/users/:login/banner, PUT|DELETE /v1/me/banner, GET /banners/<hash>.<ext>  →  custom banners (lib/banners.ts)
 //   GET /v1/users/:login/pins, PUT /v1/me/pins  →  { pins: ["Bonus Hunter 4", …] }: up to 2 pinned achievements
+//   GET /v1/users/:login/status, PUT|DELETE /v1/me/status  →  { status: { emoji, text, expiresAt } | null }:
+//                                     a short status shown above their photo (lib/status.ts)
 //   GET /v1/users/:login/ir, PUT /v1/me/ir  →  { user, hidden?, contributor?, theme? }: are they an Intra Reimagined
 //     user (badge; gold if they're a contributor), and their theme (yours always; someone else's only if they share it)
 //   GET /v1/contributors              →  { contributors: [{ github, avatar, commits, intra? }] }: who built the
@@ -116,6 +118,7 @@ const ctx: Ctx = {
   limiter: new RateLimiter(60, 60_000),
   authLimiter: new RateLimiter(20, 60_000),
   uploadLimiter: new RateLimiter(10, 3_600_000),
+  statusLimiter: new RateLimiter(30, 600_000),
   imageLimiter: new RateLimiter(300, 60_000),
   friendsBudget,
   userPiscines: new UserPiscines(api, db),

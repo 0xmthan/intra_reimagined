@@ -116,6 +116,15 @@ export async function createSchema(sql: postgres.Sql) {
       names      jsonb not null,
       updated_at timestamptz not null default now()
     )`;
+  // A short status each student shows above their photo (lib/status.ts); expired rows are ignored.
+  await sql`
+    create table if not exists statuses (
+      login      text primary key,
+      emoji      text,
+      body       text,
+      expires_at timestamptz,
+      updated_at timestamptz not null default now()
+    )`;
   // Students who signed in to the extension (for the "Intra Reimagined" badge); hidden = opted out.
   await sql`
     create table if not exists ir_users (

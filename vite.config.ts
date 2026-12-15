@@ -1,4 +1,5 @@
 import { readFileSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { defineConfig, type Plugin } from 'vite';
 
 const pkg = JSON.parse(readFileSync('package.json', 'utf8')) as { version: string };
@@ -16,12 +17,32 @@ function manifest(): Plugin {
   };
 }
 
+/** `virtual:ir-emoji`: the status editor's emoji list (src/profile/emoji-picker.ts), built from
+ * unicode-emoji-json down to what the picker needs: [group, [[emoji, name, skin tones?], …]][].
+ * Emoji newer than 15.0 are left out: most systems can't draw them yet. */
+function emojiData(): Plugin {
+  const id = 'virtual:ir-emoji';
+  type Group = { name: string; emojis: { emoji: string; name: string; skin_tone_support: boolean; emoji_version: string }[] };
+  return {
+    name: 'ir-emoji',
+    resolveId: (s) => (s === id ? '\0' + id : undefined),
+    load(s) {
+      if (s !== '\0' + id) return;
+      const groups = createRequire(import.meta.url)('unicode-emoji-json/data-by-group.json') as Group[];
+      const out = groups
+        .filter((g) => g.name !== 'Component')
+        .map((g) => [g.name, g.emojis.filter((e) => Number(e.emoji_version) <= 15).map((e) => (e.skin_tone_support ? [e.emoji, e.name, 1] : [e.emoji, e.name]))]);
+      return `export default ${JSON.stringify(out)};`;
+    },
+  };
+}
+
 // Two self-contained IIFE scripts, built one at a time (lib mode can't make several IIFEs at
 // once): the content script (default) and the background script (IR_ENTRY=background).
 const entry = process.env.IR_ENTRY === 'background' ? 'background' : 'content';
 
 export default defineConfig(({ mode }) => ({
-  plugins: [manifest()],
+  plugins: [manifest(), emojiData()],
   build: {
     outDir: 'dist',
     emptyOutDir: false, // the two builds share dist/; `pnpm build` clears it first

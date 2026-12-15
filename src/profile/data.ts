@@ -683,6 +683,54 @@ export async function saveIrHidden(hidden: boolean): Promise<{ error?: string }>
   }
 }
 
+// ---------- profile status (server: /v1/users/:login/status, /v1/me/status) ----------
+
+export interface ProfileStatus {
+  emoji: string | null;
+  text: string | null;
+  /** ms since epoch; null = stays until changed. */
+  expiresAt: number | null;
+}
+export const STATUS_MAX_TEXT = 80; // same as server/lib/status.ts MAX_TEXT
+
+const statusOf = (v: unknown): ProfileStatus | null => {
+  if (!v || typeof v !== 'object') return null;
+  const o = v as Record<string, unknown>;
+  const emoji = typeof o.emoji === 'string' && o.emoji ? o.emoji.slice(0, 32) : null;
+  const text = typeof o.text === 'string' && o.text ? o.text.slice(0, STATUS_MAX_TEXT * 4) : null;
+  const expiresAt = typeof o.expiresAt === 'number' ? o.expiresAt : null;
+  if (!emoji && !text) return null;
+  if (expiresAt !== null && expiresAt <= Date.now()) return null;
+  return { emoji, text, expiresAt };
+};
+
+/** `login`'s status; null = none; undefined = unknown (no server, signed out, offline). */
+export async function fetchStatus(login: string): Promise<ProfileStatus | null | undefined> {
+  if (!IR_API) return undefined;
+  const j = await irGet<{ status: unknown }>(`/v1/users/${encodeURIComponent(login)}/status`, 'no-cache');
+  return j && j !== 'auth' ? statusOf(j.status) : undefined;
+}
+
+/** Sets your status (or clears it with null); returns what the server kept, or an error message. */
+export async function saveStatus(s: ProfileStatus | null): Promise<{ status: ProfileStatus | null } | { error: string }> {
+  const token = await getToken();
+  if (!IR_API || !token) return { error: 'Log in with 42 to set a status.' };
+  try {
+    const res = await fetch(`${IR_API}/v1/me/status`, {
+      method: s ? 'PUT' : 'DELETE',
+      credentials: 'omit',
+      headers: { Authorization: `Bearer ${token}`, ...(s ? { 'Content-Type': 'application/json' } : {}) },
+      body: s ? JSON.stringify(s) : undefined,
+    });
+    const j = (await res.json().catch(() => ({}))) as { status?: unknown; error?: unknown };
+    if (res.status === 401) dropToken();
+    if (!res.ok) return { error: typeof j.error === 'string' ? j.error : `Couldn't save (${res.status}).` };
+    return { status: statusOf(j.status) };
+  } catch {
+    return { error: "Couldn't reach the server. Try again." };
+  }
+}
+
 // ---------- pinned achievements (server: /v1/users/:login/pins, /v1/me/pins) ----------
 
 const pinList = (v: unknown) => (Array.isArray(v) ? v.filter((p): p is string => typeof p === 'string').slice(0, 2) : []);

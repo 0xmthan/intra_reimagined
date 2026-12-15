@@ -2,17 +2,20 @@
 //   GET /v1/users/:login/banner, PUT|DELETE /v1/me/banner  →  custom banners (lib/banners.ts)
 //   GET /v1/users/:login/pins, PUT /v1/me/pins  →  { pins: ["Bonus Hunter 4", …] }: up to 2 pinned achievements
 //   GET /v1/users/:login/ir, PUT /v1/me/ir  →  { user, hidden?, contributor?, theme? }: the badge, and their theme
+//   GET /v1/users/:login/status, PUT|DELETE /v1/me/status  →  { status: { emoji, text, expiresAt } | null } (lib/status.ts)
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { guard, type Ctx } from '../http/context.ts';
 import { send } from '../http/respond.ts';
 import { BannerError, MAX_BYTES, MIME, bannerPath, processUpload, readBody, type ImageType } from '../lib/banners.ts';
+import { StatusError, parseStatus } from '../lib/status.ts';
 
 // Theme choices the extension offers (src/theme.ts MODES / ACCENTS).
 const MODES = ['dark', 'light'];
 const ACCENTS = ['default', 'green', 'coalition'];
 
 /** The paths here that take PUT / DELETE. */
-export const isProfileWrite = (path: string) => path === '/v1/me/banner' || path === '/v1/me/pins' || path === '/v1/me/ir';
+export const isProfileWrite = (path: string) =>
+  path === '/v1/me/banner' || path === '/v1/me/pins' || path === '/v1/me/ir' || path === '/v1/me/status';
 
 export async function profileRoutes(ctx: Ctx, req: IncomingMessage, res: ServerResponse, url: URL): Promise<boolean> {
   const bm = url.pathname.match(/^\/v1\/users\/([a-z0-9-]{1,32})\/banner$/i);
@@ -23,6 +26,11 @@ export async function profileRoutes(ctx: Ctx, req: IncomingMessage, res: ServerR
   const pinsOf = url.pathname.match(/^\/v1\/users\/([a-z0-9-]{1,32})\/pins$/i);
   if (pinsOf || url.pathname === '/v1/me/pins') {
     await pins(ctx, req, res, pinsOf?.[1]);
+    return true;
+  }
+  const statusOf = url.pathname.match(/^\/v1\/users\/([a-z0-9-]{1,32})\/status$/i);
+  if (statusOf || url.pathname === '/v1/me/status') {
+    await status(ctx, req, res, statusOf?.[1]);
     return true;
   }
   const irOf = url.pathname.match(/^\/v1\/users\/([a-z0-9-]{1,32})\/ir$/i);
@@ -155,5 +163,44 @@ async function ir(ctx: Ctx, req: IncomingMessage, res: ServerResponse, of: strin
     if (e instanceof BannerError) return rejectBody(req, res, e);
     console.error(e);
     return send(res, 500, { error: 'could not save' });
+  }
+}
+
+async function status(ctx: Ctx, req: IncomingMessage, res: ServerResponse, of: string | undefined) {
+  const { db, statusLimiter } = ctx;
+  const me = guard(ctx, req, res);
+  if (!me) return;
+  if (!db) {
+    req.resume();
+    return send(res, 503, { error: 'statuses need the database' });
+  }
+  try {
+    // no-cache: a status someone just changed must show right away.
+    if (of) return send(res, 200, { status: (await db.getStatus(of.toLowerCase())) ?? null }, { 'Cache-Control': 'private, no-cache' });
+    if (req.method === 'GET') return send(res, 200, { status: (await db.getStatus(me)) ?? null }, { 'Cache-Control': 'private, no-cache' });
+    if (!statusLimiter.take(me)) {
+      req.resume();
+      return send(res, 429, { error: 'Too many status changes; try again in a few minutes.' }, { 'Retry-After': '600' });
+    }
+    if (req.method === 'DELETE') {
+      req.resume();
+      await db.deleteStatus(me);
+      return send(res, 200, { status: null });
+    }
+    let body: unknown;
+    try {
+      body = JSON.parse((await readBody(req, 1024)).toString('utf8'));
+    } catch (e) {
+      if (e instanceof BannerError) throw e;
+      return send(res, 400, { error: 'expected JSON' });
+    }
+    const s = parseStatus(body);
+    await db.saveStatus(me, s);
+    return send(res, 200, { status: s });
+  } catch (e) {
+    if (e instanceof StatusError) return send(res, 400, { error: e.message });
+    if (e instanceof BannerError) return rejectBody(req, res, e);
+    console.error(e);
+    return send(res, 500, { error: 'could not save the status' });
   }
 }
