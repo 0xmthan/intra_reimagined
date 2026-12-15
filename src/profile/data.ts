@@ -279,6 +279,7 @@ export async function fetchLogtimeWeeks(login: string): Promise<Week[] | undefin
 
 /** Our API server (see server/), set at build time with VITE_IR_API; unset = not used. */
 const IR_API = (import.meta.env.VITE_IR_API as string | undefined)?.replace(/\/+$/, '');
+export const HAS_API = !!IR_API;
 
 /** GET from our server with the login-with-42 token; 'auth' = not signed in (or signed out). */
 async function irGet<T>(path: string, cache: RequestCache = 'default'): Promise<T | 'auth' | undefined> {
@@ -475,24 +476,60 @@ export interface CampusEvent {
   max: number | null; // null = no limit
 }
 
+/** The events in an answer of ours, with the raw object each came from. */
+function campusEvents(list: unknown[]): [CampusEvent, Record<string, unknown>][] {
+  const str = (v: unknown) => (typeof v === 'string' ? v : '');
+  return list
+    .filter((e): e is Record<string, unknown> => !!e && typeof e === 'object' && Number.isInteger((e as CampusEvent).id) && Number.isFinite((e as CampusEvent).begin))
+    .map((e) => [
+      {
+        id: e.id as number,
+        name: str(e.name),
+        kind: str(e.kind),
+        location: str(e.location),
+        begin: e.begin as number,
+        end: Number.isFinite(e.end) ? (e.end as number) : null,
+        subscribers: Number.isInteger(e.subscribers) ? (e.subscribers as number) : 0,
+        max: Number.isInteger(e.max) && (e.max as number) > 0 ? (e.max as number) : null,
+      },
+      e,
+    ]);
+}
+
 /** Every event at `login`'s campus, oldest first; undefined = unknown (no server, signed out). */
 export async function fetchCampusEvents(login: string): Promise<CampusEvent[] | undefined> {
   if (!IR_API) return undefined;
   const j = await irGet<{ events: unknown }>(`/v1/users/${encodeURIComponent(login)}/events`);
   if (!j || j === 'auth' || !Array.isArray(j.events)) return undefined;
-  const str = (v: unknown) => (typeof v === 'string' ? v : '');
-  return j.events
-    .filter((e): e is Record<string, unknown> => !!e && Number.isInteger(e.id) && Number.isFinite(e.begin))
-    .map((e) => ({
-      id: e.id as number,
-      name: str(e.name),
-      kind: str(e.kind),
-      location: str(e.location),
-      begin: e.begin as number,
-      end: Number.isFinite(e.end) ? (e.end as number) : null,
-      subscribers: Number.isInteger(e.subscribers) ? (e.subscribers as number) : 0,
-      max: Number.isInteger(e.max) && (e.max as number) > 0 ? (e.max as number) : null,
-    }));
+  return campusEvents(j.events).map(([e]) => e);
+}
+
+/** [start, end) in a text: what matched, to highlight. */
+export type Span = [number, number];
+export interface EventMatch extends CampusEvent {
+  nameHits: Span[];
+  /** The part of the description that matched, when the name alone didn't. */
+  snippet?: { text: string; hits: Span[] };
+}
+
+const spanList = (v: unknown): Span[] =>
+  Array.isArray(v) ? v.filter((s): s is Span => Array.isArray(s) && Number.isInteger(s[0]) && Number.isInteger(s[1]) && s[0] < s[1]) : [];
+
+/**
+ * Your campus's events (past ones too) matching `q`, best first, and how many there are in all;
+ * 'pending' while the server loads that campus's for the first time; undefined = couldn't ask.
+ */
+export async function searchCampusEvents(q: string): Promise<{ total: number; events: EventMatch[] } | 'pending' | 'auth' | undefined> {
+  if (!IR_API) return undefined;
+  const j = await irGet<{ pending?: unknown; total?: unknown; events?: unknown }>(`/v1/events/search?q=${encodeURIComponent(q)}`);
+  if (!j || j === 'auth') return j;
+  if (j.pending) return 'pending';
+  if (!Array.isArray(j.events)) return undefined;
+  const events = campusEvents(j.events).map(([e, raw]): EventMatch => {
+    const s = raw.snippet as { text?: unknown; hits?: unknown } | null | undefined;
+    return { ...e, nameHits: spanList(raw.nameHits), snippet: s && typeof s.text === 'string' ? { text: s.text, hits: spanList(s.hits) } : undefined };
+  });
+  return { total: Number.isInteger(j.total) ? (j.total as number) : events.length, events };
 }
 
 export interface EventUser {

@@ -4,7 +4,9 @@
 //   - short months ("Nov") and the event's kind as a tag in front of its title
 //   - the whole row (or "See more") opens the event in the same panel as the Logtime calendar's,
 //     with who's subscribed (profile/logtime-events.ts); exams open intra's own popup
+//   - a search field over every event, past ones too (profile/agenda-search.ts)
 // Re-applied whenever intra swaps the list (filters).
+import { addAgendaSearch } from './agenda-search';
 import { openEventPanel } from './logtime-events';
 
 const MONTHS = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december'];
@@ -150,10 +152,14 @@ export function reworkAgenda() {
   if (!box || !list || box.classList.contains('ir-agenda')) return;
   box.classList.add('ir-agenda');
   enhance(list);
+  const clearSearch = addAgendaSearch(box);
   // Filters reload the list (its items, or the whole list): redo it then. Our own day headers
   // don't count as a change, so this settles after one pass.
   new MutationObserver(() => {
     const current = box.querySelector<HTMLElement>('#events-list');
-    if (current?.querySelector('.event-item:not([data-ir-done])')) enhance(current);
+    if (current?.querySelector('.event-item:not([data-ir-done])')) {
+      enhance(current);
+      clearSearch?.(); // a filter was picked: show what it gives
+    }
   }).observe(box, { childList: true, subtree: true });
 }

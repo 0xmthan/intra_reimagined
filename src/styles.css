@@ -1034,7 +1034,7 @@ html body .row.ir-home-grid > [data-ir-card] > .container-inner-item.boxed { bac
 }
 
 /* ---------- home Agenda (profile/agenda.ts): intra's list, restyled ---------- */
-.ir-agenda #events-list { display: flex; flex-direction: column; gap: 6px; padding: 0 !important; }
+.ir-agenda :is(#events-list, .ir-agenda-rows) { display: flex; flex-direction: column; gap: 6px; padding: 0 !important; }
 .ir-agenda .ir-agenda-day {
   margin: 10px 2px 2px;
   font-size: 11px;
@@ -1139,6 +1139,53 @@ html body .row.ir-home-grid > [data-ir-card] > .container-inner-item.boxed { bac
 }
 .ir-agenda .event-overflow > .event-registered { background: rgba(61, 220, 132, 0.14) !important; color: #3ddc84 !important; }
 .ir-agenda .event-overflow > .event-full { background: rgba(255, 107, 107, 0.14) !important; color: #ff7a7a !important; }
+
+/* Search (profile/agenda-search.ts): the field under the title; results replace intra's list. */
+.ir-home-grid > [data-ir-card='agenda'] > .ir-agenda > .ir-agenda-search {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  height: 36px;
+  margin: 0 0 12px;
+  padding: 0 6px 0 12px;
+  overflow: hidden;
+  border: 1px solid rgba(var(--ir-ink), 0.09);
+  border-radius: 10px;
+  background: rgba(var(--ir-ink), 0.04);
+  color: var(--ir-faint);
+  transition: border-color 140ms ease, background-color 140ms ease;
+}
+.ir-home-grid > [data-ir-card='agenda'] > .ir-agenda > .ir-agenda-search:focus-within { border-color: rgba(var(--ir-accent-rgb), 0.6); background: rgba(var(--ir-ink), 0.06); }
+.ir-agenda-search svg { flex: none; width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+/* (Specific enough to win over the themes' input backgrounds, dark.css.) */
+html body .ir-home-grid > [data-ir-card='agenda'] > .ir-agenda > .ir-agenda-search input[type='text'] {
+  flex: 1;
+  min-width: 0;
+  height: 100% !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  outline: 0 !important;
+  background: none !important;
+  box-shadow: none !important;
+  font-size: 14px !important;
+  color: var(--ir-text) !important;
+}
+.ir-agenda-search input::placeholder { color: var(--ir-faint); opacity: 1; }
+.ir-agenda-search button { flex: none; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 7px; background: none; font-size: 11px; line-height: 1; color: var(--ir-muted); cursor: pointer; }
+.ir-agenda-search button:hover { background: rgba(var(--ir-ink), 0.1); color: var(--ir-text); }
+.ir-agenda :is(.ir-agenda-search button, .ir-agenda-results)[hidden] { display: none !important; }
+.ir-agenda-searching > :not(h4, .ir-agenda-search, .ir-agenda-results) { display: none !important; }
+.ir-agenda-results > .ir-agenda-day { margin-bottom: 8px; }
+.ir-agenda .event-item.ir-past { --accent: var(--ir-faint); }
+.ir-agenda .event-item.ir-past > * { opacity: 0.72; }
+.ir-agenda .event-item.ir-past:is(:hover, :focus-visible) > * { opacity: 1; }
+.ir-agenda .ir-agenda-results .event-item:focus-visible { outline: 2px solid var(--ir-accent); outline-offset: -2px; }
+.ir-agenda .ir-date-year { font-size: 10.5px; line-height: 1.3; color: var(--ir-faint); }
+.ir-agenda .ir-agenda-results .event-bottom { display: flex; flex-wrap: wrap; }
+.ir-agenda .ir-agenda-snippet { font-size: 12.5px; line-height: 1.4; color: var(--ir-muted); overflow-wrap: anywhere; }
+.ir-agenda-results mark { padding: 0 1px; border-radius: 3px; background: rgba(var(--ir-accent-rgb), 0.24); color: inherit; }
 
 /* ---------- event / exam popup (intra's #smartModal), in the cards' style ---------- */
 #smartModal:is(.event-modal, .exam-modal) {
