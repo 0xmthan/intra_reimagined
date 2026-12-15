@@ -20,8 +20,10 @@ export class StatusError extends Error {}
 const graphemes = (s: string) => [...new Intl.Segmenter('en', { granularity: 'grapheme' }).segment(s)];
 // Control characters, and the format characters that can reorder or hide text (bidi overrides,
 // isolates, zero-width spaces…). ZWJ (U+200D) and variation selectors stay: emoji need them.
-const UNSAFE = /[\p{Cc}​‌‎‏‪-‮⁠-⁤⁦-⁩﻿]/u;
-const PICTO = /\p{Extended_Pictographic}|\p{Regional_Indicator}/u;
+const UNSAFE = /[\p{Cc}؜​‌‎‏‪-‮⁠-⁤⁦-⁩﻿]/u;
+const PICTO = /\p{Extended_Pictographic}|\p{Regional_Indicator}|^[0-9#*]️?⃣$/u; // the last: keycaps (1️⃣)
+// Characters that draw nothing on their own (fillers, joiners, soft hyphens, the blank braille cell…).
+const INVISIBLE = /[\p{Default_Ignorable_Code_Point}\s\u2800]/gu;
 
 /** Checks and normalizes a PUT /v1/me/status body. Throws StatusError with a message for the user. */
 export function parseStatus(body: unknown, now = Date.now()): Status {
@@ -42,7 +44,7 @@ export function parseStatus(body: unknown, now = Date.now()): Status {
     if (UNSAFE.test(b.text.replace(/[\t\n\r]/g, ' '))) throw new StatusError('text: plain text only');
     const t = b.text.replace(/\s+/g, ' ').trim();
     if (graphemes(t).length > MAX_TEXT) throw new StatusError(`text: up to ${MAX_TEXT} characters`);
-    text = t || null;
+    text = t.replace(INVISIBLE, '') ? t : null; // nothing to see = no text
   }
 
   if (!emoji && !text) throw new StatusError('an emoji or some text');

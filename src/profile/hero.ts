@@ -67,6 +67,8 @@ interface State {
   banner?: string | null;
   /** Their status bubble above the photo (status.ts); null = none, undefined = not known (yet). */
   status?: ProfileStatus | null;
+  /** The status just changed: its bubble pops in on the next paint only, not on every repaint. */
+  statusPop?: boolean;
   /** They use Intra Reimagined (and didn't hide it): shows the badge next to the name. */
   irUser?: boolean;
   /** …and helped build it (contributors.json links their GitHub): the badge turns gold. */
@@ -161,9 +163,11 @@ export function mountHero() {
   let statusTimer: number | undefined;
   const setStatus = (s: ProfileStatus | null) => {
     state.status = s;
+    state.statusPop = true;
     clearTimeout(statusTimer);
     if (s?.expiresAt != null) statusTimer = window.setTimeout(() => setStatus(null), Math.min(2 ** 31 - 1, Math.max(0, s.expiresAt - Date.now())));
     paint();
+    state.statusPop = false;
   };
   fetchStatus(data.login).then((s) => {
     if (s !== undefined) setStatus(s);
@@ -249,17 +253,18 @@ export const IR_MARK_GOLD = IR_MARK.replace('Intra Reimagined user', 'Intra Reim
 /** The bubble above the photo: someone's status, or on your own profile (once we know you have
  * none) a faint "Set a status" one. Text is shown as is but always escaped; the server only
  * accepts plain one-line text. */
-function statusHtml(s: ProfileStatus | null | undefined, own: boolean) {
+function statusHtml(s: ProfileStatus | null | undefined, own: boolean, pop?: boolean) {
+  const cls = `status${pop ? ' pop' : ''}`;
   if (!s) {
     return own && s === null
-      ? `<button class="status empty" data-act="status" data-tip="Set a status">${icon('plus')}<span>Status</span></button>`
+      ? `<button class="${cls} empty" data-act="status" data-tip="Set a status">${icon('plus')}<span>Status</span></button>`
       : '';
   }
   const tip = [s.text ?? '', clearsIn(s.expiresAt) ?? '', own ? 'Click to edit' : ''].filter(Boolean).join('\n');
   const body = `${s.emoji ? `<span class="status-emoji">${esc(s.emoji)}</span>` : ''}${s.text ? `<span class="status-text">${esc(s.text)}</span>` : ''}`;
   return own
-    ? `<button class="status${s.text ? '' : ' only-emoji'}" data-act="status" data-tip="${esc(tip)}">${body}</button>`
-    : `<div class="status${s.text ? '' : ' only-emoji'}"${tip ? ` data-tip="${esc(tip)}"` : ''}>${body}</div>`;
+    ? `<button class="${cls}${s.text ? '' : ' only-emoji'}" data-act="status" data-tip="${esc(tip)}">${body}</button>`
+    : `<div class="${cls}${s.text ? '' : ' only-emoji'}"${tip ? ` data-tip="${esc(tip)}"` : ''}>${body}</div>`;
 }
 
 function badgeHtml(b: Badge) {
@@ -470,7 +475,7 @@ function toggleTogether(button: HTMLElement) {
   pop.showPopover();
 }
 
-function render(hero: HTMLElement, { data: d, goals, goalsLoaded, serverWeeks, logWeeks, pace, coal, piscine, piscineLabel, evals, banner, status, irUser, irContributor }: State) {
+function render(hero: HTMLElement, { data: d, goals, goalsLoaded, serverWeeks, logWeeks, pace, coal, piscine, piscineLabel, evals, banner, status, statusPop, irUser, irContributor }: State) {
   // Coalition look for the selected cursus. Until that cursus's data has loaded, keep showing the
   // previous one as a whole (intra's banner may be half-switched), never a mix of the two.
   const c = goalsLoaded
@@ -530,11 +535,11 @@ function render(hero: HTMLElement, { data: d, goals, goalsLoaded, serverWeeks, l
     <div class="bg"><div class="cover"></div></div>
     <div class="scrim"></div>
     <div class="inner">
-      <section class="identity${status || (d.own && status === null) ? ' has-status' : ''}">
+      <section class="identity${status || (d.own && NEEDS_LOGIN) ? ' has-status' : ''}">
         <div class="avatar-wrap">
           ${d.level ? `<svg class="lvl-ring" viewBox="0 0 100 100"><circle class="bg" cx="50" cy="50" r="47"/><circle class="fg" cx="50" cy="50" r="47" pathLength="100" stroke-dasharray="${d.level.pct} 100"/></svg>` : ''}
           ${d.avatar ? `<img class="avatar" src="${esc(d.avatar)}" alt="${esc(d.login)}">` : `<div class="avatar"></div>`}
-          ${statusHtml(status, d.own)}
+          ${statusHtml(status, d.own, statusPop)}
           <span class="presence ${d.location.available ? 'on' : ''}" data-tip="${d.location.available ? `At ${esc(d.location.text)}` : 'Not on campus right now'}"></span>
           ${d.level ? `<a class="lvl-chip" href="${esc(d.level.href ?? '#')}" data-tip="${d.level.pct}% to level ${d.level.level + 1}">Level <b>${d.level.level}</b> · ${d.level.pct}%</a>` : ''}
         </div>
