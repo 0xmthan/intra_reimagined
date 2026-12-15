@@ -3,8 +3,14 @@
   display: block;
   font-family: futura-pt, Helvetica, sans-serif;
 }
+/* Side margins: in line with the cards below. */
 :host(#ir-news-bar) {
-  margin: 18px 20px 6px;
+  margin: 18px 30px 6px;
+}
+@media (max-width: 767px) {
+  :host(#ir-news-bar) {
+    margin-inline: 8px;
+  }
 }
 
 /* ---------- bar ---------- */

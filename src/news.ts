@@ -161,17 +161,21 @@ async function markAllRead() {
 }
 
 export function initNews() {
-  const list = document.querySelector('.notification-list');
+  if (document.getElementById(BAR_ID)) return;
   // Only the list itself: intra keeps the profile banner (our header) in the same box.
-  const box = list;
-  if (!list || !box || document.getElementById(BAR_ID)) return;
-  const items = readItems(list);
+  const list = document.querySelector('.notification-list');
+  // No announcements: intra leaves the list out. Your home page still gets the bar, for the bell.
+  const banner = location.pathname === '/' ? document.querySelector('.container-item.profile-item') : null;
+  if (!list && !banner) return;
+  const items = list ? readItems(list) : [];
 
-  box.classList.add('ir-news-hidden');
   const host = document.createElement('div');
   host.id = BAR_ID;
   const root = host.attachShadow({ mode: 'open' });
-  box.before(host);
+  if (list) {
+    list.classList.add('ir-news-hidden');
+    list.before(host);
+  } else banner!.append(host);
 
   const seen = readSeen();
   const paint = () => {
@@ -186,9 +190,9 @@ export function initNews() {
          ${fresh.length ? `<b class="count">${fresh.length} new</b><span class="dot-sep">·</span>` : '<span class="label">Announcements</span><span class="dot-sep">·</span>'}
          <span class="titles">${items
            .map((i) => `<span class="t${seen.has(i.id) ? '' : ' fresh'}">${esc(i.title)}</span>`)
-           .join('<span class="dot-sep">·</span>')}</span>
+           .join('<span class="dot-sep">·</span>') || '<span class="t">none rn</span>'}</span>
          ${latest ? `<span class="when">${esc(latest.ago)}</span>` : ''}
-         ${unread ? `<span class="notes" title="${unread} unread notification${unread === 1 ? '' : 's'}">${ICON.bell}${unread}</span>` : ''}
+         ${unread || !items.length ? `<span class="notes" title="${unread || 'No'} unread notification${unread === 1 ? '' : 's'}">${ICON.bell}${unread || ''}</span>` : ''}
          <span class="chev">${ICON.chevron}</span>
        </button>`,
     );
