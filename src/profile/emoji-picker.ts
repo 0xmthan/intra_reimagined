@@ -12,7 +12,7 @@ interface Options {
 const RECENT_KEY = 'intra-reimagined:emoji-recent';
 const TONE_KEY = 'intra-reimagined:emoji-tone';
 const MAX_RECENT = 18;
-const PICTO = /\p{Extended_Pictographic}|\p{Regional_Indicator}/u;
+const PICTO = /\p{Extended_Pictographic}|\p{Regional_Indicator}|^[0-9#*]️?⃣$/u; // the last: keycaps (1️⃣)
 const TONES = ['', '\u{1F3FB}', '\u{1F3FC}', '\u{1F3FD}', '\u{1F3FE}', '\u{1F3FF}'];
 const TONE_SAMPLE = '✋';
 /** One emoji per group for its tab. */
@@ -50,11 +50,14 @@ const isRecent = (v: unknown): v is string[] =>
   Array.isArray(v) && v.length <= MAX_RECENT && v.every((e) => typeof e === 'string' && e.length <= 32 && PICTO.test(e));
 const isTone = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && v >= 0 && v < TONES.length;
 
-/** The emoji in skin tone `t` (0 = default): the modifier goes after the first person in it. */
+/** The emoji in skin tone `t` (0 = default): the modifier goes after each person in it (couples have
+ * two), but not on the handshake that joins two people holding hands. */
 function withTone(e: string, t: number) {
   if (!t) return e;
-  const [first, ...rest] = [...e.replace(/️/g, '')];
-  return first + TONES[t] + rest.join('');
+  const parts = e.split('\u200D');
+  return parts
+    .map((p) => (parts.length > 1 && p === '🤝' ? p : p.replace(/^(\p{Emoji_Modifier_Base})\uFE0F?/u, `$1${TONES[t]}`)))
+    .join('\u200D');
 }
 
 /** Builds the picker inside `host` (a shadow root's element; styles: EMOJI_PICKER_CSS). */

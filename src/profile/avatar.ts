@@ -3,10 +3,11 @@
 //
 // The editor is opened by the camera button on your own profile photo. The server checks and
 // stores the image (server/routes/profile.ts, with the banners' upload rules); here we only
-// pre-check type and size so mistakes get a message before uploading.
+// turn and shrink it (image.ts) and check its type and size before uploading.
 import { setHTML } from '../html';
 import { rememberedLogin } from '../me';
 import { AVATAR_MAX_BYTES, BANNER_TYPES, checkAvatarUrl, saveAvatar } from './data';
+import { dataUrl, prepareImage } from './image';
 
 interface Options {
   /** Current custom photo URL, or null when intra's photo is used. */
@@ -19,6 +20,8 @@ interface Options {
 // Last known custom photo per login, so it shows from the first paint (the URL only; the image
 // itself is cached by the browser, forever, since its name is its hash).
 const CACHE = 'intra-reimagined:avatar:';
+/** Photos are shrunk to this before uploading: plenty for the full-screen view (click on the photo). */
+const MAX_SIDE = 1024;
 
 export function cachedAvatar(login: string): string | null | undefined {
   try {
@@ -46,11 +49,15 @@ export function applyOwnAvatar() {
   const url = me ? cachedAvatar(me) : undefined;
   for (const el of document.querySelectorAll<HTMLElement>('.user-profile-picture')) {
     if (url) {
+      el.dataset.irIntraPhoto ??= el.style.backgroundImage; // intra's own, to go back to
       el.style.setProperty('background-image', `url("${url}")`, 'important');
       el.style.setProperty('background-size', 'cover', 'important');
       el.style.setProperty('background-position', 'center', 'important');
-    } else if (el.style.backgroundImage.includes('/avatars/')) {
-      el.style.removeProperty('background-image'); // went back to intra's photo
+    } else if (el.dataset.irIntraPhoto !== undefined) {
+      el.style.removeProperty('background-size');
+      el.style.removeProperty('background-position');
+      el.style.setProperty('background-image', el.dataset.irIntraPhoto); // without our !important
+      delete el.dataset.irIntraPhoto;
     }
   }
 }
@@ -77,7 +84,7 @@ export function openAvatarEditor(o: Options) {
           </button>
           <button class="choice" data-pick="file">
             <span class="thumb custom"><span class="plus">+</span></span>
-            <span><b>Your own image or GIF</b><small>PNG, JPG, GIF or WebP · up to 5 MB · square looks best</small></span>
+            <span><b>Your own image or GIF</b><small>PNG, JPG, GIF or WebP · square looks best</small></span>
           </button>
         </div>
         <input type="file" accept="${BANNER_TYPES.join(',')}" hidden>
@@ -106,10 +113,12 @@ export function openAvatarEditor(o: Options) {
   show(o.current, o.current ? 'Your photo' : 'Intra photo');
 
   const input = $<HTMLInputElement>('input[type=file]');
+  let picks = 0; // getting a photo ready takes a moment: only the last choice counts
   root.addEventListener('click', (e) => {
     const t = e.target as Element;
     const pick = t.closest<HTMLElement>('[data-pick]')?.dataset.pick;
     if (pick === 'intra') {
+      picks++;
       error('');
       pending = o.current ? { file: null } : undefined;
       show(null, 'Intra photo');
@@ -119,22 +128,27 @@ export function openAvatarEditor(o: Options) {
     else if (t.closest('[data-act=save]')) void save();
   });
 
-  input.addEventListener('change', () => {
-    const file = input.files?.[0];
+  input.addEventListener('change', async () => {
+    const picked = input.files?.[0];
     input.value = '';
-    if (!file) return;
-    if (!BANNER_TYPES.includes(file.type)) return error('Only PNG, JPG, GIF or WebP images.');
-    if (file.size > AVATAR_MAX_BYTES) return error(`Too big (${(file.size / 1024 / 1024).toFixed(1)} MB): up to 5 MB.`);
+    if (!picked) return;
+    if (!BANNER_TYPES.includes(picked.type)) return error('Only PNG, JPG, GIF or WebP images.');
     error('');
-    // A data: URL for the preview (blob: URLs made in a content script don't always load in the page).
-    const reader = new FileReader();
-    reader.onload = () => {
-      const preview = typeof reader.result === 'string' ? reader.result : null;
-      pending = { file };
-      show(preview, 'Preview');
-      $<HTMLButtonElement>('[data-act=save]').disabled = false;
-    };
-    reader.readAsDataURL(file);
+    const mine = ++picks;
+    let file: File;
+    let preview: string;
+    try {
+      file = await prepareImage(picked, MAX_SIDE);
+      preview = await dataUrl(file);
+    } catch {
+      if (mine === picks) error("Couldn't read that image. Try another one.");
+      return;
+    }
+    if (mine !== picks) return;
+    if (file.size > AVATAR_MAX_BYTES) return error(`Too big (${(file.size / 1024 / 1024).toFixed(1)} MB): up to 5 MB.`);
+    pending = { file };
+    show(preview, 'Preview');
+    $<HTMLButtonElement>('[data-act=save]').disabled = false;
   });
 
   async function save() {

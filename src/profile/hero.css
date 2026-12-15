@@ -275,6 +275,8 @@ select {
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
+}
+.status.pop {
   animation: status-in 180ms ease-out;
 }
 .status::before,
@@ -299,9 +301,11 @@ select {
   width: 4px;
   height: 4px;
 }
-/* Room above the photo for the bubble, so it never sits on the face or gets cut off. */
-.identity.has-status {
-  padding-top: 40px;
+/* Room above the photo for the bubble, so it never sits on the face or gets cut off. Always there
+   on your own profile, so the page doesn't move once your status has loaded. */
+.has-status .avatar-wrap,
+.has-status .who {
+  margin-top: 40px; /* not on the row itself: the buttons stay at the top */
 }
 button.status {
   cursor: pointer;
@@ -330,23 +334,15 @@ button.status:hover {
 }
 .status.empty {
   gap: 4px;
-  color: rgba(255, 255, 255, 0.7);
+  color: rgba(255, 255, 255, 0.8);
   border-style: dashed;
-  opacity: 0;
-  transition: opacity 150ms;
+}
+button.status.empty:hover {
+  color: #fff;
 }
 .status.empty svg {
   width: 14px;
   height: 14px;
-}
-.avatar-wrap:hover .status.empty,
-.status.empty:focus-visible {
-  opacity: 1;
-}
-@media (hover: none) {
-  .status.empty {
-    opacity: 0.85;
-  }
 }
 @keyframes status-in {
   from {
@@ -1204,6 +1200,9 @@ a.mini-btn {
     width: 124px;
     height: 124px;
   }
+  .has-status .who {
+    margin-top: 0; /* below the photo here */
+  }
   .name-row,
   .coal-line,
   .chips {
@@ -1238,7 +1237,7 @@ a.mini-btn {
   .skeleton {
     animation: none;
   }
-  .status {
+  .status.pop {
     animation: none;
   }
 }
