@@ -18,9 +18,10 @@
 //
 // On master, CI runs this (with --no-publish) for every extension change (.github/workflows/ci.yml).
 import { execFileSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
-import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { createHash, createHmac, randomUUID } from 'node:crypto';
+import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { isDeepStrictEqual } from 'node:util';
 
 const manual = process.argv.includes('--manual');
 const publish = !process.argv.includes('--no-publish');
@@ -95,27 +96,85 @@ if (manual) {
   process.exit(0);
 }
 
-// 3. Sign as "unlisted" and download the signed .xpi (waits for Mozilla's automated review).
+// 3. Sign as "unlisted" and download the signed .xpi (waits for Mozilla's automated review). web-ext
+// only uploads: its own wait gives up on the first error from AMO, so we wait ourselves. A version AMO
+// already has (an earlier run that failed while waiting) isn't uploaded again, only picked up.
+const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
+const fail = (message) => {
+  writeFileSync('package.json', original);
+  console.error(`\n${message}\nFailed; package.json is back at ${JSON.parse(original).version}.`);
+  process.exit(1);
+};
+const amoAuth = () => {
+  const b64 = (v) => Buffer.from(JSON.stringify(v)).toString('base64url');
+  const now = Math.floor(Date.now() / 1000);
+  const body = `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ iss: process.env.WEB_EXT_API_KEY, jti: randomUUID(), iat: now, exp: now + 60 })}`;
+  return `JWT ${body}.${createHmac('sha256', process.env.WEB_EXT_API_SECRET).update(body).digest('base64url')}`;
+};
+/** GET from AMO, trying again for up to 10 minutes while it's unreachable, busy (429) or failing (5xx). */
+async function amo(url) {
+  for (const until = Date.now() + 10 * 60_000; ; await sleep(10_000)) {
+    let problem;
+    try {
+      const res = await fetch(url, { headers: { Authorization: amoAuth() }, signal: AbortSignal.timeout(60_000) });
+      if (res.status !== 429 && res.status < 500) return { status: res.status, body: Buffer.from(await res.arrayBuffer()) };
+      problem = res.status;
+    } catch (e) {
+      problem = e.message;
+    }
+    if (Date.now() > until) fail(`AMO keeps failing (${problem}). Run the same version again later.`);
+    console.log(`AMO: ${problem}, trying again…`);
+  }
+}
+/** This version on AMO, or undefined if it was never uploaded. */
+async function amoVersion() {
+  const { status, body } = await amo(`https://addons.mozilla.org/api/v5/addons/addon/${encodeURIComponent(ADDON_ID)}/versions/v${version}/`);
+  if (status === 404) return undefined;
+  if (status !== 200) fail(`AMO answered ${status}: ${body.toString('utf8').slice(0, 300)}`);
+  return JSON.parse(body.toString('utf8'));
+}
+
 const tmp = '.release-signed';
 rmSync(tmp, { recursive: true, force: true });
-run('pnpm', [
-  'exec', 'web-ext', 'sign',
-  '-s', 'dist',
-  '-a', tmp,
-  '--channel', 'unlisted',
-  '--upload-source-code', src,
-  '--approval-timeout', String(3 * 3_600_000),
-]);
-signed = true;
-const signedXpi = readdirSync(tmp).find((f) => f.endsWith('.xpi'));
-if (!signedXpi) {
-  console.error('Signed, but no .xpi was downloaded; get it from https://addons.mozilla.org/developers/addons');
-  process.exit(1);
+let onAmo = await amoVersion();
+if (onAmo) console.log(`AMO already has ${version}: not uploading it again.`);
+else {
+  run('pnpm', [
+    'exec', 'web-ext', 'sign',
+    '-s', 'dist',
+    '-a', tmp,
+    '--channel', 'unlisted',
+    '--upload-source-code', src,
+    '--approval-timeout', '0', // only upload
+  ]);
 }
+console.log('Waiting for AMO to sign it…');
+for (const until = Date.now() + 3 * 3_600_000; onAmo?.file?.status !== 'public'; onAmo = await amoVersion()) {
+  if (onAmo?.file?.status === 'disabled') fail(`AMO rejected or disabled ${version}: see https://addons.mozilla.org/developers/addons`);
+  if (Date.now() > until) fail('Not signed after 3 hours. Run the same version again later.');
+  await sleep(10_000);
+}
+const file = await amo(onAmo.file.url);
+if (file.status !== 200) fail(`Could not download the signed .xpi (${file.status}).`);
+if (onAmo.file.hash !== `sha256:${createHash('sha256').update(file.body).digest('hex')}`) fail("The signed .xpi doesn't match AMO's hash.");
 const xpiName = `intra-reimagined-${version}.xpi`;
 const xpi = `release/${xpiName}`;
-copyFileSync(`${tmp}/${signedXpi}`, xpi);
+writeFileSync(xpi, file.body);
+// It must be this build: an earlier upload of the same version may hold older code. AMO adds its
+// signature (META-INF) and writes the manifest out again, so that one is compared by content.
 rmSync(tmp, { recursive: true, force: true });
+run('unzip', ['-q', xpi, '-d', tmp]);
+const manifest = (dir) => JSON.parse(readFileSync(`${dir}/manifest.json`, 'utf8'));
+try {
+  // The two dotfiles are web-ext's own notes, left in dist by an upload.
+  const skip = ['META-INF', 'manifest.json', '.web-extension-id', '.amo-upload-uuid'].flatMap((f) => ['-x', f]);
+  execFileSync('diff', ['-rq', ...skip, 'dist', tmp], { stdio: 'inherit' });
+  if (!isDeepStrictEqual(manifest('dist'), manifest(tmp))) throw new Error('manifest');
+} catch {
+  fail(`AMO already has a ${version} with different code. Release a higher version.`);
+}
+rmSync(tmp, { recursive: true, force: true });
+signed = true;
 
 // 4. updates.json: start from what the server publishes (so no version is ever dropped), add this one.
 let updates = { addons: { [ADDON_ID]: { updates: [] } } };
