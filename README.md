@@ -1,39 +1,112 @@
-# Intra Reimagined
+<h1 align="center">
+  <img src="public/icon.svg" alt="" width="64" height="64" align="center" />
+  &nbsp;Intra Reimagined
+</h1>
 
-Firefox extension (desktop and Android) that reworks the 42 intra.
+<p align="center">
+  <strong>The 42 intra, redesigned.</strong>
+</p>
 
-## Build
+<p align="center">
+  A browser extension that gives the intra a new look and adds what it's missing.<br />
+  For Chrome and Firefox.
+</p>
 
-Requires Node 22+ and pnpm.
+<p align="center">
+  <a href="https://github.com/0xmthan/intra_reimagined/actions/workflows/ci.yml"><img src="https://github.com/0xmthan/intra_reimagined/actions/workflows/ci.yml/badge.svg?branch=master" alt="CI status" /></a>
+  <a href="CHANGELOG.md"><img src="https://img.shields.io/github/package-json/v/0xmthan/intra_reimagined?label=version&amp;color=00babc" alt="Version" /></a>
+  <a href="https://intra.mthan.dev/install"><img src="https://img.shields.io/badge/Chrome-install-00babc?logo=googlechrome&amp;logoColor=white" alt="Install for Chrome" /></a>
+  <a href="https://intra.mthan.dev/install"><img src="https://img.shields.io/badge/Firefox-install-00babc?logo=firefoxbrowser&amp;logoColor=white" alt="Install for Firefox" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/0xmthan/intra_reimagined?color=00babc" alt="MIT license" /></a>
+</p>
+
+<p align="center">
+  <a href="https://intra.mthan.dev/install">Install</a>
+  &nbsp;·&nbsp;
+  <a href="CHANGELOG.md">What's new</a>
+  &nbsp;·&nbsp;
+  <a href="https://github.com/0xmthan/intra_reimagined/issues">Report a bug</a>
+  &nbsp;·&nbsp;
+  <a href="CONTRIBUTING.md">Contribute</a>
+</p>
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/home-light.webp" />
+    <img src="docs/screenshots/home-dark.webp" alt="The redesigned home page, with strips showing it in dark and light mode with teal and green accents" />
+  </picture>
+</p>
+
+## Profile
+
+A new header puts your level, coalition, attendance, evaluations, next deadline and milestone timeline in one place. Add your own banner, photo and status, and everyone using the extension sees them. Pick dark or light mode, with an accent color that can follow your coalition.
+
+## A home page worth opening
+
+<img src="docs/screenshots/agenda.webp" align="right" width="38%" alt="Searching every campus event in the Agenda" />
+
+- **Agenda:** search every event at your campus, even past ones, and see who's subscribed and what people thought of it.
+- **Logtime:** your hours since day one, with streaks, a heatmap and a calendar that shows campus events.
+- **Projects:** your marks with retries and outstanding stars, and what to do next.
+- **And more:** pinned achievements, and your patronage family tree.
+
+<br clear="all" />
+
+## Patronage families
+
+<img src="docs/screenshots/patronages.webp" align="left" width="36%" alt="A patronage family tree, with other students hidden" />
+
+Your patron, the others they took on, and your own patronees, drawn as a **family tree** on your home page and on everyone's profile.
+
+Follow the branches to see where the family goes on, or open **All families** to see every family at your campus and find someone in it.
+
+<br clear="all" />
+
+## Your whole campus
+
+<img src="docs/screenshots/milestones.webp" align="right" width="52%" alt="The Milestones window, with a campus's students on one ring per milestone, photos blurred" />
+
+**Milestones** shows where everyone at your campus is in the Common Core.
+
+**Friends** is a private list with everyone's seat, level, logtime and deadline.
+
+**Clusters, shop and slots** open in windows over the page, so you never lose your place.
+
+<br clear="all" />
+
+## Everywhere else
+
+Search students, projects and pages with <kbd>⌘K</kbd> or <kbd>Ctrl+K</kbd>, read tips from other students under project pages, and enjoy small fixes to the evaluation form, the correction point history and more.
+
+## Install
+
+Open **[intra.mthan.dev/install](https://intra.mthan.dev/install)** in the browser you want to use it in, then log in with 42 on the intra.
+
+| Browser | How it installs | Updates |
+| --- | --- | --- |
+| **Firefox**, Zen, Floorp, LibreWolf | One click | By itself |
+| **Chrome**, Brave, Edge, Arc, Vivaldi | Download a zip and load it; the page shows you how | By hand; the extension tells you when there's a new version |
+
+It works on the classic intra (`profile.intra.42.fr`), not on the new profile v3.
+
+## Your data
+
+- You log in on 42's own page, so the extension never sees your password.
+- Our server keeps what you add, like your friends list, comments, status, photo, banner and theme. Some 42 data is cached to keep things fast.
+- Only you can see your friends list, and adding someone doesn't notify them.
+- All the code is in this repo, including the server.
+
+## Development
 
 ```sh
 pnpm install
-pnpm build        # outputs the extension to dist/
+pnpm build    # builds the extension to dist/
 ```
 
-`dist/` is exactly what gets submitted to addons.mozilla.org.
+The extension is in `src/`, written in TypeScript without a framework. The server is in `server/`: Node and Postgres, between the extension and the 42 API, so the app's secret never ends up in the extension. Its endpoints are listed at the top of [`server/index.ts`](server/index.ts).
 
-## Release
+[CONTRIBUTING.md](CONTRIBUTING.md) explains how to run both, and how to send a pull request.
 
-```sh
-cp .env.release.example .env.release   # add your AMO API key/secret
-pnpm release                           # bump patch, build, submit to AMO with source
-```
+## License
 
-## API server (optional)
-
-`server/` is a small dependency-free Node server (TypeScript, run directly by Node 23.6+) that
-talks to the 42 API with the app's own credentials, so the extension never holds a secret.
-
-```sh
-cp server/.env.example server/.env   # add FT_UID / FT_SECRET from a 42 API app
-pnpm server                          # http://127.0.0.1:8787
-```
-
-| Endpoint | Returns |
-| --- | --- |
-| `GET /v1/users/:login/piscine` | `{ login, month, year }` from 42's `pool_month` / `pool_year` |
-| `GET /health` | `{ ok: true }` |
-
-The extension uses it when built with `VITE_IR_API=https://your-server pnpm build`; without it,
-features fall back to what the intra page itself provides.
+[MIT](LICENSE). This is a student project.
