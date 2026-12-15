@@ -310,32 +310,81 @@ const bannerUrl = (path: unknown) => (typeof path === 'string' && BANNER_PATH.te
 export const checkBannerUrl = (url: unknown) =>
   typeof url === 'string' && IR_API && url.startsWith(IR_API) ? bannerUrl(url.slice(IR_API.length)) : null;
 
-/** Someone's custom banner image URL; null = none (use the coalition cover); undefined = unknown. */
-export async function fetchBanner(login: string): Promise<string | null | undefined> {
+/** Where a banner sits in the header (server/lib/banners.ts): the image point at (x%, y%) stays at
+ *  the header's (x%, y%), and zoom scales it over "cover" (1 = just covers). */
+export interface BannerPosition {
+  x: number;
+  y: number;
+  zoom: number;
+}
+export const DEFAULT_BANNER_POSITION: BannerPosition = { x: 50, y: 50, zoom: 1 };
+export const BANNER_MAX_ZOOM = 4;
+
+/** A position from the server or a cache, or undefined if it isn't a valid one. */
+export function checkBannerPosition(p: unknown): BannerPosition | undefined {
+  if (!p || typeof p !== 'object') return undefined;
+  const { x, y, zoom } = p as Record<string, unknown>;
+  const ok = (v: unknown, lo: number, hi: number): v is number => typeof v === 'number' && Number.isFinite(v) && v >= lo && v <= hi;
+  return ok(x, 0, 100) && ok(y, 0, 100) && ok(zoom, 1, BANNER_MAX_ZOOM) ? { x, y, zoom } : undefined;
+}
+
+export interface CustomBanner {
+  url: string;
+  position: BannerPosition;
+}
+
+/** Someone's custom banner; null = none (use the coalition cover); undefined = unknown. */
+export async function fetchBanner(login: string): Promise<CustomBanner | null | undefined> {
   if (!IR_API) return undefined;
   // no-cache: a banner someone just changed must show right away (the image is cached by hash).
-  const j = await irGet<{ url: unknown }>(`/v1/users/${encodeURIComponent(login)}/banner`, 'no-cache');
-  return j && j !== 'auth' ? bannerUrl(j.url) : undefined;
+  const j = await irGet<{ url: unknown; position?: unknown }>(`/v1/users/${encodeURIComponent(login)}/banner`, 'no-cache');
+  if (!j || j === 'auth') return undefined;
+  const url = bannerUrl(j.url);
+  return url ? { url, position: checkBannerPosition(j.position) ?? DEFAULT_BANNER_POSITION } : null;
 }
 
 export const BANNER_TYPES = ['image/png', 'image/jpeg', 'image/gif', 'image/webp'];
 export const BANNER_MAX_BYTES = 10 * 1024 * 1024; // same as server/banners.ts MAX_BYTES
 
-/** Upload a new banner (or `null` to go back to the coalition cover). Returns the new URL or an error. */
-export async function saveBanner(file: File | null): Promise<{ url: string | null } | { error: string }> {
+const authFetch = async (path: string, init: RequestInit & { headers?: Record<string, string> }) => {
   const token = await getToken();
-  if (!IR_API || !token) return { error: 'Log in with 42 first.' };
+  if (!IR_API || !token) return 'login' as const;
+  const res = await fetch(`${IR_API}${path}`, { ...init, credentials: 'omit', headers: { Authorization: `Bearer ${token}`, ...init.headers } });
+  const j = (await res.json().catch(() => ({}))) as Record<string, unknown>;
+  if (res.status === 401) dropToken();
+  return { res, j };
+};
+const failed = (res: Response, j: Record<string, unknown>) => ({ error: typeof j.error === 'string' ? j.error : `Couldn't save (${res.status}).` });
+
+/** Upload a new banner placed at `position` (or `null` to go back to the coalition cover). */
+export async function saveBanner(file: File | null, position = DEFAULT_BANNER_POSITION): Promise<{ banner: CustomBanner | null } | { error: string }> {
   try {
-    const res = await fetch(`${IR_API}/v1/me/banner`, {
+    const q = new URLSearchParams({ x: String(position.x), y: String(position.y), zoom: String(position.zoom) });
+    const r = await authFetch(file ? `/v1/me/banner?${q}` : '/v1/me/banner', {
       method: file ? 'PUT' : 'DELETE',
-      credentials: 'omit',
-      headers: { Authorization: `Bearer ${token}`, ...(file ? { 'Content-Type': file.type || 'application/octet-stream' } : {}) },
+      headers: file ? { 'Content-Type': file.type || 'application/octet-stream' } : {},
       body: file ?? undefined,
     });
-    const j = (await res.json().catch(() => ({}))) as { url?: unknown; error?: unknown };
-    if (res.status === 401) dropToken();
-    if (!res.ok) return { error: typeof j.error === 'string' ? j.error : `Couldn't save (${res.status}).` };
-    return { url: bannerUrl(j.url) };
+    if (r === 'login') return { error: 'Log in with 42 first.' };
+    if (!r.res.ok) return failed(r.res, r.j);
+    const url = bannerUrl(r.j.url);
+    return { banner: url ? { url, position: checkBannerPosition(r.j.position) ?? position } : null };
+  } catch {
+    return { error: "Couldn't reach the server. Try again." };
+  }
+}
+
+/** Move/zoom the current banner without uploading it again. */
+export async function saveBannerPosition(position: BannerPosition): Promise<{ position: BannerPosition } | { error: string }> {
+  try {
+    const r = await authFetch('/v1/me/banner/position', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(position),
+    });
+    if (r === 'login') return { error: 'Log in with 42 first.' };
+    if (!r.res.ok) return failed(r.res, r.j);
+    return { position: checkBannerPosition(r.j.position) ?? position };
   } catch {
     return { error: "Couldn't reach the server. Try again." };
   }

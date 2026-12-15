@@ -6,6 +6,7 @@ import type { Coalition } from '../services/coalitions.ts';
 import type { CampusShop } from '../services/products.ts';
 import type { Outstanding } from '../services/outstanding.ts';
 import type { Status } from '../lib/status.ts';
+import type { BannerPosition } from '../lib/banners.ts';
 import type { EvalStats, IrUser, MilestoneStudent, Patronage, Piscine, PiscineList, ProjectComment, ProjectName, Session, Standing } from './types.ts';
 
 export type * from './types.ts';
@@ -115,8 +116,9 @@ export class Db {
     });
   }
 
-  async getBannerOf(login: string): Promise<{ hash: string; type: string } | undefined> {
-    const [row] = await this.#sql<{ hash: string; type: string }[]>`select hash, type from banners where login = ${login}`;
+  async getBannerOf(login: string): Promise<({ hash: string; type: string } & BannerPosition) | undefined> {
+    const [row] = await this.#sql<({ hash: string; type: string } & BannerPosition)[]>`
+      select hash, type, pos_x as x, pos_y as y, zoom from banners where login = ${login}`;
     return row;
   }
 
@@ -125,10 +127,18 @@ export class Db {
     return row;
   }
 
-  async saveBanner(login: string, hash: string, type: string, data: Buffer) {
+  async saveBanner(login: string, hash: string, type: string, data: Buffer, pos: BannerPosition) {
     await this.#sql`
-      insert into banners (login, hash, type, data) values (${login}, ${hash}, ${type}, ${data})
-      on conflict (login) do update set hash = excluded.hash, type = excluded.type, data = excluded.data, updated_at = now()`;
+      insert into banners (login, hash, type, data, pos_x, pos_y, zoom) values (${login}, ${hash}, ${type}, ${data}, ${pos.x}, ${pos.y}, ${pos.zoom})
+      on conflict (login) do update set hash = excluded.hash, type = excluded.type, data = excluded.data,
+        pos_x = excluded.pos_x, pos_y = excluded.pos_y, zoom = excluded.zoom, updated_at = now()`;
+  }
+
+  /** Moves the current banner; false when there is none. */
+  async moveBanner(login: string, pos: BannerPosition): Promise<boolean> {
+    const rows = await this.#sql`
+      update banners set pos_x = ${pos.x}, pos_y = ${pos.y}, zoom = ${pos.zoom}, updated_at = now() where login = ${login} returning 1`;
+    return rows.length > 0;
   }
 
   async deleteBanner(login: string) {

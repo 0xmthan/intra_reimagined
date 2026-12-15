@@ -57,6 +57,19 @@ select {
   transform: scale(1.04);
 }
 
+/* A custom banner sits where its owner put it (banner editor): the image point at --cover-pos stays
+   at that point of the header, zoomed around it, so the crop holds at any header width. Same math
+   as the editor's frame (src/profile/banner.ts). */
+.hero.custom-banner .bg {
+  overflow: hidden;
+}
+.hero.custom-banner .bg .cover {
+  inset: 0;
+  background-position: var(--cover-pos, 50% 50%);
+  transform: scale(var(--cover-zoom, 1));
+  transform-origin: var(--cover-pos, 50% 50%);
+}
+
 .scrim {
   position: absolute;
   inset: 0;

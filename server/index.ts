@@ -26,6 +26,7 @@
 //   GET /health                       →  { ok: true }
 //   GET /auth/start, /auth/callback   →  login with 42 (auth.ts); every /v1 route needs its Bearer token
 //   GET /v1/users/:login/banner, PUT|DELETE /v1/me/banner, GET /banners/<hash>.<ext>  →  custom banners (lib/banners.ts)
+//   PUT /v1/me/banner/position  →  { x, y, zoom }: where the banner sits in the header (Twitter-style crop)
 //   GET /v1/users/:login/avatar, PUT|DELETE /v1/me/avatar, GET /avatars/<hash>.<ext>  →  custom profile photos
 //   GET /v1/users/:login/pins, PUT /v1/me/pins  →  { pins: ["Bonus Hunter 4", …] }: up to 2 pinned achievements
 //   GET /v1/users/:login/status, PUT|DELETE /v1/me/status  →  { status: { emoji, text, expiresAt } | null }:

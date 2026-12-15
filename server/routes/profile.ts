@@ -1,5 +1,6 @@
 // What students add to their profile:
-//   GET /v1/users/:login/banner, PUT|DELETE /v1/me/banner  →  custom banners (lib/banners.ts)
+//   GET /v1/users/:login/banner, PUT|DELETE /v1/me/banner  →  { url, position: { x, y, zoom } }: custom banners (lib/banners.ts)
+//   PUT /v1/me/banner/position  →  move/zoom the current banner without uploading it again
 //   GET /v1/users/:login/pins, PUT /v1/me/pins  →  { pins: ["Bonus Hunter 4", …] }: up to 2 pinned achievements
 //   GET /v1/users/:login/ir, PUT /v1/me/ir  →  { user, hidden?, contributor?, theme? }: the badge, and their theme
 //   GET /v1/users/:login/avatar, PUT|DELETE /v1/me/avatar  →  { url: "/avatars/<sha256>.<ext>" | null }: custom profile photo
@@ -7,7 +8,7 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { guard, type Ctx } from '../http/context.ts';
 import { send } from '../http/respond.ts';
-import { BannerError, MAX_BYTES, MIME, bannerPath, dimensions, processUpload, readBody, sniff, type ImageType } from '../lib/banners.ts';
+import { BannerError, DEFAULT_POSITION, MAX_BYTES, MIME, bannerPath, dimensions, parsePosition, processUpload, readBody, sniff, type ImageType } from '../lib/banners.ts';
 import { StatusError, parseStatus } from '../lib/status.ts';
 
 // Profile photos: smaller files than banners, and roughly square (they're shown in a circle).
@@ -21,12 +22,16 @@ const ACCENTS = ['default', 'green', 'coalition'];
 
 /** The paths here that take PUT / DELETE. */
 export const isProfileWrite = (path: string) =>
-  path === '/v1/me/banner' || path === '/v1/me/avatar' || path === '/v1/me/pins' || path === '/v1/me/ir' || path === '/v1/me/status';
+  path === '/v1/me/banner' || path === '/v1/me/banner/position' || path === '/v1/me/avatar' || path === '/v1/me/pins' || path === '/v1/me/ir' || path === '/v1/me/status';
 
 export async function profileRoutes(ctx: Ctx, req: IncomingMessage, res: ServerResponse, url: URL): Promise<boolean> {
   const bm = url.pathname.match(/^\/v1\/users\/([a-z0-9-]{1,32})\/banner$/i);
   if (bm || url.pathname === '/v1/me/banner') {
-    await banner(ctx, req, res, bm?.[1]);
+    await banner(ctx, req, res, url, bm?.[1]);
+    return true;
+  }
+  if (url.pathname === '/v1/me/banner/position') {
+    await bannerPosition(ctx, req, res);
     return true;
   }
   const am = url.pathname.match(/^\/v1\/users\/([a-z0-9-]{1,32})\/avatar$/i);
@@ -59,7 +64,7 @@ function rejectBody(req: IncomingMessage, res: ServerResponse, e: BannerError) {
 }
 
 /** `of`: the login in /v1/users/:login/banner; undefined for /v1/me/banner. */
-async function banner(ctx: Ctx, req: IncomingMessage, res: ServerResponse, of: string | undefined) {
+async function banner(ctx: Ctx, req: IncomingMessage, res: ServerResponse, url: URL, of: string | undefined) {
   const { db, uploadLimiter } = ctx;
   const me = guard(ctx, req, res);
   if (!me) return;
@@ -70,9 +75,10 @@ async function banner(ctx: Ctx, req: IncomingMessage, res: ServerResponse, of: s
   try {
     if (of) {
       const b = await db.getBannerOf(of.toLowerCase());
-      const url = b && b.type in MIME ? bannerPath(b.hash, b.type as ImageType) : null;
+      const path = b && b.type in MIME ? bannerPath(b.hash, b.type as ImageType) : null;
+      const position = b && path ? (parsePosition(b.x, b.y, b.zoom) ?? DEFAULT_POSITION) : null;
       // no-cache: a changed banner must show right away (the image itself is cached forever by hash).
-      return send(res, 200, { url }, { 'Cache-Control': 'private, no-cache' });
+      return send(res, 200, { url: path, position }, { 'Cache-Control': 'private, no-cache' });
     }
     if (req.method === 'GET') return send(res, 405, { error: 'method not allowed' });
     if (!uploadLimiter.take(me)) {
@@ -83,13 +89,53 @@ async function banner(ctx: Ctx, req: IncomingMessage, res: ServerResponse, of: s
       await db.deleteBanner(me);
       return send(res, 200, { url: null });
     }
+    // Optional ?x=&y=&zoom= with the upload: where it sits in the header (centered otherwise).
+    const q = url.searchParams;
+    const position = q.has('x') ? parsePosition(q.get('x'), q.get('y'), q.get('zoom')) : DEFAULT_POSITION;
+    if (!position) {
+      req.resume();
+      return send(res, 400, { error: 'position: x and y 0–100, zoom 1–4' });
+    }
     const img = processUpload(await readBody(req, MAX_BYTES));
-    await db.saveBanner(me, img.hash, img.type, img.data);
-    return send(res, 200, { url: bannerPath(img.hash, img.type) });
+    await db.saveBanner(me, img.hash, img.type, img.data, position);
+    return send(res, 200, { url: bannerPath(img.hash, img.type), position });
   } catch (e) {
     if (e instanceof BannerError) return rejectBody(req, res, e);
     console.error(e);
     return send(res, 500, { error: 'could not save the banner' });
+  }
+}
+
+/** PUT /v1/me/banner/position { x, y, zoom }: repositions the current banner (no upload, so not on the upload limit). */
+async function bannerPosition(ctx: Ctx, req: IncomingMessage, res: ServerResponse) {
+  const { db, statusLimiter } = ctx;
+  const me = guard(ctx, req, res);
+  if (!me) return;
+  if (!db || req.method !== 'PUT') {
+    req.resume();
+    return db ? send(res, 405, { error: 'method not allowed' }) : send(res, 503, { error: 'banners need the database' });
+  }
+  // Shares the small-edits limit with statuses (30 per 10 minutes).
+  if (!statusLimiter.take(me)) {
+    req.resume();
+    return send(res, 429, { error: 'Too many changes; try again in a few minutes.' }, { 'Retry-After': '600' });
+  }
+  try {
+    let body: { x?: unknown; y?: unknown; zoom?: unknown };
+    try {
+      body = JSON.parse((await readBody(req, 256)).toString('utf8')) ?? {};
+    } catch (e) {
+      if (e instanceof BannerError) throw e;
+      return send(res, 400, { error: 'expected JSON' });
+    }
+    const position = parsePosition(body.x, body.y, body.zoom);
+    if (!position) return send(res, 400, { error: 'position: x and y 0–100, zoom 1–4' });
+    if (!(await db.moveBanner(me, position))) return send(res, 404, { error: 'No custom banner to move.' });
+    return send(res, 200, { position });
+  } catch (e) {
+    if (e instanceof BannerError) return rejectBody(req, res, e);
+    console.error(e);
+    return send(res, 500, { error: 'could not move the banner' });
   }
 }
 
