@@ -6,6 +6,7 @@ import type { Coalition } from '../services/coalitions.ts';
 import type { StoredEvent } from '../services/events.ts';
 import type { CampusShop } from '../services/products.ts';
 import type { Outstanding } from '../services/outstanding.ts';
+import type { UserTitle } from '../services/titles.ts';
 import type { Status } from '../lib/status.ts';
 import type { BannerPosition } from '../lib/banners.ts';
 import type { Announcement, AnnouncementInput } from '../lib/announcements.ts';
@@ -304,6 +305,18 @@ export class Db {
     await this.#sql`
       insert into campus_milestones (campus_id, students) values (${campusId}, ${this.#sql.json(students)})
       on conflict (campus_id) do update set students = excluded.students, refreshed_at = now()`;
+  }
+
+  async getUserTitles(login: string): Promise<{ titles: UserTitle[]; refreshedAt: Date } | undefined> {
+    const [row] = await this.#sql<{ titles: UserTitle[]; refreshedAt: Date }[]>`
+      select titles, refreshed_at as "refreshedAt" from user_titles where login = ${login}`;
+    return row;
+  }
+
+  async saveUserTitles(login: string, titles: UserTitle[]) {
+    await this.#sql`
+      insert into user_titles (login, titles) values (${login}, ${this.#sql.json(titles as never)})
+      on conflict (login) do update set titles = excluded.titles, refreshed_at = now()`;
   }
 
   /** login → coalition, for a whole campus. */

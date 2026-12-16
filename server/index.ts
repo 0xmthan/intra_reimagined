@@ -3,6 +3,7 @@
 //
 //   GET /v1/users/:login/piscine      →  { login, month: "november", year: "2025" }
 //   GET /v1/users/:login/card         →  { login, name, image, location, groups }: the hover card, when intra refuses it (cards.ts)
+//   GET /v1/users/:login/titles       →  { login, titles: [{ name: "%login, …", selected }] } (titles.ts)
 //   GET /v1/users/:login/evaluations[?with=<you>]  →  { login, total, failed, outstanding, refreshedAt,
 //                                                      together?: { with, youEvaluatedThem, theyEvaluatedYou,
 //                                                        evals: [{ project, slug, at, you, team, scaleTeam }] } }
@@ -74,6 +75,7 @@ import { FamilyService } from './services/family.ts';
 import { OutstandingService } from './services/outstanding.ts';
 import { CampusMembers } from './services/campus.ts';
 import { UserCards } from './services/cards.ts';
+import { UserTitles } from './services/titles.ts';
 import { CampusMilestones } from './services/milestones.ts';
 import { CampusEvents } from './services/events.ts';
 import { Contributors } from './services/contributors.ts';
@@ -139,6 +141,7 @@ const ctx: Ctx = {
   family: new FamilyService(api, db),
   campusMembers: new CampusMembers(api, db),
   userCards: new UserCards(api),
+  userTitles: new UserTitles(api, db),
   campusMilestones: new CampusMilestones(api, db),
   campusEvents: new CampusEvents(api, db),
   contributors: new Contributors(),

@@ -14,6 +14,7 @@ import type { OutstandingService } from '../services/outstanding.ts';
 import type { FamilyService } from '../services/family.ts';
 import type { CampusMembers } from '../services/campus.ts';
 import type { UserCards } from '../services/cards.ts';
+import type { UserTitles } from '../services/titles.ts';
 import type { CampusMilestones } from '../services/milestones.ts';
 import type { CampusEvents } from '../services/events.ts';
 import type { Contributors } from '../services/contributors.ts';
@@ -52,6 +53,7 @@ export interface Ctx {
   family: FamilyService;
   campusMembers: CampusMembers;
   userCards: UserCards;
+  userTitles: UserTitles;
   campusMilestones: CampusMilestones;
   campusEvents: CampusEvents;
   contributors: Contributors;

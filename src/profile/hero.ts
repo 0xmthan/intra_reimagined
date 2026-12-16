@@ -5,7 +5,7 @@
 // Built in layers so animated backgrounds can drop in later without touching the rest:
 //   .bg (cover image today; canvas/video later) → .scrim (keeps text readable) → .inner (content)
 import css from './hero.css?inline';
-import { DEFAULT_BANNER_POSITION, checkBannerPosition, checkBannerUrl, fetchAvatar, fetchBanner, fetchStatus, fetchCoalition, fetchEvalStats, fetchGoals, fetchIrUser, fetchLogtimeSessions, fetchLogtimeWeeks, fetchPiscine, fetchPiscineFromProfile, readHero, type ApiPiscine, type Badge, type CustomBanner, type EvalStats, type Goals, type HeroData, type ProfileStatus, type Week, weeksFromSessions } from './data';
+import { DEFAULT_BANNER_POSITION, checkBannerPosition, checkBannerUrl, fetchAvatar, fetchBanner, fetchStatus, fetchTitles, fetchCoalition, fetchEvalStats, fetchGoals, fetchIrUser, fetchLogtimeSessions, fetchLogtimeWeeks, fetchPiscine, fetchPiscineFromProfile, readHero, type ApiPiscine, type Badge, type CustomBanner, type EvalStats, type Goals, type HeroData, type ProfileStatus, type Week, weeksFromSessions } from './data';
 import { PACES } from '../pace/types';
 import { rememberCoalitionColor, syncOwnTheme, showVisitedTheme } from '../theme';
 import { bindPaceTooltips, fmtIsoDate, loadPace, paceSegments, paceTrackHtml } from '../pace/timeline';
@@ -76,6 +76,8 @@ interface State {
   status?: ProfileStatus | null;
   /** The status just changed: its bubble pops in on the next paint only, not on every repaint. */
   statusPop?: boolean;
+  /** Someone else's titles, from our server (yours are in `data`). */
+  titles?: { label: string; active: boolean }[];
   /** They use Intra Reimagined (and didn't hide it): shows the badge next to the name. */
   irUser?: boolean;
   /** …and helped build it (contributors.json links their GitHub): the badge turns gold. */
@@ -193,6 +195,13 @@ export function mountHero() {
   fetchStatus(data.login).then((s) => {
     if (s !== undefined) setStatus(s);
   });
+  if (!data.own) {
+    fetchTitles(data.login).then((titles) => {
+      if (!titles?.length) return;
+      state.titles = titles;
+      paint();
+    });
+  }
   fetchIrUser(data.login).then((ir) => {
     // Theme: yours follows you across devices; someone else's shows on their profile if they share it.
     if (data.own) syncOwnTheme(ir?.theme);
@@ -232,7 +241,22 @@ export function mountHero() {
   hero.addEventListener('click', (e) => {
     if ((e.target as Element).closest('[data-act="connect"]')) return void connect();
     const together = (e.target as Element).closest<HTMLElement>('[data-act="together"]');
-    if (together) return void toggleTogether(together);
+    if (together) return void togglePopover(together);
+    const stack = (e.target as Element).closest<HTMLElement>('[data-act="titles"]');
+    if (stack) return void togglePopover(stack, 260);
+    const pick = (e.target as Element).closest<HTMLElement>('[data-title]');
+    if (pick) {
+      const d = state.data;
+      const title = d.titles[Number(pick.dataset.title)];
+      pick.closest<HTMLElement>('[popover]')?.hidePopover();
+      if (!title || title.active) return;
+      title.el.click(); // intra's own remote link selects the title server-side
+      d.titles.forEach((t) => (t.active = t === title));
+      d.title = title.label;
+      paint();
+      hero.querySelector<HTMLElement>('[data-act="titles"]')?.focus();
+      return;
+    }
     if ((e.target as Element).closest('[data-act="banner"]')) {
       // The header's shape with a custom banner (taller on wide screens), so the crop frame shows
       // exactly what will be visible, also while the coalition cover is still up.
@@ -487,7 +511,6 @@ const ICON = {
   phone: '<path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.8 19.8 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.12 4.18 2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z"/>',
   pin: '<path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11Z"/><circle cx="12" cy="10" r="2.5"/>',
   seat: '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>',
-  copy: '<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/>',
   wallet: '<path d="M3 7a2 2 0 0 1 2-2h13v4"/><rect x="3" y="7" width="18" height="13" rx="2"/><circle cx="16.5" cy="13.5" r="1.5"/>',
   eval: '<path d="m9 11 3 3 8-8"/><path d="M20 12v6a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h9"/>',
   clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
@@ -547,31 +570,57 @@ function togetherHtml(login: string, t?: EvalStats['together']) {
   return `<button type="button" class="together btn-plain" data-act="together" aria-expanded="false" data-tip="${esc(`${you} · ${they}`)}">${line} <span class="tg-caret">▾</span></button><div class="tg-pop" popover>${rows.join('')}</div>`;
 }
 
-/** Opens (under the line) or closes the "evaluations together" list. */
-function toggleTogether(button: HTMLElement) {
+/** A title without the login in it ("mtaheri, Pika Pika" → "Pika Pika"); '' for the plain login. */
+const shortTitle = (label: string, login: string) => label.replace(login, '').replace(/\s+/g, ' ').replace(/^[\s,]+|[\s,]+$/g, '');
+
+/** The title under the name. With more of them, it's the top card of a stack that opens into the whole
+ * list: on your own profile, picking one there shows it. */
+function titlesHtml(d: HeroData, theirs: State['titles']) {
+  const all = (d.own ? d.titles : (theirs ?? [])).map((t, i) => ({ ...t, i, short: shortTitle(t.label, d.login) }));
+  const more = all.filter((t) => t.short && !t.active).length;
+  if (!more) return `<span class="title-btn">${esc(d.title)}</span>`;
+  // The one shown first; the plain login (yours only: to show no title) last.
+  const rank = (t: (typeof all)[number]) => (t.active ? 0 : t.short ? 1 : 2);
+  const rows = all.sort((a, b) => rank(a) - rank(b)).map((t) => {
+    const text = `<span class="tt-name">${t.short ? esc(t.short) : 'No title'}</span>${t.active ? '<span class="tt-on">Shown</span>' : ''}`;
+    return d.own
+      ? `<button type="button" class="tt-row" data-title="${t.i}"${t.active ? ' aria-current="true"' : ''}>${text}</button>`
+      : `<div class="tt-row"${t.active ? ' aria-current="true"' : ''}>${text}</div>`;
+  });
+  const label = d.own ? 'Change your title' : `${d.login}'s titles`;
+  return `<button type="button" class="title-btn stack${more > 1 ? ' deep' : ''}" data-act="titles" aria-expanded="false" aria-label="${esc(`${d.title}. ${label}`)}"><span class="title-text">${esc(d.title)}</span><span class="title-more">+${more}</span></button><div class="tg-pop tt-pop" popover>${rows.join('')}</div>`;
+}
+
+/** Opens (under its button) or closes the list right after `button`: evaluations together, titles. */
+function togglePopover(button: HTMLElement, minWidth = 340) {
   const pop = button.nextElementSibling as HTMLElement | null;
   if (!pop?.classList.contains('tg-pop')) return;
   if (pop.matches(':popover-open')) return pop.hidePopover();
   const r = button.getBoundingClientRect();
-  const width = Math.min(Math.max(r.width, 340), window.innerWidth - 16);
+  const width = Math.min(Math.max(r.width, minWidth), window.innerWidth - 16);
   pop.style.width = `${width}px`;
-  pop.style.left = `${Math.min(Math.max(8, r.left), window.innerWidth - width - 8)}px`;
-  pop.style.top = `${r.bottom + 6}px`;
-  pop.style.maxHeight = `${Math.max(160, window.innerHeight - r.bottom - 20)}px`; // stays on screen; scrolls inside
-  // It sits above everything (the search overlay too) and doesn't follow the page, so anything
-  // else (a key pressed outside it, e.g. the search shortcut; scrolling; resizing) closes it.
+  // Placed on the page, not the screen: it scrolls along with its button.
+  pop.style.left = `${Math.min(Math.max(8, r.left), window.innerWidth - width - 8) + window.scrollX}px`;
+  pop.style.top = `${r.bottom + 6 + window.scrollY}px`;
+  pop.style.maxHeight = `${Math.max(280, window.innerHeight - r.bottom - 20)}px`; // longer: scrolls inside
+  // It sits above everything (the search overlay too), so a key pressed outside it (e.g. the search
+  // shortcut) closes it; so does a new window width, which moves
+  // its button (not a new height: a phone's address bar hides while scrolling).
+  const openedAt = window.innerWidth;
   const close = (e: Event) => {
-    if (e.composedPath().includes(pop)) return; // keys and scrolling inside the list itself
+    if (e.type === 'resize' && window.innerWidth === openedAt) return;
+    if (e.composedPath().includes(pop)) return; // keys inside the list itself
     pop.hidePopover();
   };
-  const events = ['keydown', 'scroll', 'resize'] as const;
+  const events = ['keydown', 'resize'] as const;
   if (!pop.dataset.wired) {
     pop.dataset.wired = '1';
     // Closed by a click elsewhere or Escape too: keep the caret in step.
     pop.addEventListener('toggle', (e) => {
       const open = (e as ToggleEvent).newState === 'open';
       button.setAttribute('aria-expanded', String(open));
-      button.querySelector('.tg-caret')!.textContent = open ? '▴' : '▾';
+      const caret = button.querySelector('.tg-caret');
+      if (caret) caret.textContent = open ? '▴' : '▾';
     });
   }
   const done = (e: Event) => {
@@ -582,13 +631,14 @@ function toggleTogether(button: HTMLElement) {
   pop.addEventListener('toggle', done);
   for (const t of events) window.addEventListener(t, close, true);
   pop.showPopover();
+  pop.querySelector<HTMLElement>('button')?.focus({ focusVisible: false } as FocusOptions); // keys go to the list
 }
 
 // The intra photo shows over a custom one for a moment, this long after it came up. A negative delay
 // picks the fade up where it was: every paint makes new elements.
 const PEEK_AFTER_MS = 300;
 
-function render(hero: HTMLElement, { data: d, goals, goalsLoaded, serverWeeks, logWeeks, pace, coal, piscine, piscineLabel, evals, banner, avatar, intraPhoto, peekAt, status, statusPop, irUser, irContributor }: State) {
+function render(hero: HTMLElement, { data: d, goals, goalsLoaded, serverWeeks, logWeeks, pace, coal, piscine, piscineLabel, evals, banner, avatar, intraPhoto, peekAt, status, statusPop, titles, irUser, irContributor }: State) {
   // Coalition look for the selected cursus. Until that cursus's data has loaded, keep showing the
   // previous one as a whole (intra's banner may be half-switched), never a mix of the two.
   const c = goalsLoaded
@@ -679,12 +729,9 @@ function render(hero: HTMLElement, { data: d, goals, goalsLoaded, serverWeeks, l
               : ''}
           </div>
           <div class="title-wrap">
-            ${d.own && d.titles.length
-              ? `<label class="title-btn pick"><span class="title-text">${esc(d.title)}</span><span class="caret">▾</span><select data-title aria-label="Title">${d.titles.map((t, i) => `<option value="${i}" ${t.active ? 'selected' : ''}>${esc(t.label)}</option>`).join('')}</select></label>`
-              : `<span class="title-btn">${esc(d.title)}</span>`}
+            ${titlesHtml(d, titles)}
           </div>
           <div class="chips">
-            <button class="chip btn" data-act="copy" data-tip="Copy login">${icon('copy')} ${esc(d.login)}</button>
             ${piscine?.campusId != null
               ? `<button class="chip btn" data-act="piscine" data-tip="Piscine">${icon('wave')} ${esc(piscine.label)}</button>`
               : piscine || piscineLabel || d.piscine
@@ -802,17 +849,6 @@ function bind(hero: HTMLElement, d: HeroData) {
   for (const el of hero.querySelectorAll<HTMLElement>('[data-tip]')) addTooltip(el, el.dataset.tip!.split('\n'), { placement: 'bottom', style: 'v3' });
   bindPaceTooltips(hero);
 
-  // Native title picker (a transparent <select> over the title text).
-  hero.querySelector<HTMLSelectElement>('select[data-title]')?.addEventListener('change', (e) => {
-    const opt = d.titles[Number((e.target as HTMLSelectElement).value)];
-    if (!opt) return;
-    opt.el.click(); // intra's own remote link selects the title server-side
-    d.titles.forEach((t) => (t.active = t === opt));
-    d.title = opt.label;
-    hero.querySelector('.title-text')!.textContent = opt.label;
-  });
-
-  hero.querySelector('[data-act="copy"]')?.addEventListener('click', () => navigator.clipboard?.writeText(d.login));
   hero.querySelector('[data-act="seat"]')?.addEventListener('click', () => openClusters(d.location.text));
   hero.querySelector('[data-act="give"]')?.addEventListener('click', () => d.giveEl?.click());
   const friendBtn = hero.querySelector<HTMLButtonElement>('[data-act="friend"]');

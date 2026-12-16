@@ -1,5 +1,5 @@
 // One student's data, and piscine lists:
-//   GET /v1/users/:login/(piscine|card|evaluations|family|outstanding|logtime|events)
+//   GET /v1/users/:login/(piscine|card|titles|evaluations|family|outstanding|logtime|events)
 //   GET /v1/piscines/:campusId/:year/:month
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { guard, type Ctx } from '../http/context.ts';
@@ -9,7 +9,7 @@ import { MONTHS } from '../services/piscines.ts';
 
 export async function userRoutes(ctx: Ctx, req: IncomingMessage, res: ServerResponse, url: URL): Promise<boolean> {
   const pm = url.pathname.match(/^\/v1\/piscines\/(\d{1,6})\/(\d{4})\/([a-z]+)$/);
-  const m = url.pathname.match(/^\/v1\/users\/([a-z0-9-]{1,32})\/(piscine|card|evaluations|family|outstanding|logtime|events)$/i);
+  const m = url.pathname.match(/^\/v1\/users\/([a-z0-9-]{1,32})\/(piscine|card|titles|evaluations|family|outstanding|logtime|events)$/i);
   if (!m && !(pm && MONTHS.includes(pm[3]))) return false;
 
   const me = guard(ctx, req, res);
@@ -30,7 +30,7 @@ async function piscineList({ piscines }: Ctx, res: ServerResponse, pm: RegExpMat
 }
 
 async function user(ctx: Ctx, res: ServerResponse, url: URL, login: string, what: string) {
-  const { family, logtime, userPiscines, campusEvents, outstanding, userCards, evals } = ctx;
+  const { family, logtime, userPiscines, campusEvents, outstanding, userCards, userTitles, evals } = ctx;
   try {
     if (what === 'family') return send(res, 200, await family.get(login), { 'Cache-Control': 'private, max-age=600' });
     if (what === 'logtime') return send(res, 200, await logtime.get(login), { 'Cache-Control': 'private, max-age=300' });
@@ -43,6 +43,10 @@ async function user(ctx: Ctx, res: ServerResponse, url: URL, login: string, what
     if (what === 'card') {
       const card = await userCards.get(login);
       return card ? send(res, 200, card, { 'Cache-Control': 'private, max-age=300' }) : send(res, 404, { error: 'unknown login' });
+    }
+    if (what === 'titles') {
+      const titles = await userTitles.get(login);
+      return titles ? send(res, 200, { login, titles }, { 'Cache-Control': 'private, max-age=600' }) : send(res, 404, { error: 'unknown login' });
     }
     if (what === 'piscine') {
       const piscine = await userPiscines.get(login);

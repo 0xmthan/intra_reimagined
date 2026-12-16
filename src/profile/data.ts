@@ -827,6 +827,16 @@ const statusOf = (v: unknown): ProfileStatus | null => {
 };
 
 /** `login`'s status; null = none; undefined = unknown (no server, signed out, offline). */
+/** Someone's titles with their login filled in, and which one they show; undefined = unknown. (Yours are on intra's page.) */
+export async function fetchTitles(login: string): Promise<{ label: string; active: boolean }[] | undefined> {
+  if (!IR_API) return undefined;
+  const j = await irGet<{ titles?: unknown }>(`/v1/users/${encodeURIComponent(login)}/titles`);
+  if (!j || j === 'auth' || !Array.isArray(j.titles)) return undefined;
+  return (j.titles as { name?: unknown; selected?: unknown }[]).flatMap((t) =>
+    typeof t.name === 'string' && t.name ? [{ label: t.name.replace('%login', () => login), active: t.selected === true }] : [],
+  );
+}
+
 export async function fetchStatus(login: string): Promise<ProfileStatus | null | undefined> {
   if (!IR_API) return undefined;
   const j = await irGet<{ status: unknown }>(`/v1/users/${encodeURIComponent(login)}/status`, 'no-cache');
