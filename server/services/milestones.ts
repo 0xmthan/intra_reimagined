@@ -2,7 +2,7 @@
 // milestone field, but each milestone ends with a Common Core rank quest (rank 00 closes milestone 0,
 // rank 01 milestone 1, …), so a student's milestone is one past the highest rank they validated.
 // Rank 06 or the "common-core" quest validated (or the Transcender grade) means transcended.
-// Blackholed students are left out. A few pages of cursus_users plus a few per rank quest: kept in
+// Blackholed students are left out, frozen ones aren't. A few pages of cursus_users plus a few per rank quest: kept in
 // Postgres and refreshed every 6 hours in the background. The first load takes a minute or two, so
 // nobody waits on it: get() starts it and says it's pending (the route answers 202). A refresh that
 // fails isn't tried again for RETRY_MS: a stale list is served meanwhile, and with none at all get()
@@ -113,7 +113,9 @@ export class CampusMilestones {
         const students: MilestoneStudent[] = [];
         for (const c of cursusUsers) {
           const u = c.user;
-          if (u.kind !== 'student' || u['active?'] === false) continue;
+          if (u.kind !== 'student') continue;
+          // 42's "active?" is false while an account is frozen too: their cursus is still running, so they stay.
+          if (u['active?'] === false && u['alumni?'] === true) continue;
           if (c.blackholed_at && Date.parse(c.blackholed_at) <= now) continue;
           let milestone = 0;
           ranks.forEach((set, i) => {

@@ -7,6 +7,7 @@ What changed in each version of Intra Reimagined.
 ### Fixed
 
 - The phone number was missing from profiles. It's now next to the email, when intra shows one: click it to call.
+- Frozen students were missing from the Milestones window. They're now shown at their milestone.
 
 ## 1.0.2 - 2026-12-16
 
