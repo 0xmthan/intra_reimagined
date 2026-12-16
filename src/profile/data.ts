@@ -1171,10 +1171,17 @@ export interface MilestoneStudent {
   /** 'new' (Python) or 'old' (C/C++) Common Core; null/undefined when the server can't tell. */
   curriculum?: 'new' | 'old' | null;
   level: number;
+  /** Uses Intra Reimagined (and shows it). */
+  ir?: boolean;
+  /** Stands for someone who uses it but hides it: nothing but their ring is known. */
+  anon?: boolean;
 }
 
+/** The rings as the server names them in `anon`. */
+const ANON_RINGS = ['piscine', '0', '1', '2', '3', '4', '5', '6', 'transcended', 'alumni'];
+
 export type Milestones =
-  | { state: 'ok'; refreshedAt: number; students: MilestoneStudent[] }
+  | { state: 'ok'; refreshedAt: number; students: MilestoneStudent[]; /** Users who hide it; undefined: the server doesn't say who uses it. */ anon?: MilestoneStudent[] }
   | { state: 'pending' } // the server's first load for this campus is still running
   | { state: 'auth' }
   | { state: 'error' };
@@ -1198,7 +1205,7 @@ export async function fetchUserCard(login: string) {
 /** Your campus's active students by milestone, as the server last saw them (refreshed every few hours). */
 export async function fetchMilestones(): Promise<Milestones> {
   if (!IR_API) return { state: 'error' };
-  const j = await irGet<{ pending?: unknown; refreshedAt?: unknown; students?: unknown }>('/v1/milestones', 'no-cache');
+  const j = await irGet<{ pending?: unknown; refreshedAt?: unknown; students?: unknown; anon?: unknown }>('/v1/milestones', 'no-cache');
   if (j === 'auth') return { state: 'auth' };
   if (!j) return { state: 'error' };
   if (j.pending === true) return { state: 'pending' };
@@ -1220,11 +1227,22 @@ export async function fetchMilestones(): Promise<Milestones> {
         alumnizedAt: s.alumni === true && Number.isFinite(s.alumnizedAt) ? (s.alumnizedAt as number) : null,
         curriculum,
         level: Number(s.level) || 0,
+        ir: s.ir === true,
       },
     ];
   });
+  const counts = j.anon && typeof j.anon === 'object' ? (j.anon as Record<string, unknown>) : undefined;
+  const anon = counts && ANON_RINGS.flatMap((ring) => {
+    const n = Math.min(Math.max(0, Math.floor(Number(counts[ring]) || 0)), 1000);
+    const done = ring === 'transcended' || ring === 'alumni';
+    return Array.from({ length: n }, (): MilestoneStudent => ({
+      login: '', image: null, level: 0, alumnizedAt: null, anon: true,
+      milestone: ring === 'piscine' ? -1 : done ? 6 : Number(ring),
+      piscine: ring === 'piscine', transcended: done, alumni: ring === 'alumni',
+    }));
+  });
   const at = typeof j.refreshedAt === 'string' || typeof j.refreshedAt === 'number' ? new Date(j.refreshedAt).getTime() : NaN;
-  return { state: 'ok', refreshedAt: Number.isNaN(at) ? Date.now() : at, students };
+  return { state: 'ok', refreshedAt: Number.isNaN(at) ? Date.now() : at, students, anon };
 }
 
 // ---------- our own announcements, and the admin panel (server: /v1/announcements, /v1/admin) ----------

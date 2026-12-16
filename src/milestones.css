@@ -51,6 +51,15 @@ header {
   font-size: 13px;
   cursor: pointer;
 }
+.seg .ir {
+  display: grid;
+  place-items: center;
+  padding: 0 8px;
+}
+.seg .ir svg {
+  width: 16px;
+  height: 16px;
+}
 .seg button[aria-pressed='true'] {
   background: var(--ir-accent-soft);
   color: var(--ir-text);
@@ -119,6 +128,13 @@ svg.rings.drag {
   fill: var(--ir-text);
   font-size: 7px;
   text-anchor: middle;
+}
+.st.anon {
+  cursor: default;
+}
+.st.anon text {
+  fill: var(--ir-muted);
+  font-style: italic;
 }
 .st:hover circle {
   stroke: var(--ir-accent-hi);

@@ -2,10 +2,12 @@
 // milestone 0 innermost, transcenders outside the last ring, alumni around their label above it (newest nearest). Data from our server (/v1/milestones).
 import winCss from './clusters.css?inline';
 import css from './milestones.css?inline';
+import anonImage from './anon.webp?inline';
 import { setHTML } from './html';
 import { connect } from './auth';
 import { fetchFriends, fetchMilestones, type MilestoneStudent } from './profile/data';
 import { myLogin, rememberedLogin } from './me';
+import { IR_MARK } from './profile/hero';
 import { funnel, layout, scatter, DOT } from './milestones-layout';
 import { zoomPan } from './milestones-zoom';
 import { MAXIMIZE_BUTTON, setupWindow } from './window-frame';
@@ -18,11 +20,15 @@ const ICON =
 const NAMES = ['Milestone 0', 'Milestone 1', 'Milestone 2', 'Milestone 3', 'Milestone 4', 'Milestone 5', 'Milestone 6', 'Transcended', 'Alumni'];
 const TRANS = 7; // the transcenders' band, outside milestone 6
 const COL_PAD = 30; // the funnel's edge, past its widest row
-type Curr = 'all' | 'new' | 'old' | 'friends';
+type Curr = 'all' | 'new' | 'old' | 'friends' | 'ir';
 
 // The last list we got, kept in memory only (never written to disk: it's other students' data), so
 // reopening the window in the same tab shows it at once while the server is asked again.
-let last: { refreshedAt: number; students: MilestoneStudent[] } | undefined;
+let last: List | undefined;
+interface List { refreshedAt: number; students: MilestoneStudent[]; anon?: MilestoneStudent[] }
+
+// Who hides that they use the extension: the same picture for everyone.
+const ANON = `<image id="ir-anon" href="${anonImage}" x="${-DOT}" y="${-DOT}" width="${DOT * 2}" height="${DOT * 2}" clip-path="url(#ir-dot)"/>`;
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
@@ -90,7 +96,8 @@ export function openMilestones() {
                  <button data-c="all" aria-pressed="true">All</button>
                  <button data-c="new" aria-pressed="false">Python</button>
                  <button data-c="old" aria-pressed="false">C/C++</button>
-                   <button data-c="friends" aria-pressed="false">Friends</button>
+                 <button data-c="friends" aria-pressed="false">Friends</button>
+                 <button data-c="ir" class="ir" aria-pressed="false" title="Intra Reimagined users" aria-label="Intra Reimagined users" hidden>${IR_MARK}</button>
                </div>
                <input type="search" placeholder="Find a login" spellcheck="false" autocomplete="off">
              </div>
@@ -122,7 +129,7 @@ export function openMilestones() {
 }
 
 function open(root: ShadowRoot) {
-  if (last) mount(root, last.students);
+  if (last) mount(root, last);
   void load(root, Date.now(), last?.refreshedAt);
 }
 
@@ -139,9 +146,11 @@ async function load(root: ShadowRoot, since: number, shown?: number) {
   const r = await fetchMilestones();
   if (root.host !== host) return; // closed, or closed and reopened: this window is gone
   if (r.state === 'ok') {
-    if (r.refreshedAt === shown) return; // what's on screen is current
-    last = { refreshedAt: r.refreshedAt, students: r.students };
-    return mount(root, r.students);
+    const list: List = { refreshedAt: r.refreshedAt, students: r.students, anon: r.anon };
+    // What's on screen is current (who uses the extension can change without a new list).
+    if (shown && JSON.stringify(list) === JSON.stringify(last)) return;
+    last = list;
+    return mount(root, list);
   }
   if (shown) return; // keep the list on screen rather than a message
   if (r.state === 'auth') return message(root, 'Sign in to see the campus by milestone.', true);
@@ -156,7 +165,17 @@ async function load(root: ShadowRoot, since: number, shown?: number) {
   }
 }
 
-function mount(root: ShadowRoot, students: MilestoneStudent[]) {
+/** Places the anonymous among the others on their ring: their level isn't known, so evenly over the levels shown there. */
+function spread(anon: MilestoneStudent[], shown: MilestoneStudent[]): MilestoneStudent[] {
+  const ring = (s: MilestoneStudent) => `${s.milestone}${s.transcended}${s.alumni}`;
+  return anon.map((a) => {
+    const same = anon.filter((o) => ring(o) === ring(a));
+    const levels = shown.filter((s) => ring(s) === ring(a)).map((s) => s.level).sort((x, y) => x - y);
+    return { ...a, level: levels[Math.floor(((same.indexOf(a) + 0.5) / same.length) * levels.length)] ?? 0 };
+  });
+}
+
+function mount(root: ShadowRoot, { students, anon }: List) {
   const body = root.querySelector('.body')!;
   const seg = root.querySelector<HTMLElement>('.seg')!;
   const input = root.querySelector('input')!;
@@ -167,6 +186,9 @@ function mount(root: ShadowRoot, students: MilestoneStudent[]) {
   const pressed = seg.querySelector<HTMLElement>('[aria-pressed="true"]')?.dataset.c as Curr | undefined;
   let curr: Curr = pressed ?? 'all';
   if (!byCurriculum && (curr === 'new' || curr === 'old')) curr = 'all';
+  // The same for who uses Intra Reimagined.
+  seg.querySelector<HTMLElement>('[data-c="ir"]')!.hidden = !anon;
+  if (!anon && curr === 'ir') curr = 'all';
   // Your friends (and you), for the Friends filter: asked for once per window.
   let friends: Set<string> | undefined;
   void fetchFriends().then((list) => {
@@ -182,6 +204,7 @@ function mount(root: ShadowRoot, students: MilestoneStudent[]) {
   let view: ReturnType<typeof zoomPan> | undefined;
 
   const dot = (s: MilestoneStudent, p: { x: number; y: number }, cls: string, opacity = 1) => {
+    if (s.anon) return `<g class="st anon${cls}" transform="translate(${p.x} ${p.y})"><title>Uses Intra Reimagined anonymously</title><circle r="${DOT}"/><use href="#ir-anon"/><text y="${DOT + 8}">anon</text></g>`;
     const img = s.image ? `<image href="${esc(s.image)}" x="${-DOT}" y="${-DOT}" width="${DOT * 2}" height="${DOT * 2}" clip-path="url(#ir-dot)" preserveAspectRatio="xMidYMid slice"/>` : '';
     const since = s.alumnizedAt ? ` · alumni since ${new Date(s.alumnizedAt).toLocaleDateString(undefined, { month: 'short', year: 'numeric' })}` : '';
     return `<a href="https://profile.intra.42.fr/users/${esc(s.login)}" target="_top"><g class="st${cls}" data-login="${esc(s.login)}" transform="translate(${p.x} ${p.y})"${opacity < 1 ? ` opacity="${opacity.toFixed(2)}"` : ''}><title>${esc(s.login)} · level ${s.level.toFixed(2)}${since}</title><circle r="${DOT}"/>${img}<text y="${DOT + 8}">${esc(s.login)}</text></g></a>`;
@@ -189,9 +212,10 @@ function mount(root: ShadowRoot, students: MilestoneStudent[]) {
 
   const draw = () => {
     if (curr === 'friends' && !friends) return message(root, 'Loading your friends…');
-    const shown = students.filter((s) => (curr === 'friends' ? friends!.has(s.login) : curr === 'all' || s.curriculum === curr));
+    const shown = students.filter((s) => (curr === 'friends' ? friends!.has(s.login) : curr === 'ir' ? s.ir : curr === 'all' || s.curriculum === curr));
+    if (curr === 'ir' && anon) shown.push(...spread(anon, shown));
     count.textContent = `${shown.length} students`;
-    if (!shown.length) return message(root, curr === 'friends' ? 'None of your friends are here yet. Add some from the friends panel.' : 'No students here.');
+    if (!shown.length) return message(root, curr === 'friends' ? 'None of your friends are here yet. Add some from the friends panel.' : curr === 'ir' ? 'Nobody here uses Intra Reimagined yet.' : 'No students here.');
     const groups: MilestoneStudent[][] = NAMES.map(() => []);
     const pisciners = shown.filter((s) => s.piscine);
     for (const s of shown) if (!s.piscine) groups[s.alumni ? NAMES.length - 1 : s.transcended ? TRANS : Math.min(s.milestone, TRANS - 1)].push(s);
@@ -237,7 +261,7 @@ function mount(root: ShadowRoot, students: MilestoneStudent[]) {
     const box = { x: -half, y: -R - F, w: 2 * half, h: R + F + bottom };
     setHTML(
       body,
-      `<svg class="rings" viewBox="${box.x} ${box.y} ${box.w} ${box.h}"><defs><clipPath id="ir-dot" clipPathUnits="objectBoundingBox"><circle cx=".5" cy=".5" r=".5"/></clipPath></defs>${rings}${dots}</svg>`,
+      `<svg class="rings" viewBox="${box.x} ${box.y} ${box.w} ${box.h}"><defs><clipPath id="ir-dot" clipPathUnits="objectBoundingBox"><circle cx=".5" cy=".5" r=".5"/></clipPath>${curr === 'ir' ? ANON : ''}</defs>${rings}${dots}</svg>`,
     );
     view = zoomPan(body.querySelector('svg')!, box);
     find();
@@ -246,7 +270,7 @@ function mount(root: ShadowRoot, students: MilestoneStudent[]) {
   const find = () => {
     const q = input.value.trim().toLowerCase();
     const all = [...body.querySelectorAll<SVGGElement>('.st')];
-    const hits = q ? all.filter((g) => g.dataset.login!.startsWith(q)) : [];
+    const hits = q ? all.filter((g) => g.dataset.login?.startsWith(q)) : [];
     for (const g of all) {
       g.classList.toggle('hit', hits.includes(g));
       g.classList.toggle('dim', !!q && !hits.includes(g));

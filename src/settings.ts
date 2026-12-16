@@ -155,7 +155,7 @@ async function addAccountToggles(section: HTMLElement) {
     section,
     !ir.hidden,
     'Show the Intra Reimagined badge on my profile',
-    'Other Intra Reimagined users see it next to your name.',
+    'Other Intra Reimagined users see it next to your name, and you in the Milestones filter. Without it, you’re an anonymous dot there.',
     (on) => saveIrHidden(!on),
   );
   addServerCheck(

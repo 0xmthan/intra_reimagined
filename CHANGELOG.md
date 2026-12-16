@@ -4,6 +4,11 @@ What changed in each version of Intra Reimagined.
 
 ## Unreleased
 
+### Added
+
+- **Intra Reimagined filter** in the Milestones window: see who else uses the extension. If you hide your badge in the settings, you're only an anonymous dot there, without your name, photo or level.
+- **Changelog** button in the settings, with what changed in every version.
+
 ### Fixed
 
 - The phone number was missing from profiles. It's now next to the email, when intra shows one: click it to call.

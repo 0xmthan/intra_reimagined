@@ -228,6 +228,13 @@ export class Db {
     return row;
   }
 
+  /** Which of `logins` use the extension: login → whether they hide it. */
+  async getIrUsers(logins: string[]): Promise<Map<string, boolean>> {
+    const rows = await this.#sql<{ login: string; hidden: boolean }[]>`
+      select login, hidden from ir_users where login = any(${logins})`;
+    return new Map(rows.map((r) => [r.login, r.hidden]));
+  }
+
   /** Saves the given theme fields (null = back to the default), leaving the others as they are. */
   async setIrTheme(login: string, t: { mode?: string | null; accent?: string | null; shareTheme?: boolean }) {
     const cur = await this.getIrUser(login);

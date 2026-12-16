@@ -5,6 +5,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { guard, type Ctx } from '../http/context.ts';
 import { send } from '../http/respond.ts';
 import { FtApiError } from '../lib/ft-api.ts';
+import { markIrUsers } from '../services/milestones.ts';
 
 export async function campusRoutes(ctx: Ctx, req: IncomingMessage, res: ServerResponse, url: URL): Promise<boolean> {
   const route =
@@ -63,7 +64,7 @@ async function shops({ userPiscines, campusShops }: Ctx, res: ServerResponse, me
   }
 }
 
-async function milestones({ userPiscines, campusMilestones }: Ctx, res: ServerResponse, me: string) {
+async function milestones({ db, userPiscines, campusMilestones }: Ctx, res: ServerResponse, me: string) {
   try {
     const campusId = (await userPiscines.get(me))?.campusId;
     if (!campusId) return send(res, 404, { error: 'unknown campus' });
@@ -75,7 +76,10 @@ async function milestones({ userPiscines, campusMilestones }: Ctx, res: ServerRe
       const wait = Math.max(1, Math.ceil((hit.retryAt - Date.now()) / 1000));
       return send(res, 502, { error: '42 API unavailable' }, { 'Retry-After': String(wait), 'Cache-Control': 'no-store' });
     }
-    return send(res, 200, { campusId, refreshedAt: new Date(hit.refreshedAt).toISOString(), students: hit.students }, { 'Cache-Control': 'private, max-age=600' });
+    // Asked each time, not kept with the list: hiding your badge counts right away. Without it, there's just no filter.
+    const users = await db?.getIrUsers(hit.students.map((s) => s.login)).catch((e) => void console.error(e));
+    const list = users ? markIrUsers(hit.students, users, me) : { students: hit.students };
+    return send(res, 200, { campusId, refreshedAt: new Date(hit.refreshedAt).toISOString(), ...list }, { 'Cache-Control': 'private, max-age=600' });
   } catch (e) {
     console.error(e);
     return send(res, 502, { error: '42 API unavailable' });

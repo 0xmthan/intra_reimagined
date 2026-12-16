@@ -62,6 +62,29 @@ interface QuestUser {
   user: { login: string };
 }
 
+/** Fewest students on a ring an anonymous user could be, for them to be counted there. */
+const ANON_MIN = 3;
+
+/**
+ * The list as `me` sees it, with who uses Intra Reimagined (`users`: login → hidden) for its filter. Those who
+ * hide their badge aren't marked: `anon` only counts them per ring ('piscine', '0'–'6', 'transcended', 'alumni'),
+ * and not on a ring with so few unmarked students that the count would give them away. You always see yourself.
+ */
+export function markIrUsers(students: MilestoneStudent[], users: Map<string, boolean>, me: string) {
+  const unmarked: Record<string, number> = {};
+  const hidden: Record<string, number> = {};
+  const marked = students.map((s) => {
+    const uses = users.has(s.login);
+    if (uses && (s.login === me || !users.get(s.login))) return { ...s, ir: true };
+    const ring = s.piscine ? 'piscine' : s.alumni ? 'alumni' : s.transcended ? 'transcended' : String(s.milestone);
+    unmarked[ring] = (unmarked[ring] ?? 0) + 1;
+    if (uses) hidden[ring] = (hidden[ring] ?? 0) + 1;
+    return s;
+  });
+  const anon = Object.fromEntries(Object.entries(hidden).filter(([ring]) => unmarked[ring] >= ANON_MIN));
+  return { students: marked, anon };
+}
+
 export class CampusMilestones {
   readonly #api: FtApi;
   readonly #db: Db | undefined;
