@@ -1,5 +1,5 @@
-// Built by vite.config.ts (changelog): this version's CHANGELOG.md section, '' if it has none.
+// Built by vite.config.ts (changelog): CHANGELOG.md's released versions, newest first. `notes` is Markdown, '' if there's nothing for users.
 declare module 'virtual:ir-changelog' {
-  const markdown: string;
-  export default markdown;
+  const versions: { version: string; date: string; notes: string }[];
+  export default versions;
 }

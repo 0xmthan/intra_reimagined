@@ -37,8 +37,8 @@ function emojiData(): Plugin {
   };
 }
 
-/** `virtual:ir-changelog`: what CHANGELOG.md says about the version being built, for the popup after
- * an update (src/whats-new.ts). Without the commits link and the "Code" part, which is for developers. */
+/** `virtual:ir-changelog`: CHANGELOG.md's released versions, newest first, for the popup after an update
+ * and the settings' changelog (src/whats-new.ts). Without the commits links and the "Code" parts, which are for developers. */
 function changelog(): Plugin {
   const id = 'virtual:ir-changelog';
   return {
@@ -46,17 +46,21 @@ function changelog(): Plugin {
     resolveId: (s) => (s === id ? '\0' + id : undefined),
     load(s) {
       if (s !== '\0' + id) return;
-      const section = readFileSync('CHANGELOG.md', 'utf8')
+      const out = readFileSync('CHANGELOG.md', 'utf8')
         .split(/^## /m)
-        .find((part) => part.split(/\s/, 1)[0] === pkg.version);
-      if (!section) this.warn(`CHANGELOG.md has no "## ${pkg.version}" section: the update popup won't say what changed.`);
-      const out = (section ?? '')
-        .replace(/^.*\n/, '') // the rest of the version's heading
-        .replace(/^\[All commits\]\(.*\)$/m, '')
-        .split(/^(?=### )/m)
-        .filter((part) => !/^### Code\s/.test(part))
-        .join('')
-        .trim();
+        .flatMap((section) => {
+          const [, version, date] = section.match(/^(\d+\.\d+\.\d+) - (\d{4}-\d{2}-\d{2})\s*\n/) ?? [];
+          if (!version) return []; // the intro, or "Unreleased"
+          const notes = section
+            .replace(/^.*\n/, '') // the version's heading
+            .replace(/^\[All commits\]\(.*\)$/m, '')
+            .split(/^(?=### )/m)
+            .filter((part) => !/^### Code\s/.test(part))
+            .join('')
+            .trim();
+          return [{ version, date, notes }];
+        });
+      if (!out.some((v) => v.version === pkg.version)) this.warn(`CHANGELOG.md has no "## ${pkg.version} - <date>" section: the update popup won't say what changed.`);
       return `export default ${JSON.stringify(out)};`;
     },
   };

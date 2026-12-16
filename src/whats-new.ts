@@ -2,6 +2,7 @@
 // changed in that version (its CHANGELOG.md section, bundled at build time by vite.config.ts).
 // background.ts notes the update (only it can tell one from a first install); closing the popup
 // clears the note, so it shows until it's been closed once.
+// The settings page opens the same popup with every version (showChangelog).
 import changelog from 'virtual:ir-changelog';
 import { PLANET } from './gate';
 import { renderMarkdown } from './markdown';
@@ -22,15 +23,51 @@ export async function showWhatsNew() {
   const version = ext.runtime.getManifest().version;
   const updated = await ext.storage.local.get(KEY).catch(() => ({}) as Record<string, unknown>);
   if (updated[KEY] !== version) return;
+  const notes = changelog.find((v) => v.version === version)?.notes;
   await showPopup({
     label: 'Intra Reimagined was updated',
     head: `<div class="logo">${PLANET}</div><div><h2>Intra Reimagined was updated</h2><p>You're now on version ${version}.</p></div>`,
-    content: changelog ? renderMarkdown(changelog) : undefined, // none: released without a changelog entry
+    content: notes ? renderMarkdown(notes) : undefined, // none: released without a changelog entry
     css: CSS,
     button: 'Got it',
     link: { label: 'Full changelog', href: CHANGELOG_URL },
   });
   await ext.storage.local.remove(KEY).catch(() => {});
+}
+
+/** Every version's changes, newest first; the installed one is marked. */
+export function showChangelog() {
+  const installed = ext?.runtime.getManifest().version;
+  const content = document.createDocumentFragment();
+  for (const v of changelog) {
+    if (!v.notes) continue;
+    const section = document.createElement('section');
+    const head = document.createElement('div');
+    head.className = 'version';
+    const name = document.createElement('h3');
+    name.textContent = v.version;
+    head.append(name);
+    if (v.version === installed) {
+      const tag = document.createElement('span');
+      tag.className = 'installed';
+      tag.textContent = 'Installed';
+      head.append(tag);
+    }
+    const date = document.createElement('time');
+    date.dateTime = v.date;
+    date.textContent = new Date(`${v.date}T00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+    head.append(date);
+    section.append(head, renderMarkdown(v.notes));
+    content.append(section);
+  }
+  return showPopup({
+    label: 'Changelog',
+    head: `<div class="logo">${PLANET}</div><div><h2>Changelog</h2><p>What changed in each version.</p></div>`,
+    content,
+    css: CSS,
+    button: 'Close',
+    link: { label: 'View on GitHub', href: CHANGELOG_URL },
+  });
 }
 
 const CSS = `
@@ -48,4 +85,10 @@ li { margin: 0 0 6px; }
 strong { font-weight: 600; color: var(--ir-text); }
 code { padding: 1px 5px; border-radius: 5px; background: rgba(var(--ir-ink), 0.08); font: 13px ui-monospace, Menlo, monospace; }
 .content a { color: var(--ir-accent-soft); }
+section + section { margin-top: 22px; padding-top: 20px; border-top: 1px solid var(--ir-border); }
+.version { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+.version h3 { margin: 0; font-size: 17px; color: var(--ir-text); }
+.version time { margin-left: auto; font-size: 13px; color: var(--ir-faint); }
+.version + * { margin-top: 0; }
+.installed { padding: 1px 8px; border-radius: 99px; background: rgba(var(--ir-accent-rgb), 0.14); color: var(--ir-accent-soft); font-size: 12px; font-weight: 600; }
 `;
