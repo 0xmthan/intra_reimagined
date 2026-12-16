@@ -31,6 +31,7 @@ export interface HeroData {
   location: { available: boolean; text: string };
   campus?: string;
   email?: string;
+  phone?: string;
   /** When the user did the C Piscine, from their earliest piscine project (e.g. "Sep 2025"). */
   piscine?: { label: string; date: Date };
   links: { graph?: string; resume?: string; edit?: string };
@@ -174,6 +175,7 @@ export function readHero(): HeroData | undefined {
     campus: txt(q('.profile-item .icon-location')?.parentElement) || undefined,
     piscine: readPiscine(),
     email: q<HTMLAnchorElement>('.profile-item a[href^="mailto:"]')?.href.replace(/^mailto:/, '') || undefined,
+    phone: txt(q('.profile-item a[href^="tel:"]')) || undefined,
     links: {
       graph: actions.find((a) => a.href.includes('graph'))?.href,
       resume: actions.find((a) => a.href.includes('resume'))?.href,

@@ -2,6 +2,12 @@
 
 What changed in each version of Intra Reimagined.
 
+## Unreleased
+
+### Fixed
+
+- The phone number was missing from profiles. It's now next to the email, when intra shows one: click it to call.
+
 ## 1.0.2 - 2026-12-16
 
 [All commits](https://github.com/0xmthan/intra_reimagined/compare/v1.0.1...v1.0.2)
