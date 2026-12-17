@@ -6,7 +6,7 @@ import type { Coalition } from '../services/coalitions.ts';
 import type { StoredEvent } from '../services/events.ts';
 import type { CampusShop } from '../services/products.ts';
 import type { Outstanding } from '../services/outstanding.ts';
-import type { UserTitle } from '../services/titles.ts';
+import type { TitleHolder, UserTitle } from '../services/titles.ts';
 import type { Status } from '../lib/status.ts';
 import type { BannerPosition } from '../lib/banners.ts';
 import type { Announcement, AnnouncementInput } from '../lib/announcements.ts';
@@ -317,6 +317,32 @@ export class Db {
     await this.#sql`
       insert into user_titles (login, titles) values (${login}, ${this.#sql.json(titles as never)})
       on conflict (login) do update set titles = excluded.titles, refreshed_at = now()`;
+  }
+
+  async getTitleHolders(campusId: number, titleId: number): Promise<{ holders: TitleHolder[]; refreshedAt: Date } | undefined> {
+    const [row] = await this.#sql<{ holders: TitleHolder[]; refreshedAt: Date }[]>`
+      select holders, refreshed_at as "refreshedAt" from title_holders where campus_id = ${campusId} and title_id = ${titleId}`;
+    return row;
+  }
+
+  async saveTitleHolders(campusId: number, titleId: number, holders: TitleHolder[]) {
+    await this.#sql`
+      insert into title_holders (campus_id, title_id, holders) values (${campusId}, ${titleId}, ${this.#sql.json(holders as never)})
+      on conflict (campus_id, title_id) do update set holders = excluded.holders, refreshed_at = now()`;
+  }
+
+  /** The stored titles of those of `logins` we have. */
+  async getTitlesOf(logins: string[]): Promise<{ login: string; titles: UserTitle[]; refreshedAt: Date }[]> {
+    return this.#sql<{ login: string; titles: UserTitle[]; refreshedAt: Date }[]>`
+      select login, titles, refreshed_at as "refreshedAt" from user_titles where login = any(${logins})`;
+  }
+
+  /** title id → how many at the campus have it, for the titles whose holders are stored. */
+  async getTitleCounts(campusId: number): Promise<Map<number, { count: number; refreshedAt: Date }>> {
+    const rows = await this.#sql<{ id: number; count: number; refreshedAt: Date }[]>`
+      select title_id as id, jsonb_array_length(holders) as count, refreshed_at as "refreshedAt"
+      from title_holders where campus_id = ${campusId}`;
+    return new Map(rows.map((r) => [r.id, { count: r.count, refreshedAt: r.refreshedAt }]));
   }
 
   /** login → coalition, for a whole campus. */

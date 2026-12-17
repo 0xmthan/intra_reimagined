@@ -3,7 +3,10 @@
 //
 //   GET /v1/users/:login/piscine      →  { login, month: "november", year: "2025" }
 //   GET /v1/users/:login/card         →  { login, name, image, location, groups }: the hover card, when intra refuses it (cards.ts)
-//   GET /v1/users/:login/titles       →  { login, titles: [{ name: "%login, …", selected }] } (titles.ts)
+//   GET /v1/users/:login/titles       →  { login, titles: [{ id, name: "%login, …", selected }] } (titles.ts)
+//   GET /v1/titles                    →  { campusId, titles: [{ id, name, count }], progress? }: every title at the viewer's campus;
+//                                     progress (0–99) while they're being gathered (campus-titles.ts)
+//   GET /v1/titles/:id/holders        →  { campusId, holders: [{ login, name, image }] }: who has it at the viewer's campus
 //   GET /v1/users/:login/evaluations[?with=<you>]  →  { login, total, failed, outstanding, refreshedAt,
 //                                                      together?: { with, youEvaluatedThem, theyEvaluatedYou,
 //                                                        evals: [{ project, slug, at, you, team, scaleTeam }] } }
@@ -75,7 +78,8 @@ import { FamilyService } from './services/family.ts';
 import { OutstandingService } from './services/outstanding.ts';
 import { CampusMembers } from './services/campus.ts';
 import { UserCards } from './services/cards.ts';
-import { UserTitles } from './services/titles.ts';
+import { CampusTitles } from './services/campus-titles.ts';
+import { TitleHolders, UserTitles } from './services/titles.ts';
 import { CampusMilestones } from './services/milestones.ts';
 import { CampusEvents } from './services/events.ts';
 import { Contributors } from './services/contributors.ts';
@@ -120,6 +124,11 @@ const admins = (process.env.ADMIN_LOGINS ?? '').split(',').map((s) => s.trim().t
 // profiles, events and the rest always have room. Logtime leaves a reserve for seats.
 const friendsBudget = new Budget(1, 20);
 
+// Also used by campusTitles.
+const userTitles = new UserTitles(api, db);
+const titleHolders = new TitleHolders(api, db);
+const campusMilestones = new CampusMilestones(api, db);
+
 const ctx: Ctx = {
   api,
   db,
@@ -141,8 +150,10 @@ const ctx: Ctx = {
   family: new FamilyService(api, db),
   campusMembers: new CampusMembers(api, db),
   userCards: new UserCards(api),
-  userTitles: new UserTitles(api, db),
-  campusMilestones: new CampusMilestones(api, db),
+  userTitles,
+  titleHolders,
+  campusTitles: new CampusTitles(db, campusMilestones, userTitles, titleHolders),
+  campusMilestones,
   campusEvents: new CampusEvents(api, db),
   contributors: new Contributors(),
   campusCoalitions: new CampusCoalitions(api, db),

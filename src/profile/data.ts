@@ -827,13 +827,63 @@ const statusOf = (v: unknown): ProfileStatus | null => {
 };
 
 /** `login`'s status; null = none; undefined = unknown (no server, signed out, offline). */
-/** Someone's titles with their login filled in, and which one they show; undefined = unknown. (Yours are on intra's page.) */
-export async function fetchTitles(login: string): Promise<{ label: string; active: boolean }[] | undefined> {
+export interface ServerTitle {
+  id: number;
+  /** With their login filled in. */
+  label: string;
+  /** The one they show. */
+  active: boolean;
+}
+
+/** Someone's titles; undefined = unknown. */
+export async function fetchTitles(login: string): Promise<ServerTitle[] | undefined> {
   if (!IR_API) return undefined;
   const j = await irGet<{ titles?: unknown }>(`/v1/users/${encodeURIComponent(login)}/titles`);
   if (!j || j === 'auth' || !Array.isArray(j.titles)) return undefined;
-  return (j.titles as { name?: unknown; selected?: unknown }[]).flatMap((t) =>
-    typeof t.name === 'string' && t.name ? [{ label: t.name.replace('%login', () => login), active: t.selected === true }] : [],
+  return (j.titles as { id?: unknown; name?: unknown; selected?: unknown }[]).flatMap((t) =>
+    Number.isInteger(t.id) && typeof t.name === 'string' && t.name
+      ? [{ id: t.id as number, label: t.name.replace('%login', () => login), active: t.selected === true }]
+      : [],
+  );
+}
+
+export interface CampusTitles {
+  titles: { id: number; name: string; count?: number }[];
+  /** 0–99 while the server is still gathering them. */
+  progress?: number;
+}
+
+/** Every title at your campus, most common first, without the login in it; undefined = couldn't load. */
+export async function fetchCampusTitles(): Promise<CampusTitles | undefined> {
+  if (!IR_API) return undefined;
+  const j = await irGet<{ progress?: unknown; titles?: unknown }>('/v1/titles');
+  if (!j || j === 'auth' || !Array.isArray(j.titles)) return undefined;
+  const titles = (j.titles as Record<string, unknown>[]).flatMap((t) => {
+    const name = typeof t.name === 'string' ? shortTitle(t.name, '%login') : '';
+    return Number.isInteger(t.id) && name ? [{ id: t.id as number, name, count: typeof t.count === 'number' ? t.count : undefined }] : [];
+  });
+  return { titles, progress: typeof j.progress === 'number' ? Math.floor(j.progress) : undefined };
+}
+
+/** A title without the login in it ("mtaheri, Pika Pika" → "Pika Pika"); '' for the plain login. */
+export const shortTitle = (label: string, login: string) =>
+  label.replace(login, '').replace(/\s+/g, ' ').replace(/^[\s,]+|[\s,]+$/g, '');
+
+export interface TitleHolder {
+  login: string;
+  name: string;
+  image: string | null;
+}
+
+/** Everyone at your campus with a title, A–Z; undefined = couldn't load. */
+export async function fetchTitleHolders(id: number): Promise<TitleHolder[] | undefined> {
+  if (!IR_API) return undefined;
+  const j = await irGet<{ holders?: unknown }>(`/v1/titles/${id}/holders`);
+  if (!j || j === 'auth' || !Array.isArray(j.holders)) return undefined;
+  return (j.holders as Record<string, unknown>[]).flatMap((h) =>
+    typeof h.login === 'string' && LOGIN_RE.test(h.login)
+      ? [{ login: h.login, name: typeof h.name === 'string' ? h.name : h.login, image: typeof h.image === 'string' && IMG.test(h.image) ? h.image : null }]
+      : [],
   );
 }
 

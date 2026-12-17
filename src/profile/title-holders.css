@@ -1,0 +1,186 @@
+/* The titles window (title-holders.ts): the panel, search and student rows come from piscine-list.css. */
+/* The same height whichever title is picked (phones: full screen, from piscine-list.css). */
+@media (min-width: 768px) {
+  .panel {
+    height: 80vh;
+  }
+}
+input[type='search'] {
+  color: var(--text);
+}
+.x:hover {
+  color: var(--text);
+}
+.cols {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 250px minmax(0, 1fr);
+  border-top: 1px solid var(--line);
+}
+.titles-col {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  border-right: 1px solid var(--line);
+}
+.scope {
+  display: flex;
+  flex: none;
+  margin: 12px 10px 0;
+  padding: 2px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: rgba(var(--ir-ink), 0.05);
+}
+.scope button {
+  flex: 1;
+  min-width: 0;
+  height: 28px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 13px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.scope button:hover {
+  color: var(--text);
+}
+.scope button[aria-pressed='true'] {
+  background: rgba(var(--ir-accent-rgb), 0.18);
+  color: var(--ir-accent-hi);
+}
+input.title-filter {
+  flex: none;
+  margin: 8px 10px 0;
+}
+input.title-filter[hidden] {
+  display: none;
+}
+.progress {
+  flex: none;
+  margin: 10px 12px 0;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.progress[hidden] {
+  display: none;
+}
+.progress div {
+  height: 4px;
+  margin-top: 6px;
+  border-radius: 2px;
+  background: rgba(var(--ir-ink), 0.07);
+  overflow: hidden;
+}
+.progress i {
+  display: block;
+  height: 100%;
+  border-radius: 2px;
+  background: var(--accent);
+  transition: width 300ms;
+}
+.titles {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 10px;
+  scrollbar-width: thin;
+}
+.titles .state {
+  padding: 8px 12px;
+  font-size: 13.5px;
+  line-height: 1.45;
+}
+.titles button span:first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.titles button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  padding: 9px 12px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 14.5px;
+  text-align: left;
+  cursor: pointer;
+}
+.titles button:hover {
+  background: rgba(var(--ir-ink), 0.05);
+  color: var(--text);
+}
+.titles button[aria-pressed='true'] {
+  background: rgba(var(--ir-accent-rgb), 0.14);
+  color: var(--text);
+  font-weight: 600;
+}
+:is(.titles button, .scope button, .x):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.titles .n {
+  flex: none;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--faint);
+  font-variant-numeric: tabular-nums;
+}
+.who-col {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+.tools {
+  padding: 12px 14px;
+}
+.grid {
+  flex: 1;
+  align-content: start;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+}
+/* Phones: the titles in a row to swipe, above the people. */
+@media (max-width: 767px) {
+  .cols {
+    display: flex;
+    flex-direction: column;
+  }
+  .titles {
+    display: flex;
+    flex: none;
+    gap: 6px;
+    overflow: auto hidden;
+  }
+  .titles-col {
+    flex: none;
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .titles button {
+    flex: none;
+    width: auto;
+    white-space: nowrap;
+    background: rgba(var(--ir-ink), 0.05);
+  }
+  .who-col {
+    flex: 1;
+  }
+  .grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

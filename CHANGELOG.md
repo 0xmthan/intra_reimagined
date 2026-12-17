@@ -8,17 +8,24 @@ What changed in each version of Intra Reimagined.
 
 - **Intra Reimagined filter** in the Milestones window: see who else uses the extension. If you hide your badge in the settings, you're only an anonymous dot there, without your name, photo or level.
 - **Title stack**: someone's other titles are stacked under the one they show. Click it to see them all, and on your own profile to pick another.
+- **Who has these titles?** under that list opens a window with everyone at your campus who has each title. It can also list every title at your campus, with how many have it.
 - **Changelog** button in the settings, with what changed in every version.
 
 ### Changed
 
-- The copy login button on profiles is gone.
+- The copy login button on profiles is now a small icon next to the title, and says when it copied.
 
 ### Fixed
 
 - The phone number was missing from profiles. It's now next to the email, when intra shows one: click it to call.
 - Frozen students were missing from the Milestones window. They're now shown at their milestone.
 - The list of your evaluations together no longer closes when you scroll.
+
+### Code
+
+- New `GET /v1/users/:login/titles`, `GET /v1/titles` and `GET /v1/titles/:id/holders` routes, with new `user_titles` and `title_holders` tables. Someone's titles are kept 6 hours; a campus's titles are gathered from its active students, one every 6 seconds, the first time someone there opens them, and checked again after a month.
+- `GET /v1/milestones` marks who uses the extension (`ir`) and counts the anonymous ones per milestone (`anon`).
+- The settings' changelog and the update popup share `src/whats-new.ts`; the changelog now has every released version.
 
 ## 1.0.2 - 2026-12-16
 

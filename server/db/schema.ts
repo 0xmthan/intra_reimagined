@@ -48,6 +48,15 @@ export async function createSchema(sql: postgres.Sql) {
       titles       jsonb not null,
       refreshed_at timestamptz not null default now()
     )`;
+  // Who has a title at a campus (titles.ts).
+  await sql`
+    create table if not exists title_holders (
+      campus_id    integer not null,
+      title_id     integer not null,
+      holders      jsonb not null,
+      refreshed_at timestamptz not null default now(),
+      primary key (campus_id, title_id)
+    )`;
   // Each campus's students' coalitions (coalitions.ts), so a restart doesn't start from nothing.
   await sql`
     create table if not exists campus_coalitions (

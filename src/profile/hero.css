@@ -484,10 +484,50 @@ a.coal-line:hover .coal-flag {
 
 .title-wrap {
   position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+/* Copies the login; says so for a moment. */
+.copy-login {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  height: 34px;
+  margin-top: 2px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.copy-login svg {
+  width: 16px;
+  height: 16px;
+}
+.copy-login:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--text);
+}
+.copy-login.done svg {
+  color: var(--coal);
+}
+.copy-login:focus-visible {
+  outline: 2px solid var(--coal);
+  outline-offset: 2px;
+}
+.copied:empty {
+  display: none;
 }
 
 .title-btn {
   display: inline-flex;
+  min-width: 0;
   align-items: center;
   gap: 8px;
   padding: 6px 12px 6px 10px;
@@ -590,6 +630,35 @@ button.tt-row:focus-visible {
 .tt-row[aria-current] {
   background: rgba(255, 255, 255, 0.06);
   font-weight: 600;
+}
+.tt-who {
+  position: sticky;
+  bottom: -6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: calc(100% + 12px);
+  margin: 6px -6px -6px;
+  padding: 11px;
+  border: 0;
+  border-top: 1px solid var(--line);
+  background: rgb(24, 26, 33);
+  color: var(--muted);
+  font: inherit;
+  font-size: 13.5px;
+  cursor: pointer;
+}
+.tt-who:hover {
+  color: var(--text);
+}
+.tt-who:focus-visible {
+  outline: 2px solid var(--coal);
+  outline-offset: -3px;
+}
+.tt-who svg {
+  width: 16px;
+  height: 16px;
 }
 .tt-name {
   min-width: 0;
@@ -1289,6 +1358,7 @@ a.mini-btn {
   }
   .name-row,
   .coal-line,
+  .title-wrap,
   .chips {
     justify-content: center;
   }

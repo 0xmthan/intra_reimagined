@@ -1,6 +1,6 @@
 // Lists for the viewer's campus, and the extension's contributors:
-//   GET /v1/patronages, /v1/shops, /v1/milestones, /v1/contributors, /v1/events/search,
-//   /v1/events/:id/(users|feedbacks)
+//   GET /v1/patronages, /v1/shops, /v1/milestones, /v1/contributors, /v1/titles, /v1/events/search,
+//   /v1/events/:id/(users|feedbacks), /v1/titles/:id/holders
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { guard, type Ctx } from '../http/context.ts';
 import { send } from '../http/respond.ts';
@@ -13,6 +13,7 @@ export async function campusRoutes(ctx: Ctx, req: IncomingMessage, res: ServerRe
     : url.pathname === '/v1/contributors' ? contributors
     : url.pathname === '/v1/shops' ? shops
     : url.pathname === '/v1/milestones' ? milestones
+    : url.pathname === '/v1/titles' ? titles
     : undefined;
   if (route) {
     const me = guard(ctx, req, res);
@@ -22,6 +23,12 @@ export async function campusRoutes(ctx: Ctx, req: IncomingMessage, res: ServerRe
   if (url.pathname === '/v1/events/search') {
     const me = guard(ctx, req, res, ctx.searchLimiter);
     if (me) await eventSearch(ctx, res, me, (url.searchParams.get('q') ?? '').slice(0, 100).trim());
+    return true;
+  }
+  const tm = url.pathname.match(/^\/v1\/titles\/(\d{1,9})\/holders$/);
+  if (tm) {
+    const me = guard(ctx, req, res);
+    if (me) await titleHolders(ctx, res, me, Number(tm[1]));
     return true;
   }
   const em = url.pathname.match(/^\/v1\/events\/(\d{1,9})\/(users|feedbacks)$/);
@@ -81,6 +88,31 @@ async function milestones({ db, userPiscines, campusMilestones }: Ctx, res: Serv
     const list = users ? markIrUsers(hit.students, users, me) : { students: hit.students };
     return send(res, 200, { campusId, refreshedAt: new Date(hit.refreshedAt).toISOString(), ...list }, { 'Cache-Control': 'private, max-age=600' });
   } catch (e) {
+    console.error(e);
+    return send(res, 502, { error: '42 API unavailable' });
+  }
+}
+
+async function titles({ userPiscines, campusTitles }: Ctx, res: ServerResponse, me: string) {
+  try {
+    const campusId = (await userPiscines.get(me))?.campusId;
+    if (!campusId) return send(res, 404, { error: 'unknown campus' });
+    const r = await campusTitles.get(campusId);
+    if (!r) return send(res, 502, { error: 'titles unavailable' }, { 'Cache-Control': 'no-store' });
+    return send(res, 200, { campusId, ...r }, { 'Cache-Control': r.progress === undefined ? 'private, max-age=600' : 'no-store' });
+  } catch (e) {
+    console.error(e);
+    return send(res, 502, { error: '42 API unavailable' });
+  }
+}
+
+async function titleHolders({ userPiscines, titleHolders }: Ctx, res: ServerResponse, me: string, id: number) {
+  try {
+    const campusId = (await userPiscines.get(me))?.campusId;
+    if (!campusId) return send(res, 404, { error: 'unknown campus' });
+    return send(res, 200, { campusId, holders: await titleHolders.get(campusId, id) }, { 'Cache-Control': 'private, max-age=600' });
+  } catch (e) {
+    if (e instanceof FtApiError && e.status === 404) return send(res, 404, { error: 'unknown title' });
     console.error(e);
     return send(res, 502, { error: '42 API unavailable' });
   }

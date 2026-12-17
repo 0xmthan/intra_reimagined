@@ -5,7 +5,7 @@
 // Built in layers so animated backgrounds can drop in later without touching the rest:
 //   .bg (cover image today; canvas/video later) → .scrim (keeps text readable) → .inner (content)
 import css from './hero.css?inline';
-import { DEFAULT_BANNER_POSITION, checkBannerPosition, checkBannerUrl, fetchAvatar, fetchBanner, fetchStatus, fetchTitles, fetchCoalition, fetchEvalStats, fetchGoals, fetchIrUser, fetchLogtimeSessions, fetchLogtimeWeeks, fetchPiscine, fetchPiscineFromProfile, readHero, type ApiPiscine, type Badge, type CustomBanner, type EvalStats, type Goals, type HeroData, type ProfileStatus, type Week, weeksFromSessions } from './data';
+import { DEFAULT_BANNER_POSITION, checkBannerPosition, checkBannerUrl, fetchAvatar, fetchBanner, fetchStatus, fetchTitles, fetchCoalition, fetchEvalStats, fetchGoals, fetchIrUser, fetchLogtimeSessions, fetchLogtimeWeeks, fetchPiscine, fetchPiscineFromProfile, readHero, shortTitle, type ApiPiscine, type Badge, type CustomBanner, type EvalStats, type Goals, type HeroData, type ProfileStatus, type ServerTitle, type Week, weeksFromSessions } from './data';
 import { PACES } from '../pace/types';
 import { rememberCoalitionColor, syncOwnTheme, showVisitedTheme } from '../theme';
 import { bindPaceTooltips, fmtIsoDate, loadPace, paceSegments, paceTrackHtml } from '../pace/timeline';
@@ -13,6 +13,7 @@ import type { PaceProfile } from '../pace/types';
 import { addTooltip } from '../tooltip';
 import { myLogin } from '../me';
 import { openPiscineList } from './piscine-list';
+import { openTitleHolders } from './title-holders';
 import { NEEDS_LOGIN, connect } from '../auth';
 import { openBannerEditor } from './banner';
 import { clearsIn, openStatusEditor } from './status';
@@ -76,8 +77,8 @@ interface State {
   status?: ProfileStatus | null;
   /** The status just changed: its bubble pops in on the next paint only, not on every repaint. */
   statusPop?: boolean;
-  /** Someone else's titles, from our server (yours are in `data`). */
-  titles?: { label: string; active: boolean }[];
+  /** Their titles from our server. (On your own profile the list is intra's, in `data`: those can be picked.) */
+  titles?: ServerTitle[];
   /** They use Intra Reimagined (and didn't hide it): shows the badge next to the name. */
   irUser?: boolean;
   /** …and helped build it (contributors.json links their GitHub): the badge turns gold. */
@@ -129,7 +130,17 @@ export function mountHero() {
   if (data.own) rememberCoalitionColor(data.coalition?.color, data.cursus.value);
 
   const state: State = { data, intraPhoto: data.avatar, avatar: cachedAvatar(data.login), peekAt: performance.now() };
-  const paint = () => render(hero, state);
+  const paint = () => {
+    // Every paint makes new elements: a list that was open opens again.
+    const open = hero.querySelector<HTMLElement>('[popover]:popover-open');
+    const act = (open?.previousElementSibling as HTMLElement | null)?.dataset.act;
+    const scrolled = open?.scrollTop ?? 0;
+    render(hero, state);
+    const button = act ? hero.querySelector<HTMLElement>(`[data-act="${act}"]`) : null;
+    if (!button) return;
+    togglePopover(button);
+    (button.nextElementSibling as HTMLElement | null)?.scrollTo(0, scrolled);
+  };
   paint();
 
   let req = 0;
@@ -195,13 +206,11 @@ export function mountHero() {
   fetchStatus(data.login).then((s) => {
     if (s !== undefined) setStatus(s);
   });
-  if (!data.own) {
-    fetchTitles(data.login).then((titles) => {
-      if (!titles?.length) return;
-      state.titles = titles;
-      paint();
-    });
-  }
+  fetchTitles(data.login).then((titles) => {
+    if (!titles?.length) return;
+    state.titles = titles;
+    paint();
+  });
   fetchIrUser(data.login).then((ir) => {
     // Theme: yours follows you across devices; someone else's shows on their profile if they share it.
     if (data.own) syncOwnTheme(ir?.theme);
@@ -243,7 +252,14 @@ export function mountHero() {
     const together = (e.target as Element).closest<HTMLElement>('[data-act="together"]');
     if (together) return void togglePopover(together);
     const stack = (e.target as Element).closest<HTMLElement>('[data-act="titles"]');
-    if (stack) return void togglePopover(stack, 260);
+    if (stack) return void togglePopover(stack);
+    const holders = (e.target as Element).closest<HTMLElement>('[data-act="holders"]');
+    if (holders) {
+      holders.closest<HTMLElement>('[popover]')?.hidePopover();
+      const d = state.data;
+      const titles = (state.titles ?? []).map((t) => ({ id: t.id, name: shortTitle(t.label, d.login), active: d.own ? d.title === t.label : t.active }));
+      return void openTitleHolders(titles, { login: d.login });
+    }
     const pick = (e.target as Element).closest<HTMLElement>('[data-title]');
     if (pick) {
       const d = state.data;
@@ -511,6 +527,9 @@ const ICON = {
   phone: '<path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.8 19.8 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.12 4.18 2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z"/>',
   pin: '<path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11Z"/><circle cx="12" cy="10" r="2.5"/>',
   seat: '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>',
+  copy: '<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/>',
+  check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
+  users: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.5-3.6 3-5.5 6.5-5.5s6 1.9 6.5 5.5"/><path d="M16 4.8a3.5 3.5 0 0 1 0 6.4M18.5 14.9c1.8.8 2.8 2.5 3 5.1"/>',
   wallet: '<path d="M3 7a2 2 0 0 1 2-2h13v4"/><rect x="3" y="7" width="18" height="13" rx="2"/><circle cx="16.5" cy="13.5" r="1.5"/>',
   eval: '<path d="m9 11 3 3 8-8"/><path d="M20 12v6a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h9"/>',
   clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
@@ -570,9 +589,6 @@ function togetherHtml(login: string, t?: EvalStats['together']) {
   return `<button type="button" class="together btn-plain" data-act="together" aria-expanded="false" data-tip="${esc(`${you} · ${they}`)}">${line} <span class="tg-caret">▾</span></button><div class="tg-pop" popover>${rows.join('')}</div>`;
 }
 
-/** A title without the login in it ("mtaheri, Pika Pika" → "Pika Pika"); '' for the plain login. */
-const shortTitle = (label: string, login: string) => label.replace(login, '').replace(/\s+/g, ' ').replace(/^[\s,]+|[\s,]+$/g, '');
-
 /** The title under the name. With more of them, it's the top card of a stack that opens into the whole
  * list: on your own profile, picking one there shows it. */
 function titlesHtml(d: HeroData, theirs: State['titles']) {
@@ -588,11 +604,12 @@ function titlesHtml(d: HeroData, theirs: State['titles']) {
       : `<div class="tt-row"${t.active ? ' aria-current="true"' : ''}>${text}</div>`;
   });
   const label = d.own ? 'Change your title' : `${d.login}'s titles`;
-  return `<button type="button" class="title-btn stack${more > 1 ? ' deep' : ''}" data-act="titles" aria-expanded="false" aria-label="${esc(`${d.title}. ${label}`)}"><span class="title-text">${esc(d.title)}</span><span class="title-more">+${more}</span></button><div class="tg-pop tt-pop" popover>${rows.join('')}</div>`;
+  return `<button type="button" class="title-btn stack${more > 1 ? ' deep' : ''}" data-act="titles" aria-expanded="false" aria-label="${esc(`${d.title}. ${label}`)}"><span class="title-text">${esc(d.title)}</span><span class="title-more">+${more}</span></button><div class="tg-pop tt-pop" popover>${rows.join('')}${theirs ? `<button type="button" class="tt-who" data-act="holders">${icon('users')} Who has these titles?</button>` : ''}</div>`;
 }
 
 /** Opens (under its button) or closes the list right after `button`: evaluations together, titles. */
-function togglePopover(button: HTMLElement, minWidth = 340) {
+function togglePopover(button: HTMLElement) {
+  const minWidth = button.dataset.act === 'titles' ? 260 : 340;
   const pop = button.nextElementSibling as HTMLElement | null;
   if (!pop?.classList.contains('tg-pop')) return;
   if (pop.matches(':popover-open')) return pop.hidePopover();
@@ -730,6 +747,7 @@ function render(hero: HTMLElement, { data: d, goals, goalsLoaded, serverWeeks, l
           </div>
           <div class="title-wrap">
             ${titlesHtml(d, titles)}
+            <button type="button" class="copy-login" data-act="copy" data-tip="Copy login" aria-label="Copy login">${icon('copy')}<span class="copied" role="status"></span></button>
           </div>
           <div class="chips">
             ${piscine?.campusId != null
@@ -849,6 +867,16 @@ function bind(hero: HTMLElement, d: HeroData) {
   for (const el of hero.querySelectorAll<HTMLElement>('[data-tip]')) addTooltip(el, el.dataset.tip!.split('\n'), { placement: 'bottom', style: 'v3' });
   bindPaceTooltips(hero);
 
+  const copy = hero.querySelector<HTMLElement>('[data-act="copy"]');
+  copy?.addEventListener('click', async () => {
+    const ok = await navigator.clipboard.writeText(d.login).then(() => true, () => false);
+    copy.classList.toggle('done', ok);
+    setHTML(copy, `${icon(ok ? 'check' : 'copy')}<span class="copied" role="status">${ok ? 'Copied' : 'Couldn’t copy'}</span>`);
+    setTimeout(() => {
+      copy.classList.remove('done');
+      setHTML(copy, `${icon('copy')}<span class="copied" role="status"></span>`);
+    }, 1500);
+  });
   hero.querySelector('[data-act="seat"]')?.addEventListener('click', () => openClusters(d.location.text));
   hero.querySelector('[data-act="give"]')?.addEventListener('click', () => d.giveEl?.click());
   const friendBtn = hero.querySelector<HTMLButtonElement>('[data-act="friend"]');
