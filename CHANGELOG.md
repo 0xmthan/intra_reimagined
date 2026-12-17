@@ -2,7 +2,9 @@
 
 What changed in each version of Intra Reimagined.
 
-## Unreleased
+## 1.0.3 - 2026-12-18
+
+[All commits](https://github.com/0xmthan/intra_reimagined/compare/v1.0.2...v1.0.3)
 
 ### Added
 
