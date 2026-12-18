@@ -17,7 +17,7 @@ export async function userRoutes(ctx: Ctx, req: IncomingMessage, res: ServerResp
   const me = guard(ctx, req, res);
   if (!me) return true;
   if (pm) await piscineList(ctx, res, pm);
-  else if (m) await user(ctx, res, url, m[1].toLowerCase(), m[2]);
+  else if (m) await user(ctx, res, me, m[1].toLowerCase(), m[2]);
   return true;
 }
 
@@ -31,7 +31,8 @@ async function piscineList({ piscines }: Ctx, res: ServerResponse, pm: RegExpMat
   }
 }
 
-async function user(ctx: Ctx, res: ServerResponse, url: URL, login: string, what: string) {
+/** `me`: the signed-in viewer (their evaluations with `login` come along; never anyone else's). */
+async function user(ctx: Ctx, res: ServerResponse, me: string, login: string, what: string) {
   const { family, logtime, userPiscines, campusEvents, outstanding, userCards, userTitles, evals } = ctx;
   try {
     if (what === 'family') return send(res, 200, await family.get(login), { 'Cache-Control': 'private, max-age=600' });
@@ -57,9 +58,9 @@ async function user(ctx: Ctx, res: ServerResponse, url: URL, login: string, what
       return send(res, 200, piscine, { 'Cache-Control': 'private, max-age=86400' });
     }
     const { partners: _, partnerEvals: __, ...stats } = await evals.get(login); // the partner tables stay on the server
-    const viewer = url.searchParams.get('with')?.toLowerCase();
-    const together = viewer && viewer !== login && /^[a-z0-9-]{1,32}$/.test(viewer) ? await evals.together(login, viewer) : undefined;
-    send(res, 200, { ...stats, together }, { 'Cache-Control': 'private, max-age=600' });
+    const together = me !== login ? await evals.together(login, me) : undefined;
+    // `together` depends on who's asking: another account in the same browser mustn't get this copy.
+    send(res, 200, { ...stats, together }, { 'Cache-Control': 'private, max-age=600', Vary: 'Origin, Authorization' });
   } catch (e) {
     if (e instanceof FtApiError && e.status === 404) return send(res, 404, { error: 'unknown login' });
     console.error(e);

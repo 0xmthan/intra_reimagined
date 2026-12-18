@@ -198,7 +198,8 @@ async function pins(ctx: Ctx, req: IncomingMessage, res: ServerResponse, of: str
     let body: unknown;
     try {
       body = JSON.parse((await readBody(req, 2048)).toString('utf8'));
-    } catch {
+    } catch (e) {
+      if (e instanceof BannerError) throw e; // too big: answered 413 below, and the connection closed
       return send(res, 400, { error: 'expected JSON' });
     }
     const pins = (body as { pins?: unknown })?.pins;
@@ -244,7 +245,8 @@ async function ir(ctx: Ctx, req: IncomingMessage, res: ServerResponse, of: strin
     let body: unknown;
     try {
       body = JSON.parse((await readBody(req, 256)).toString('utf8'));
-    } catch {
+    } catch (e) {
+      if (e instanceof BannerError) throw e; // too big: answered 413 below, and the connection closed
       return send(res, 400, { error: 'expected JSON' });
     }
     const b = (body ?? {}) as { hidden?: unknown; mode?: unknown; accent?: unknown; shareTheme?: unknown; announcementPopups?: unknown };

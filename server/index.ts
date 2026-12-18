@@ -7,9 +7,10 @@
 //   GET /v1/titles                    →  { campusId, titles: [{ id, name, count }], progress? }: every title at the viewer's campus;
 //                                     progress (0–99) while they're being gathered (campus-titles.ts)
 //   GET /v1/titles/:id/holders        →  { campusId, holders: [{ login, name, image }] }: who has it at the viewer's campus
-//   GET /v1/users/:login/evaluations[?with=<you>]  →  { login, total, failed, outstanding, refreshedAt,
-//                                                      together?: { with, youEvaluatedThem, theyEvaluatedYou,
-//                                                        evals: [{ project, slug, at, you, team, scaleTeam }] } }
+//   GET /v1/users/:login/evaluations  →  { login, total, failed, outstanding, refreshedAt,
+//                                         together?: { with, youEvaluatedThem, theyEvaluatedYou,
+//                                           evals: [{ project, slug, at, you, team, scaleTeam }] } }:
+//                                         together = you (the signed-in viewer) and them, on someone else's profile
 //   GET /v1/users/:login/logtime      →  { login, sessions: [[startMs, endMs|null], …], syncedAt }: all-time logtime (logtime.ts)
 //   GET /v1/users/:login/events       →  { campusId, events: [{ id, name, kind, location, begin, end, subscribers, max }] }: every event at their campus (events.ts)
 //   GET /v1/events/search?q=<words>   →  { campusId, total, events: [{ …as above, nameHits: [[start, end], …], snippet: { text, hits } | null }] }:
