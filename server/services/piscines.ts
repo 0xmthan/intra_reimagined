@@ -3,10 +3,13 @@
 // in the background (callers get the stored list right away).
 import type { FtApi } from '../lib/ft-api.ts';
 import type { Db, PiscineList, PiscineStudent } from '../db/db.ts';
+import { TtlCache } from '../lib/cache.ts';
 
 const PER_PAGE = 100;
 const MAX_PAGES = 10;
 const STALE_MS = 7 * 86_400_000;
+const MEMORY_ENTRIES = 300; // recently opened lists, in front of the database
+const MEMORY_MS = 24 * 3_600_000;
 const C_PISCINE = 9;
 const CURSUS_42 = 21;
 
@@ -74,7 +77,7 @@ const isCurrent = (l: PiscineList) => !l.students.length || 'cursusEndAt' in l.s
 
 export class PiscineService {
   #inflight = new Map<string, Promise<PiscineList>>();
-  #memory = new Map<string, PiscineList>();
+  #memory = new TtlCache<PiscineList>(MEMORY_ENTRIES);
   readonly #api: FtApi;
   readonly #db: Db | undefined;
 
@@ -91,7 +94,7 @@ export class PiscineService {
         .then(async (students) => {
           const list = { campusId, year, month, students, refreshedAt: new Date() };
           await this.#db?.savePiscineList(list);
-          this.#memory.set(key, list);
+          this.#memory.set(key, list, MEMORY_MS);
           return list;
         })
         .finally(() => this.#inflight.delete(key));
@@ -104,7 +107,7 @@ export class PiscineService {
     const key = `${campusId}/${year}/${month}`;
     const stored = this.#memory.get(key) ?? (await this.#db?.getPiscineList(campusId, year, month));
     if (!stored || !isCurrent(stored)) return this.#refresh(campusId, year, month);
-    this.#memory.set(key, stored);
+    this.#memory.set(key, stored, MEMORY_MS);
     if (Date.now() - new Date(stored.refreshedAt).getTime() > STALE_MS) {
       this.#refresh(campusId, year, month).catch((e) => console.error('piscine refresh failed', key, e));
     }

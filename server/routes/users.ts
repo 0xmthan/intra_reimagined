@@ -10,7 +10,9 @@ import { MONTHS } from '../services/piscines.ts';
 export async function userRoutes(ctx: Ctx, req: IncomingMessage, res: ServerResponse, url: URL): Promise<boolean> {
   const pm = url.pathname.match(/^\/v1\/piscines\/(\d{1,6})\/(\d{4})\/([a-z]+)$/);
   const m = url.pathname.match(/^\/v1\/users\/([a-z0-9-]{1,32})\/(piscine|card|titles|evaluations|family|outstanding|logtime|events)$/i);
-  if (!m && !(pm && MONTHS.includes(pm[3]))) return false;
+  // 42's first piscines were in 2013; nothing can be after next year (so made-up lists aren't fetched or stored).
+  const validPiscine = pm && MONTHS.includes(pm[3]) && Number(pm[2]) >= 2013 && Number(pm[2]) <= new Date().getFullYear() + 1;
+  if (!m && !validPiscine) return false;
 
   const me = guard(ctx, req, res);
   if (!me) return true;
