@@ -49,6 +49,22 @@ export class UserTitles {
     return hit.titles;
   }
 
+  /** What's known without asking 42 (refreshed behind when stale, like `get`); undefined = nothing yet. */
+  async peek(login: string): Promise<UserTitle[] | undefined> {
+    let hit = this.#cache.get(login);
+    if (hit === null) return undefined;
+    if (!hit) {
+      const stored = await this.#db?.getUserTitles(login);
+      if (!stored) return undefined;
+      hit = { titles: stored.titles, refreshedAt: stored.refreshedAt.getTime() };
+      this.#cache.set(login, hit, KEEP_MS);
+    }
+    if (Date.now() - hit.refreshedAt > STALE_MS) {
+      this.refresh(login).catch((e) => console.error('titles refresh failed', login, e));
+    }
+    return hit.titles;
+  }
+
   /** Asks 42 now, whatever is stored. */
   refresh(login: string): Promise<UserTitle[] | null> {
     let p = this.#inflight.get(login);

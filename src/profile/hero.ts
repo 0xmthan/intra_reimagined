@@ -5,7 +5,7 @@
 // Built in layers so animated backgrounds can drop in later without touching the rest:
 //   .bg (cover image today; canvas/video later) → .scrim (keeps text readable) → .inner (content)
 import css from './hero.css?inline';
-import { DEFAULT_BANNER_POSITION, checkBannerPosition, checkBannerUrl, fetchAvatar, fetchBanner, fetchStatus, fetchTitles, fetchCoalition, fetchEvalStats, fetchGoals, fetchIrUser, fetchLogtimeSessions, fetchLogtimeWeeks, fetchPiscine, fetchPiscineFromProfile, readHero, shortTitle, type ApiPiscine, type Badge, type CustomBanner, type EvalStats, type Goals, type HeroData, type ProfileStatus, type ServerTitle, type Week, weeksFromSessions } from './data';
+import { DEFAULT_BANNER_POSITION, checkBannerPosition, checkBannerUrl, fetchAvatar, fetchBanner, fetchStatus, fetchTitles, fetchCoalition, fetchEvalStats, fetchGoals, fetchIrUser, fetchLogtimeSessions, fetchLogtimeWeeks, fetchPiscine, fetchPiscineFromProfile, fetchProfile, readHero, shortTitle, type ApiPiscine, type Badge, type CustomBanner, type EvalStats, type Goals, type HeroData, type IrUser, type ProfilePart, type ProfileStatus, type ServerTitle, type Week, weeksFromSessions } from './data';
 import { PACES } from '../pace/types';
 import { rememberCoalitionColor, syncOwnTheme, showVisitedTheme } from '../theme';
 import { bindPaceTooltips, fmtIsoDate, loadPace, paceSegments, paceTrackHtml } from '../pace/timeline';
@@ -18,6 +18,7 @@ import { NEEDS_LOGIN, connect } from '../auth';
 import { openBannerEditor } from './banner';
 import { clearsIn, openStatusEditor } from './status';
 import { cacheAvatar, cachedAvatar, openAvatarEditor } from './avatar';
+import { cacheProfile, cachedProfile } from './profile-cache';
 import { setHTML } from '../html';
 import { openClusters } from '../clusters';
 import { bindFriendButton } from '../friends';
@@ -84,6 +85,9 @@ interface State {
   /** …and helped build it (contributors.json links their GitHub): the badge turns gold. */
   irContributor?: boolean;
 }
+
+/** The header's parts the server answers in one request (data.ts fetchProfile). */
+const PROFILE_PARTS: readonly ProfilePart[] = ['banner', 'avatar', 'status', 'ir', 'titles', 'piscine'];
 
 // Last known custom banner per login, so it shows from the first paint instead of swapping in
 // after the request (the URL only; the image itself is cached by the browser).
@@ -170,21 +174,23 @@ export function mountHero() {
     return true;
   }, () => false);
   refresh();
-  fetchPiscine(data.login).then(async (piscine) => {
+  // Each part shows from the cache right away, then from the server, painted as it comes and only if it
+  // changed. One request asks for the parts the server can answer without waiting on 42 (fetchProfile);
+  // whatever it leaves out (not known yet, an older server, offline) is asked of its own route.
+  const showPiscine = async (piscine: ApiPiscine | null | undefined) => {
     if (piscine) state.piscine = piscine;
     else if (!data.piscine) state.piscineLabel = (await fetchPiscineFromProfile(data.login))?.label;
     if (state.piscine || state.piscineLabel) paint();
-  });
-  state.banner = cachedBanner(data.login);
-  fetchBanner(data.login).then((banner) => {
+  };
+  const showBanner = (banner: CustomBanner | null | undefined) => {
     if (banner === undefined) return; // unknown (offline / signed out): keep what we have
     cacheBanner(data.login, banner);
     if (JSON.stringify(banner) !== JSON.stringify(state.banner)) {
       state.banner = banner;
       paint();
     }
-  });
-  fetchAvatar(data.login).then((avatar) => {
+  };
+  const showAvatar = (avatar: string | null | undefined) => {
     if (avatar === undefined) return; // unknown (offline / signed out): keep what we have
     cacheAvatar(data.login, avatar);
     if (avatar !== state.avatar) {
@@ -192,7 +198,7 @@ export function mountHero() {
       state.peekAt = performance.now();
       paint();
     }
-  });
+  };
   // Status: hide it when it expires while the page is open.
   let statusTimer: number | undefined;
   const setStatus = (s: ProfileStatus | null) => {
@@ -203,18 +209,15 @@ export function mountHero() {
     paint();
     state.statusPop = false;
   };
-  fetchStatus(data.login).then((s) => {
-    if (s !== undefined) setStatus(s);
-  });
-  fetchTitles(data.login).then((titles) => {
-    if (!titles?.length) return;
+  const showStatus = (s: ProfileStatus | null | undefined) => {
+    if (s !== undefined && JSON.stringify(s) !== JSON.stringify(state.status)) setStatus(s);
+  };
+  const showTitles = (titles: ServerTitle[] | undefined) => {
+    if (!titles?.length || JSON.stringify(titles) === JSON.stringify(state.titles)) return;
     state.titles = titles;
     paint();
-  });
-  fetchIrUser(data.login).then((ir) => {
-    // Theme: yours follows you across devices; someone else's shows on their profile if they share it.
-    if (data.own) syncOwnTheme(ir?.theme);
-    else if (ir?.theme) showVisitedTheme(ir.theme, data.coalition?.color);
+  };
+  const showBadge = (ir: IrUser | undefined) => {
     // Your own badge shows unless you hid it in settings.
     const on = !!ir?.user && !ir.hidden;
     const gold = on && !!ir?.contributor;
@@ -223,6 +226,40 @@ export function mountHero() {
       state.irContributor = gold;
       paint();
     }
+  };
+  const showIr = (ir: IrUser | undefined) => {
+    // Theme: yours follows you across devices; someone else's shows on their profile if they share it.
+    if (data.own) syncOwnTheme(ir?.theme);
+    else if (ir?.theme) showVisitedTheme(ir.theme, data.coalition?.color);
+    showBadge(ir);
+  };
+
+  // Last time's status, titles, badge and piscine (the banner and photo have their own caches, above).
+  // The theme waits for the server: it's applied to the whole page.
+  const cached = cachedProfile(data.login);
+  if (cached.status !== undefined) showStatus(cached.status);
+  showTitles(cached.titles);
+  if (cached.ir) showBadge(cached.ir);
+  if (cached.piscine) state.piscine = cached.piscine;
+  if (cached.piscine) paint();
+
+  state.banner = cachedBanner(data.login);
+  fetchProfile(data.login, PROFILE_PARTS).then((p) => {
+    if (p) cacheProfile(data.login, p.raw);
+    const got = p?.parts ?? {};
+    const has = (f: ProfilePart) => Object.hasOwn(got, f);
+    if (has('banner')) showBanner(got.banner);
+    else fetchBanner(data.login).then(showBanner);
+    if (has('avatar')) showAvatar(got.avatar);
+    else fetchAvatar(data.login).then(showAvatar);
+    if (has('status')) showStatus(got.status);
+    else fetchStatus(data.login).then(showStatus);
+    if (has('ir')) showIr(got.ir);
+    else fetchIrUser(data.login).then(showIr);
+    if (has('titles')) showTitles(got.titles);
+    else fetchTitles(data.login).then(showTitles);
+    if (has('piscine')) void showPiscine(got.piscine);
+    else fetchPiscine(data.login).then(showPiscine);
   });
   fetchEvalStats(data.login).then((evals) => {
     state.evals = evals ?? null;
@@ -295,7 +332,7 @@ export function mountHero() {
       });
     }
     if ((e.target as Element).closest('[data-act="status"]') && state.data.own) {
-      return void openStatusEditor({ current: state.status ?? null, onSaved: setStatus });
+      return void openStatusEditor({ current: state.status ?? null, onSaved: (st) => (setStatus(st), cacheProfile(state.data.login, { status: { status: st } })) });
     }
     if ((e.target as Element).closest('[data-act="photo"]') && state.data.own) {
       return void openAvatarEditor({
