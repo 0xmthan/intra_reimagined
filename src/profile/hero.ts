@@ -224,7 +224,7 @@ export function mountHero() {
       paint();
     }
   });
-  fetchEvalStats(data.login, data.own ? undefined : myLogin()).then((evals) => {
+  fetchEvalStats(data.login).then((evals) => {
     state.evals = evals ?? null;
     paint();
   });

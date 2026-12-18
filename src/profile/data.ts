@@ -1077,11 +1077,11 @@ export interface EvalStats {
   };
 }
 
-/** What this student did as an evaluator (and, with `viewer`, how often you two met), via our server. */
-export async function fetchEvalStats(login: string, viewer?: string): Promise<EvalStats | 'auth' | undefined> {
+/** What this student did as an evaluator (and, on someone else's profile, how often you two met: the server
+ * knows who you are from your sign-in), via our server. */
+export async function fetchEvalStats(login: string): Promise<EvalStats | 'auth' | undefined> {
   if (!IR_API) return undefined;
-  const q = viewer && viewer !== login ? `?with=${encodeURIComponent(viewer)}` : '';
-  const j = await irGet<EvalStats>(`/v1/users/${encodeURIComponent(login)}/evaluations${q}`);
+  const j = await irGet<EvalStats>(`/v1/users/${encodeURIComponent(login)}/evaluations`);
   if (j === 'auth') return j;
   if (!j || typeof j.total !== 'number') return undefined;
   const t = j.together;
