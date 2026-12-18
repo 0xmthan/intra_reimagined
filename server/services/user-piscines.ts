@@ -15,6 +15,16 @@ export class UserPiscines {
     this.#db = db;
   }
 
+  /** What's known without asking 42; undefined = nothing yet (or no such login). */
+  async peek(login: string): Promise<Piscine | undefined> {
+    const hit = this.#cache.get(login);
+    if (hit !== undefined) return hit ?? undefined;
+    const stored = await this.#db?.getPiscine(login);
+    if (!stored || stored.campusId === null) return undefined;
+    this.#cache.set(login, stored, 30 * DAY);
+    return stored;
+  }
+
   /** null = no such login. */
   async get(login: string): Promise<Piscine | null> {
     const hit = this.#cache.get(login);
