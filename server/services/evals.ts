@@ -4,12 +4,16 @@
 // evaluations filled in since the newest one counted are asked for (usually one request) and added
 // on; once a day the whole history is read again, to catch anything 42 changed after the fact.
 import type { FtApi } from '../lib/ft-api.ts';
+import { TtlCache } from '../lib/cache.ts';
 import type { Db, EvalStats, PartnerEval, ProjectName } from '../db/db.ts';
 
 const PER_PAGE = 100;
 const MAX_PAGES = 30; // 3000 evaluations: more than anyone has
 export const EVALS_STALE_MS = 3_600_000; // new evaluations: hourly
 const EVALS_FULL_MS = 24 * 3_600_000; // the whole history again: daily
+// Recently asked-for logins, in front of the database (an entry can be ~100 KB with a long history).
+const MEMORY_ENTRIES = 1000;
+const MEMORY_MS = 24 * 3_600_000;
 
 interface ScaleTeam {
   id: number;
@@ -108,7 +112,7 @@ async function fetchAll(api: FtApi, login: string, since?: number): Promise<Scal
 
 export class EvalService {
   #inflight = new Map<string, Promise<Omit<EvalStats, 'refreshedAt'>>>();
-  #memory = new Map<string, EvalStats>(); // used when there's no database
+  #memory = new TtlCache<EvalStats>(MEMORY_ENTRIES); // hot logins, in front of Postgres (and all there is without it)
   #names = new Map<number, ProjectName>(); // project names and slugs, in front of the database's
   readonly #api: FtApi;
   readonly #db: Db | undefined;
@@ -136,7 +140,7 @@ export class EvalService {
       )
         .then(async (stats) => {
           await this.#db?.saveEvalStats(stats);
-          this.#memory.set(login, { ...stats, refreshedAt: new Date() });
+          this.#memory.set(login, { ...stats, refreshedAt: new Date() }, MEMORY_MS);
           return stats;
         })
         .finally(() => this.#inflight.delete(login));
@@ -185,7 +189,11 @@ export class EvalService {
   }
 
   async get(login: string): Promise<EvalStats> {
-    const stored = (await this.#db?.getEvalStats(login)) ?? this.#memory.get(login);
+    let stored = this.#memory.get(login);
+    if (!stored) {
+      stored = await this.#db?.getEvalStats(login);
+      if (stored) this.#memory.set(login, stored, MEMORY_MS);
+    }
     // Rows saved before partners were tracked are rebuilt instead of served.
     if (!stored || !stored.partners) return { ...(await this.#refresh(login)), refreshedAt: new Date() };
     // Rows from before the evaluations (or their ids) were kept: served as they are, refreshed behind.
