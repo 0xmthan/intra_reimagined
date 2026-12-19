@@ -1,8 +1,12 @@
 // "Who has these titles?": a window with a profile's titles, or all of your campus's, and everyone there who has
 // the one picked. Opened from the title list in the profile header; data from our server (/v1/titles, /v1/titles/:id/holders).
+// The window is the one Milestones, Clusters and the families use (clusters.css, window-frame.ts): moved by its
+// header, resized from its edges, maximized; the lists inside keep piscine-list.css's look.
 import listCss from './piscine-list.css?inline';
+import winCss from '../clusters.css?inline';
 import css from './title-holders.css?inline';
 import { setHTML } from '../html';
+import { MAXIMIZE_BUTTON, setupWindow } from '../window-frame';
 import { fetchCampusTitles, fetchTitleHolders, type CampusTitles, type TitleHolder } from './data';
 
 const HOST_ID = 'ir-title-holders';
@@ -18,8 +22,11 @@ interface Title {
 
 let host: HTMLElement | undefined;
 let onKey: ((e: KeyboardEvent) => void) | undefined;
+let disposeWindow: (() => void) | undefined;
 
 function close() {
+  disposeWindow?.();
+  disposeWindow = undefined;
   host?.remove();
   host = undefined;
   if (onKey) document.removeEventListener('keydown', onKey, true);
@@ -36,12 +43,16 @@ export function openTitleHolders(titles: { id: number; name: string; active: boo
   const sorted = [...titles].sort((a, b) => Number(b.active) - Number(a.active));
   setHTML(
     root,
-    `<style>${listCss}${css}</style>
+    `<style>${winCss}${listCss}${css}</style>
      <div class="bg">
-       <section class="panel" role="dialog" aria-modal="true" aria-label="Who has these titles">
+       <div class="window-frame">
+       <section class="win" role="dialog" aria-modal="true" aria-label="Who has these titles">
          <header>
-           <div><h2></h2><p class="meta"></p></div>
-           <button class="x" type="button" aria-label="Close">✕</button>
+           <div class="heading"><h2></h2><p class="meta"></p></div>
+           <div class="btns">
+             ${MAXIMIZE_BUTTON}
+             <button class="btn x" type="button" title="Close (Esc)" aria-label="Close">✕</button>
+           </div>
          </header>
          <div class="cols">
            <div class="titles-col">
@@ -59,8 +70,10 @@ export function openTitleHolders(titles: { id: number; name: string; active: boo
            </div>
          </div>
        </section>
+       </div>
      </div>`,
   );
+  disposeWindow = setupWindow(root);
   document.body.appendChild(host);
   document.documentElement.classList.add('ir-scroll-lock');
 
