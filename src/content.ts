@@ -1,6 +1,6 @@
 // Intra Reimagined: small, incremental tweaks on top of the original intra UI.
 // Each tweak gets its own function so it can be reviewed and toggled on its own.
-import baseCss from './styles.css?inline';
+import baseCss from './styles';
 import darkCss from './theme/dark.css?inline';
 
 const css = baseCss + darkCss;

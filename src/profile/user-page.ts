@@ -1,6 +1,6 @@
 // Someone's profile page (/users/<login>), laid out like your home page: intra's four 1:1 boxes
 // (an untitled logtime calendar, a Marks / Achievements / Patronages tab box, Projects, Skills)
-// become cards on the home grid (home-grid.ts, styles.css):
+// become cards on the home grid (home-grid.ts, home-grid.css):
 //
 //   Projects (in progress + marks)  | Logtime (reworked)
 //                                   | Skills        | Achievements

@@ -1,0 +1,45 @@
+/* ---------- 42 logo pinned to the top of the sidebar (see logo.ts) ---------- */
+#ir-logo {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 300; /* above the sidebar (10) and navbar (200) */
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 80px;
+  height: 60px;
+  background: rgb(41, 45, 57);
+}
+
+/* Same size intra gave it inside the navbar (`.main-navbar .main-navbar-logo img`). */
+#ir-logo img {
+  height: 30px;
+  width: auto;
+  margin: 0;
+}
+/* Hover: a short glitch like 42's own logo (keycloak's login page): the mark jumps and blurs, then
+   splits into purple, green and pink copies, then settles. Each step holds ~170ms. */
+#ir-logo:hover img { animation: ir-logo-glitch 0.52s steps(1, end); }
+@keyframes ir-logo-glitch {
+  0% { transform: translate(1.5px, -1px) skewX(-6deg); filter: blur(0.7px); }
+  33% {
+    transform: translateX(-0.5px);
+    filter: blur(0.35px) drop-shadow(-2.5px 0 #6b54ff) drop-shadow(2.5px 0 #ff4ea7) drop-shadow(0 1.5px #37cd7c);
+    opacity: 0.9;
+  }
+  66%, 100% { transform: none; filter: none; opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) { #ir-logo:hover img { animation: none; } }
+
+/* The logo's old slot is empty now; start the navbar after the sidebar column instead, so it
+   can't slide over the sidebar icons when the page trackpad-bounces. */
+html.ir-logo-pinned .main-navbar-logo {
+  display: none !important;
+}
+
+html.ir-logo-pinned .main-navbar {
+  margin-left: 80px;
+  width: auto !important;
+}
+

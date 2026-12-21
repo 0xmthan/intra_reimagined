@@ -37,7 +37,7 @@ export function tidyEvaluations() {
   const items = [...list.querySelectorAll(':scope > .project-item')];
   const reviews = items.filter(isPatronageReview);
   if (reviews.length === items.length) {
-    // Nothing real coming up: the home grid's strip stays one line (styles.css).
+    // Nothing real coming up: the home grid's strip stays one line (home-grid.css).
     card.parentElement?.setAttribute('data-empty', '');
     const empty = document.createElement('div');
     empty.className = 'ir-eval-empty';

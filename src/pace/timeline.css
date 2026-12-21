@@ -1,0 +1,140 @@
+/* ---------- pace milestone timeline (v3 style) ---------- */
+#ir-pace-timeline {
+  display: flex;
+  min-height: 144px;
+  background: rgb(23, 23, 23);
+  color: #fff;
+  font-size: 18px;
+}
+
+.ir-pace-eta {
+  flex: 0 0 20%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding: 12px;
+  border-right: 1px solid hsl(0, 0%, 20%);
+  white-space: nowrap;
+}
+
+.ir-pace-scroll {
+  flex: 1;
+  min-width: 0;
+  overflow-x: auto;
+}
+
+.ir-pace-track {
+  position: relative;
+  min-width: 720px;
+  height: 100%;
+  margin: 0 20px;
+}
+
+.ir-pace-months {
+  position: relative;
+  height: 58px;
+  border-bottom: 1px solid hsl(0, 0%, 20%);
+}
+
+.ir-pace-month {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 15px;
+}
+
+.ir-pace-bars {
+  --gap: 4px;
+  position: relative;
+  height: 40px;
+  margin: 22px 0;
+}
+
+.ir-pace-seg {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  gap: 8px;
+  padding: 0 min(8px, calc(var(--w) * 0.2%));
+  border-radius: 6px;
+  background: rgba(128, 128, 128, 0.25); /* not reached yet: grey whatever the accent or mode */
+  overflow: hidden;
+  cursor: default;
+}
+
+.ir-pace-seg.done {
+  background-color: #4fb8bd;
+}
+
+.ir-pace-seg.bare {
+  justify-content: center;
+  padding: 0;
+}
+
+.ir-pace-seg.done .ir-pace-label {
+  font-weight: 700;
+}
+
+.ir-pace-check {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: hsla(0, 0%, 100%, 0.35);
+  font-size: 13px;
+  line-height: 1;
+}
+
+.ir-pace-label {
+  white-space: nowrap;
+}
+
+.ir-pace-today {
+  position: absolute;
+  left: calc(var(--at) * 1%);
+  top: 26px;
+  bottom: 0;
+  width: 2px;
+  margin-left: -1px;
+  background: #ef4444;
+  pointer-events: none;
+}
+
+.ir-pace-today::before {
+  content: '';
+  position: absolute;
+  top: -6px;
+  left: -5px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #ef4444;
+}
+
+@media (max-width: 1199px) {
+  #ir-pace-timeline {
+    flex-direction: column;
+  }
+  .ir-pace-eta {
+    flex-direction: row;
+    border-right: 0;
+    border-bottom: 1px solid hsl(0, 0%, 20%);
+  }
+}
+
+/* "Pace 24 max deadline" row in v2's milestone box */
+.ir-max-deadline {
+  margin-top: 8px;
+}
+
+.ir-max-deadline .ir-end-goal {
+  color: #ef4444 !important;
+}
+

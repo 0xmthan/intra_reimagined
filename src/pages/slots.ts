@@ -60,7 +60,7 @@ export function interceptSlotLinks() {
 
 // ---------- the slots page itself (full page or in the window), reworked in place ----------
 // intra's FullCalendar stays (drag to open a slot, drag to move or resize, × to remove); this
-// restyles it (styles.css, html.ir-slots-page) and adds: a hint and legend bar, two-line day
+// restyles it (slots.css, html.ir-slots-page) and adds: a hint and legend bar, two-line day
 // headers ("THU" / "19"), short hour labels ("6 AM"), and a line at the current time.
 const DAY_NAMES = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
 

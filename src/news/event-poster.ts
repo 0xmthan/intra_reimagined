@@ -1,7 +1,7 @@
 // The poster of an announcement about an event, tucked behind intra's event panel (#smartModal) with
 // a part of it sticking out on the left (over the top when there's no room beside it, on phones).
 // A click slides it out and brings it to the front, large; another puts it back behind the panel.
-// Styles: .ir-event-poster in styles.css. logtime-events.ts adds it, and takes it away on closing.
+// Styles: .ir-event-poster in event-popup.css. logtime-events.ts adds it, and takes it away on closing.
 
 const CLASS = 'ir-event-poster';
 const EASE = 'cubic-bezier(.3, .7, .2, 1)';

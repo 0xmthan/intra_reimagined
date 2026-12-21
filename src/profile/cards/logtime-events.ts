@@ -16,7 +16,7 @@ const FACES = 7; // photos in the tooltip before "+N"
 
 const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
-/** Same colours as the event popup's accents (styles.css, #smartModal). */
+/** Same colours as the event popup's accents (news/event-popup.css, #smartModal). */
 const KIND_COLORS: [string[], string][] = [
   [['association'], '#8f9cff'],
   [['pedago', 'piscine'], '#f5c451'],

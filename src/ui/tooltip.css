@@ -1,0 +1,17 @@
+/* ---------- v3-style tooltip (timeline segments) ---------- */
+.ir-v3-tooltip {
+  position: absolute;
+  z-index: 100003;
+  padding: 8px 16px;
+  border: 1px solid hsla(0, 0%, 100%, 0.25);
+  border-radius: 6px;
+  background: rgb(51, 51, 51);
+  color: #fff;
+  font-size: 15px;
+  line-height: 1.5;
+  text-align: center;
+  white-space: nowrap;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+  pointer-events: none;
+}
+

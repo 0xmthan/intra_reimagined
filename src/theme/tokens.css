@@ -1,0 +1,70 @@
+/* Intra Reimagined: style tweaks layered on top of intra's own CSS. */
+
+/* ---------- theme tokens (theme.ts sets data-ir-mode / data-ir-accent; picked in settings.ts) ----------
+   Dark is the default. Light keeps intra's own light pages and recolors our UI with these; the
+   profile header stays dark either way (it sits on the banner picture). */
+:root {
+  --ir-bg: #0b0d11; /* the profile header's bottom, so the page continues it */
+  --ir-surface: #14171d;
+  --ir-surface-2: #1b1f27;
+  --ir-surface-3: #252a35;
+  --ir-border: rgba(255, 255, 255, 0.09);
+  --ir-text: #e2e4ea;
+  --ir-muted: #a1a7b5;
+  --ir-faint: #737a8a;
+  --ir-ink: 255, 255, 255; /* rgba(var(--ir-ink), a): lines, hovers, glass on our surfaces */
+  --ir-ink-text: 242, 244, 247;
+  --ir-glass-rgb: 16, 18, 24; /* blurred floating panels (friends) */
+  --ir-glass: rgba(16, 18, 24, 0.58);
+  --ir-ok-text: #6ee7a8; /* green as text: seats, "ok" values */
+
+  --ir-accent: #00babc;
+  --ir-accent-rgb: 0, 186, 188; /* for rgba(var(--ir-accent-rgb), a) */
+  --ir-accent-hi: #2ee6e8; /* brighter: highlights, strongest heat cells */
+  --ir-accent-soft: #4fd1d3; /* lighter: links on dark surfaces */
+  --ir-accent-muted: #4fb8bd; /* calmer fill: done milestones on the header's timeline */
+}
+:root[data-ir-accent='green'] {
+  --ir-accent: #3ddc84;
+  --ir-accent-rgb: 61, 220, 132;
+  --ir-accent-hi: #74f0a8;
+  --ir-accent-soft: #6be3a0;
+  --ir-accent-muted: #2f9e62;
+}
+:root[data-ir-mode='light'] {
+  --ir-bg: #f4f5f7;
+  --ir-surface: #ffffff;
+  --ir-surface-2: #f3f4f7;
+  --ir-surface-3: #e6e8ee;
+  --ir-border: rgba(16, 20, 30, 0.11);
+  --ir-text: #1c2130;
+  --ir-muted: #5b6274;
+  --ir-faint: #868c9c;
+  --ir-ink: 16, 20, 30;
+  --ir-ink-text: 28, 33, 48;
+  --ir-glass-rgb: 248, 249, 251;
+  --ir-glass: rgba(248, 249, 251, 0.93);
+  --ir-ok-text: #15834a;
+  /* the bright variants read as text on white: go darker instead */
+  --ir-accent-hi: #00989a;
+  --ir-accent-soft: #00a5a7;
+}
+:root[data-ir-mode='light'][data-ir-accent='green'] {
+  --ir-accent: #2fc274;
+  --ir-accent-rgb: 47, 194, 116;
+  --ir-accent-hi: #1d9d58;
+  --ir-accent-soft: #23a862;
+}
+/* The header keeps the dark tokens in light mode. */
+:root[data-ir-mode='light'] #ir-hero {
+  --ir-surface: #14171d;
+  --ir-surface-2: #1b1f27;
+  --ir-surface-3: #252a35;
+  --ir-border: rgba(255, 255, 255, 0.09);
+  --ir-text: #e2e4ea;
+  --ir-muted: #a1a7b5;
+  --ir-faint: #737a8a;
+  --ir-ink: 255, 255, 255;
+  --ir-ink-text: 242, 244, 247;
+}
+

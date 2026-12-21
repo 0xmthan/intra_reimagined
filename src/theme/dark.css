@@ -4,7 +4,7 @@
    then tags any other light box / dark text it finds with .ir-dk-* classes, styled at the end. */
 
 html.ir-dark {
-  /* the --ir-* tokens are on :root in styles.css */
+  /* the --ir-* tokens are on :root in tokens.css */
   color-scheme: dark;
   background: var(--ir-bg); /* also the overscroll canvas */
 }

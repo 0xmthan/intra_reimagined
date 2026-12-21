@@ -4,7 +4,7 @@
 // projects like the home page's Projects card, names only: "In progress", the recommended ones and
 // your finished ones (from your profile page).
 //  - On projects.intra.42.fr that column is already on the page: it leaves the page (which gets its
-//    width back) and becomes the panel, intra's own element restyled in place (styles.css).
+//    width back) and becomes the panel, intra's own element restyled in place (side-menu.css).
 //  - Elsewhere the panel is built on first open from projects.intra.42.fr's home page.
 // Phones open it over the whole screen above the bottom bar, like Friends.
 import { myLogin } from '../core/me';

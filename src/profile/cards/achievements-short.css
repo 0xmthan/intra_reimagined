@@ -1,0 +1,32 @@
+/* A short Achievements card (narrow layouts): pinned ones become one compact line each. */
+@media (min-width: 768px) {
+  .ir-home-grid > [data-ir-card='achievements'] > .container-inner-item { container: ir-ach / size; }
+}
+@container ir-ach (max-height: 500px) {
+  .ir-ach-pincard { grid-template-columns: 40px 1fr; gap: 10px; padding: 6px 10px; border-radius: 12px; }
+  .ir-ach-pincard .ir-ach-badge { width: 40px; height: 40px; border-radius: 10px; }
+  .ir-ach-pincard .ir-ach-badge img { width: 34px; height: 34px; }
+  .ir-ach-pincard .ir-ach-desc { -webkit-line-clamp: 1; }
+  .ir-ach-pincard .ir-ach-when { display: none; }
+  .ir-ach-pincard .ir-ach-pin { top: 50%; transform: translateY(-50%); }
+  .ir-ach-pinned { gap: 6px; }
+  .ir-ach, .ir-ach-scroll { gap: 10px; }
+}
+/* Long names shorten; the tier dot and the levels chip keep their size. */
+.ir-ach-name { display: flex; align-items: center; min-width: 0; }
+.ir-ach-nametext { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ir-ach-name > .ir-tier.dot, .ir-ach-name > .ir-ach-levels { flex: none; }
+
+/* Phones: no sidebar column, so the logo scrolls away with intra's top bar instead of floating over the page. */
+@media (max-width: 767px) {
+  html.ir-logo-pinned #ir-logo { position: absolute !important; }
+  /* The empty Evaluations strip: title and buttons on top, the rest on its own line. */
+  .ir-home-grid > [data-ir-card='evals'] > .container-inner-item { flex-wrap: wrap !important; }
+  .ir-home-grid > [data-ir-card='evals'] h4.profile-title > .pull-right { order: 1; margin-left: auto !important; }
+  .ir-home-grid > [data-ir-card='evals'] > .container-inner-item > .overflowable-item { order: 2; flex: 1 1 100%; flex-wrap: wrap !important; }
+}
+
+/* Behind the card grid the page stays the page color: the dark theme sometimes paints intra's
+   .page-content as a box (var(--ir-surface)), and the see-through glass cards would turn grey over it. */
+html.ir-dark .page-content:has(.ir-home-grid) { background-color: transparent !important; }
+
