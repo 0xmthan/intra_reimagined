@@ -1,6 +1,6 @@
 // Fewer sidebar icons: E-learning, Forum (Stack Overflow) and Companies move out of the main
 // sidebar into Meta's own side menu. On E-learning and Companies pages, Meta is the active icon.
-import { setHTML } from './html';
+import { setHTML } from '../core/html';
 
 const META = 'https://meta.intra.42.fr';
 

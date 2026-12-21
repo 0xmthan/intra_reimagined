@@ -1,16 +1,16 @@
 // Milestones: a sidebar icon that opens a window with the campus's active students on nested rings,
 // milestone 0 innermost, transcenders outside the last ring, alumni around their label above it (newest nearest). Data from our server (/v1/milestones).
-import winCss from './clusters.css?inline';
+import winCss from '../clusters/clusters.css?inline';
 import css from './milestones.css?inline';
-import anonImage from './anon.webp?inline';
-import { setHTML } from './html';
-import { connect } from './auth';
-import { fetchFriends, fetchMilestones, type MilestoneStudent } from './profile/data';
-import { myLogin, rememberedLogin } from './me';
-import { IR_MARK } from './profile/hero';
+import anonImage from '../core/anon.webp?inline';
+import { setHTML } from '../core/html';
+import { connect } from '../core/auth';
+import { fetchFriends, fetchMilestones, type MilestoneStudent } from '../profile/data';
+import { myLogin, rememberedLogin } from '../core/me';
+import { IR_MARK } from '../profile/hero';
 import { funnel, layout, scatter, DOT } from './milestones-layout';
 import { zoomPan } from './milestones-zoom';
-import { MAXIMIZE_BUTTON, setupWindow } from './window-frame';
+import { MAXIMIZE_BUTTON, setupWindow } from '../ui/window-frame';
 
 const BUTTON_ID = 'ir-milestones-button';
 const HOST_ID = 'ir-milestones';

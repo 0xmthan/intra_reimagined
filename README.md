@@ -39,7 +39,7 @@
 
 ## Profile
 
-A new header puts your level, coalition, attendance, evaluations, next deadline and milestone timeline in one place. Add your own banner, photo and status, and everyone using the extension sees them. Pick dark or light mode, with an accent color that can follow your coalition.
+A new header puts your level, coalition, attendance, evaluations, next deadline and milestone timeline in one place. Add your own banner, photo and status, and everyone using the extension sees them. Pick dark or light mode, with an accent color that can follow your coalition. People who share their theme show it on their profile, or you can choose to always see yours.
 
 ## A home page worth opening
 
@@ -70,13 +70,15 @@ Follow the branches to see where the family goes on, or open **All families** to
 
 **Friends** is a private list with everyone's seat, level, logtime and deadline.
 
-**Clusters, shop and slots** open in windows over the page, so you never lose your place.
+**Clusters, shop and slots** open in windows over the page, so you never lose your place. You can move, resize and maximize them.
 
 <br clear="all" />
 
 ## Everywhere else
 
 Search students, projects and pages with <kbd>⌘K</kbd> or <kbd>Ctrl+K</kbd>, read tips from other students under project pages, and enjoy small fixes to the evaluation form, the correction point history and more.
+
+Miss the original intra? Turn the extension off in its settings, and back on with one click.
 
 ## Install
 
@@ -92,7 +94,7 @@ It works on the classic intra (`profile.intra.42.fr`), not on the new profile v3
 ## Your data
 
 - You log in on 42's own page, so the extension never sees your password.
-- Our server keeps what you add, like your friends list, comments, status, photo, banner and theme. Some 42 data is cached to keep things fast.
+- Our server keeps what you add, like your friends list, comments, status, photo, banner, theme and settings. Some 42 data is cached to keep things fast.
 - Only you can see your friends list, and adding someone doesn't notify them.
 - All the code is in this repo, including the server.
 

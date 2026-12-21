@@ -2,7 +2,7 @@
 // by everyone using Intra Reimagined who visits the profile, like a Discord or WhatsApp status.
 // The bubble on your own profile opens this editor. The server checks and stores it
 // (server/lib/status.ts); here we only keep the input within the same limits.
-import { setHTML } from '../html';
+import { setHTML } from '../core/html';
 import { STATUS_MAX_TEXT, saveStatus, type ProfileStatus } from './data';
 import { EMOJI_PICKER_CSS, mountEmojiPicker } from './emoji-picker';
 

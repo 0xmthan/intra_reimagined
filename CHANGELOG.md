@@ -2,6 +2,29 @@
 
 What changed in each version of Intra Reimagined.
 
+## 1.0.4 - 2026-12-21
+
+[All commits](https://github.com/0xmthan/intra_reimagined/compare/v1.0.3...v1.0.4)
+
+### Added
+
+- **Always use my theme** in the settings: every profile shows in your own mode and accent, even when its owner shares a theme. It's saved to your account, so it follows you to your other devices.
+- **Turn off Intra Reimagined** in the settings: go back to the original intra in this browser. A round button in the bottom right corner turns it back on.
+
+### Changed
+
+- The piscine and titles windows can now be moved, resized and maximized, like the Milestones and Clusters windows.
+- Profiles you've opened before show their status, titles, badge and piscine right away, then update if something changed.
+
+### Code
+
+- New `GET /v1/users/:login/profile?fields=…` route: the banner, photo, status, pins, badge, titles and piscine in one request. It never waits on 42; what it doesn't know yet is left out, and the extension asks that part's own route.
+- The last answer for the 100 most recently opened profiles is kept in `localStorage` (`src/profile/profile-cache.ts`).
+- "Always use my theme" is saved through `PUT /v1/me/ir` (`ownThemeOnly`, new `own_theme_only` column in `ir_users`); the server then leaves other people's themes out of its answers.
+- `GET /v1/users/:login/evaluations` takes who's asking from the sign-in; `?with=` is ignored.
+- The server's in-memory caches have a size limit, and JSON bodies that are too big get a 413.
+- The files in `src/` are sorted into folders by feature (see [CONTRIBUTING.md](CONTRIBUTING.md#where-things-are)).
+
 ## 1.0.3 - 2026-12-18
 
 [All commits](https://github.com/0xmthan/intra_reimagined/compare/v1.0.2...v1.0.3)

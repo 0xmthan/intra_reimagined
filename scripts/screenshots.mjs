@@ -121,7 +121,7 @@ const THEMES = {
   darkTeal: { light: false, green: false },
   lightTeal: { light: true, green: false },
 };
-/** Switches the theme on the page only (the attributes src/theme.ts sets), without saving it. */
+/** Switches the theme on the page only (the attributes src/theme/theme.ts sets), without saving it. */
 const setTheme = ({ light, green }) => {
   const html = document.documentElement;
   if (light) html.dataset.irMode = 'light';

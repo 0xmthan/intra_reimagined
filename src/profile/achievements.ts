@@ -6,7 +6,7 @@
 //     description, date and wallet reward; on your own page each has a pin button
 // "See all achievements" opens that page in a window over this one (like Clusters; slots.ts wires it).
 import { fetchPins, savePins } from './data';
-import { myLogin } from '../me';
+import { myLogin } from '../core/me';
 
 const DAY = 86_400_000;
 const TIERS: Record<string, string> = { easy: 'bronze', medium: 'silver', hard: 'gold', challenge: 'platinum' };

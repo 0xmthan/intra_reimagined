@@ -5,11 +5,11 @@
 // notifications as read (intra's own "mark all as read", as its bell did). The unread count is
 // intra's bell's, which intra keeps up to date in its hidden top bar.
 import css from './news.css?inline';
-import { setHTML } from './html';
-import { openEventPanel } from './profile/logtime-events';
-import { fetchAnnouncements, type Announcement } from './profile/data';
+import { setHTML } from '../core/html';
+import { openEventPanel } from '../profile/logtime-events';
+import { fetchAnnouncements, type Announcement } from '../profile/data';
 import { CARD_CSS, announcementCard, announcementPopup } from './announcements';
-import { settingsUrl } from './settings';
+import { settingsUrl } from '../pages/settings';
 
 const BAR_ID = 'ir-news-bar';
 const DRAWER_ID = 'ir-news-drawer';

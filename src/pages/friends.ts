@@ -11,11 +11,11 @@
 // API doesn't have them), on a slow schedule. Each part is refreshed while the panel is open and
 // the tab is visible (see STALE). The last values are kept in extension storage, so the panel
 // opens filled in on any intra page and updates in place.
-import { setHTML } from './html';
-import { myLogin } from './me';
-import { openClusters } from './clusters';
-import { primeUserTip } from './user-tooltip';
-import { fetchFriendStats, fetchFriends, saveFriend } from './profile/data';
+import { setHTML } from '../core/html';
+import { myLogin } from '../core/me';
+import { openClusters } from '../clusters/clusters';
+import { primeUserTip } from '../ui/user-tooltip';
+import { fetchFriendStats, fetchFriends, saveFriend } from '../profile/data';
 
 const HOST = 'ir-friends';
 const PROFILE = 'https://profile.intra.42.fr';

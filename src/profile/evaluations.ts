@@ -3,7 +3,7 @@
 // move into a collapsed "Patronage reviews (n)" section at the bottom. Intra's "Hide" toggle (it
 // only collapses the whole card) goes away. The header gets an "Open 1h slot" button, and your open
 // (not yet booked) slots show with a way to remove each.
-import { SLOTS_CHANGED } from '../slots';
+import { SLOTS_CHANGED } from '../pages/slots';
 
 const SECTION_ID = 'ir-patronage-reviews';
 

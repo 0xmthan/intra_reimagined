@@ -2,8 +2,8 @@
 // never says which evaluations flagged it "Outstanding project". From our server (the same data as
 // the ★ on the home page's marks): a ★ per flag under the mark, saying who gave them, and a tag on
 // each of those evaluators' evaluations. The server counts flags per project, over all its retries.
-import { addTooltip } from './tooltip';
-import { fetchOutstanding } from './profile/data';
+import { addTooltip } from '../ui/tooltip';
+import { fetchOutstanding } from '../profile/data';
 
 export async function addProjectOutstanding() {
   if (location.hostname !== 'projects.intra.42.fr') return;

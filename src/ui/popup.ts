@@ -1,6 +1,6 @@
 // A popup over the page in our theme: an optional header, content that scrolls, and a row with a
 // button (and a link). Used after an update (whats-new.ts) and for announcements (news.ts).
-import { setHTML } from './html';
+import { setHTML } from '../core/html';
 
 const TAG = 'intra-reimagined-message';
 

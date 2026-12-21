@@ -2,11 +2,11 @@
 // a window like Clusters' and Milestones'. Tabs on the left, for now only Announcements: write one (poster, title, text, who it's from,
 // who gets it, from when until when), preview it, publish it, and the recent ones with a Delete.
 // The button is only a convenience: the server checks every request (server/routes/announcements.ts).
-import winCss from './clusters.css?inline';
+import winCss from '../clusters/clusters.css?inline';
 import css from './admin.css?inline';
 import { BUTTON_LABEL, CARD_CSS, SOURCE_LABEL, announcementCard, announcementPopup, sourceName } from './announcements';
-import { setHTML } from './html';
-import { popupOpen } from './popup';
+import { setHTML } from '../core/html';
+import { popupOpen } from '../ui/popup';
 import {
   BANNER_MAX_BYTES,
   BANNER_TYPES,
@@ -18,12 +18,12 @@ import {
   type AdminAnnouncement,
   type AdminPanel,
   type NewAnnouncement,
-} from './profile/data';
-import { liveSearch, marked } from './profile/agenda-search';
-import { dataUrl, prepareImage } from './profile/image';
-import { openEventPanel } from './profile/logtime-events';
-import { settingsUrl } from './settings';
-import { MAXIMIZE_BUTTON, setupWindow } from './window-frame';
+} from '../profile/data';
+import { liveSearch, marked } from '../profile/agenda-search';
+import { dataUrl, prepareImage } from '../profile/image';
+import { openEventPanel } from '../profile/logtime-events';
+import { settingsUrl } from '../pages/settings';
+import { MAXIMIZE_BUTTON, setupWindow } from '../ui/window-frame';
 
 const BUTTON_ID = 'ir-admin-tool';
 const HASH = '#admin'; // in the address while it's open: a refresh reopens it, Back closes it

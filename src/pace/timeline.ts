@@ -1,8 +1,8 @@
 // v3-style milestone timeline, shown under the profile banner on v2 profile pages
 // (your own home page and other users' /users/<login> pages).
 import { V3_ORIGIN, type PaceMessage, type PaceProfile } from './types';
-import { addTooltip } from '../tooltip';
-import { setHTML } from '../html';
+import { addTooltip } from '../ui/tooltip';
+import { setHTML } from '../core/html';
 
 const ROOT_ID = 'ir-pace-timeline';
 const MAX_DEADLINE_ID = 'ir-max-deadline';

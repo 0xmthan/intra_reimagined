@@ -2,8 +2,8 @@
 // JSON endpoints intra's page calls. Works on your own home page and on other users' profiles.
 // Interactive bits (title picker, cursus select, "give points") keep a handle on intra's original
 // element so we can trigger intra's own behaviour instead of re-implementing it.
-import { myLogin } from '../me';
-import { dropToken, getToken } from '../auth';
+import { myLogin } from '../core/me';
+import { dropToken, getToken } from '../core/auth';
 
 export interface TitleOption {
   label: string;

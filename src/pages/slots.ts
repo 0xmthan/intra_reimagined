@@ -1,6 +1,6 @@
 // Manage slots (profile.intra.42.fr/slots) opens in a window over the page, like Clusters
 // (clusters.ts), instead of leaving it. Closing it tells the Evaluations card to refresh its slots.
-import { bindPopupHash, openFramePopup } from './clusters';
+import { bindPopupHash, openFramePopup } from '../clusters/clusters';
 
 export const SLOTS_URL = 'https://profile.intra.42.fr/slots';
 export const SLOTS_CHANGED = 'ir-slots-changed';

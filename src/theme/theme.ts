@@ -6,7 +6,7 @@
 // classes, judged from the original light-theme colors. Saturated colors, images and emojis are
 // never touched, so they keep their true colors.
 
-import { saveIrTheme } from './profile/data';
+import { saveIrTheme } from '../profile/data';
 
 const DONE = 'irDk'; // data-ir-dk on elements already looked at
 // Our own UI is designed dark already; intra's sidebar is natively dark.

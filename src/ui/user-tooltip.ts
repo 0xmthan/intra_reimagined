@@ -4,7 +4,7 @@
 // own tooltip (hidden in styles.css), which lost its photo ("url(undefined)") and sat on a flat
 // teal box. Same data source as intra's: /users/<login>?ams=true, cached for the session. Intra refuses
 // pisciners (403): those come from our server.
-import { fetchUserCard } from './profile/data';
+import { fetchUserCard } from '../profile/data';
 
 const HOST_ID = 'ir-user-tip';
 const DELAY = 350;

@@ -1,8 +1,8 @@
 // How one of our own announcements looks: poster, title, text, who it's from. The same card in the
 // drawer (news.ts), the popup for important ones and the admin panel's preview (admin.ts).
-import { renderMarkdown } from './markdown';
-import { showPopup, type PopupResult } from './popup';
-import type { Announcement } from './profile/data';
+import { renderMarkdown } from '../core/markdown';
+import { showPopup, type PopupResult } from '../ui/popup';
+import type { Announcement } from '../profile/data';
 
 export const SOURCE_LABEL: Record<Announcement['source'], string> = {
   ir: 'Intra Reimagined',

@@ -1,7 +1,7 @@
 // Window gestures follow VS Code's modal editor: independent edges/corners, a fixed opposite
 // edge, header dragging with center snapping, and double-click to maximize or reset an axis.
 // https://github.com/microsoft/vscode/blob/main/src/vs/workbench/browser/parts/editor/modalEditorPart.ts
-import { setHTML } from './html';
+import { setHTML } from '../core/html';
 
 type Rect = { left: number; top: number; width: number; height: number };
 type Edge = 'n' | 'e' | 's' | 'w' | 'ne' | 'nw' | 'se' | 'sw';

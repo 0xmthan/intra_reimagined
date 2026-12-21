@@ -2,8 +2,8 @@
 // Uses the same read-only endpoints as intra's own typeahead (students, projects) plus a few
 // "jump to" pages. Enter with nothing picked runs intra's full search page.
 import css from './search.css?inline';
-import { setHTML } from './html';
-import { myLogin } from './me';
+import { setHTML } from '../core/html';
+import { myLogin } from '../core/me';
 
 const HOST_ID = 'ir-palette';
 const PROFILE = 'https://profile.intra.42.fr';

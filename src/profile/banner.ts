@@ -3,7 +3,7 @@
 // header (like Twitter's banner crop). The server checks and stores the image as is (GIFs keep
 // moving) plus where it sits: a focal point in % and a zoom (server/lib/banners.ts). The header
 // draws it with the same math as the frame here (hero.css, .custom-banner .cover).
-import { setHTML } from '../html';
+import { setHTML } from '../core/html';
 import {
   BANNER_MAX_BYTES,
   BANNER_MAX_ZOOM,

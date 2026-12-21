@@ -7,7 +7,7 @@
 // "All families" opens every family at your campus (families.ts). Built with DOM APIs in a shadow
 // root that replaces the pane's contents (on profile pages, and the copy in our home card).
 import { fetchFamily, type Family } from './data';
-import { myLogin } from '../me';
+import { myLogin } from '../core/me';
 import { openFamilies } from './families';
 
 const HOST = 'ir-family-tree';

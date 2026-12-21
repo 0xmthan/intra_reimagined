@@ -3,10 +3,10 @@
 // (validated or failed with the mark, doing it, or never did it) and how many times they had
 // evaluated it as a corrector. Markdown, with images uploaded to our server; one level of replies;
 // your own comments can be edited and deleted (admins can delete anyone's).
-import { connect } from './auth';
-import { setHTML } from './html';
-import { renderMarkdown } from './markdown';
-import { userPhoto } from './user-tooltip';
+import { connect } from '../core/auth';
+import { setHTML } from '../core/html';
+import { renderMarkdown } from '../core/markdown';
+import { userPhoto } from '../ui/user-tooltip';
 import {
   deleteComment,
   editComment,
@@ -18,7 +18,7 @@ import {
   type CommentsPage,
   type ProjectComment,
   type Standing,
-} from './profile/data';
+} from '../profile/data';
 
 const HOST = 'ir-project-comments';
 const MAX_BODY = 4000; // same as server/comments.ts

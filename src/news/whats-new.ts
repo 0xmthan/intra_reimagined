@@ -4,9 +4,9 @@
 // clears the note, so it shows until it's been closed once.
 // The settings page opens the same popup with every version (showChangelog).
 import changelog from 'virtual:ir-changelog';
-import { PLANET } from './gate';
-import { renderMarkdown } from './markdown';
-import { showPopup } from './popup';
+import { PLANET } from '../core/gate';
+import { renderMarkdown } from '../core/markdown';
+import { showPopup } from '../ui/popup';
 
 const KEY = 'updatedTo'; // the version, set by background.ts
 const CHANGELOG_URL = 'https://github.com/0xmthan/intra_reimagined/blob/master/CHANGELOG.md';

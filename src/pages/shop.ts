@@ -2,10 +2,10 @@
 // the address. Inside the window (the framed shop, html.ir-embed) the page is reworked: intra's side
 // column (wallet, categories, Orders) becomes a slim bar above the products, and the products a grid
 // of cards (styles.css). Buying stays intra's own: its confirm popup and form, in the frame.
-import { bindPopupHash, openFramePopup } from './clusters';
-import { setHTML } from './html';
-import { NEEDS_LOGIN } from './auth';
-import { fetchOtherShops, type CampusShop } from './profile/data';
+import { bindPopupHash, openFramePopup } from '../clusters/clusters';
+import { setHTML } from '../core/html';
+import { NEEDS_LOGIN } from '../core/auth';
+import { fetchOtherShops, type CampusShop } from '../profile/data';
 
 const SHOP = 'https://shop.intra.42.fr';
 const ICON =

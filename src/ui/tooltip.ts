@@ -1,7 +1,7 @@
 // Hover tooltips for elements we add after intra has initialised its own tooltips.
 //  - 'intra': same Bootstrap 3 markup as intra, so intra's CSS styles it identically.
 //  - 'v3':    the boxed style profile-v3 uses (see .ir-v3-tooltip in styles.css).
-import { setHTML } from './html';
+import { setHTML } from '../core/html';
 
 type Style = 'intra' | 'v3';
 

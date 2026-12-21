@@ -1,4 +1,4 @@
-// Stats for the friends panel (src/friends.ts), for a whole list at once: name, photo, seat, wallet
+// Stats for the friends panel (src/pages/friends.ts), for a whole list at once: name, photo, seat, wallet
 // and eval points from 42's API in one batched call (/v2/users, up to 100 students), plus their
 // levels from /v2/cursus_users on a slower clock (levels move slowly). Not one profile page per
 // friend. Each student is cached and shared by everyone who follows them, so 42 is asked about a

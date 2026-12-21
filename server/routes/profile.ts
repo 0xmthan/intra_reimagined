@@ -19,7 +19,7 @@ const AVATAR_MAX_BYTES = 5 * 1024 * 1024;
 const AVATAR_MIN_SIDE = 128;
 const AVATAR_MAX_RATIO = 2;
 
-// Theme choices the extension offers (src/theme.ts MODES / ACCENTS).
+// Theme choices the extension offers (src/theme/theme.ts MODES / ACCENTS).
 const MODES = ['dark', 'light'];
 const ACCENTS = ['default', 'green', 'coalition'];
 

@@ -45,7 +45,13 @@ Set `PUBLIC_URL` to `http://127.0.0.1:8787`, and give your 42 app the redirect U
 | --- | --- |
 | `src/content.ts` | The entry point: decides what runs on which page |
 | `src/profile/` | The profile header and the home page cards |
-| `src/` | Everything else: windows, sidebar, search, themes |
+| `src/clusters/`, `src/milestones/`, `src/news/`, `src/projects/` | One folder per feature; news has the announcements and the admin panel |
+| `src/pages/` | Friends, shop, slots and settings |
+| `src/nav/` | The sidebar, its tools and search |
+| `src/theme/` | Dark and light mode, accents |
+| `src/ui/` | Shared popups, tooltips and windows |
+| `src/core/` | Login, updates and small helpers |
+| `src/styles.css` | Styles for intra's own pages |
 | `server/routes/` | The API's endpoints |
 | `server/services/` | Data from 42, and how it's cached |
 | `server/db/` | Postgres tables and queries |

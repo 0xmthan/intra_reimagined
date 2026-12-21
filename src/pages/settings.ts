@@ -1,13 +1,13 @@
 // Settings: a gear in intra's left icon sidebar that opens intra's own settings page
 // (/users/<login>/edit), where we add an "Intra Reimagined" entry to its side menu.
-import { setHTML } from './html';
-import { myLogin } from './me';
-import { installUrl, updateInfo } from './update';
-import { fetchCoalition, fetchContributors, fetchIrUser, saveAnnouncementPopups, saveIrHidden, saveIrTheme, saveOwnThemeOnly } from './profile/data';
-import { IR_MARK, IR_MARK_GOLD } from './profile/hero';
-import { ACCENTS, MODES, coalitionColor, currentAccent, currentMode, hasMainCoalition, rememberCoalitionColor, setPref } from './theme';
-import { setOff } from './switches';
-import { showChangelog } from './whats-new';
+import { setHTML } from '../core/html';
+import { myLogin } from '../core/me';
+import { installUrl, updateInfo } from '../core/update';
+import { fetchCoalition, fetchContributors, fetchIrUser, saveAnnouncementPopups, saveIrHidden, saveIrTheme, saveOwnThemeOnly } from '../profile/data';
+import { IR_MARK, IR_MARK_GOLD } from '../profile/hero';
+import { ACCENTS, MODES, coalitionColor, currentAccent, currentMode, hasMainCoalition, rememberCoalitionColor, setPref } from '../theme/theme';
+import { setOff } from '../core/switches';
+import { showChangelog } from '../news/whats-new';
 
 /** The installed version, from the manifest (vite.config.ts copies it from package.json). */
 const VERSION = ((globalThis as { browser?: { runtime: { getManifest(): { version: string } } } }).browser ??

@@ -4,8 +4,8 @@
 // link (e.g. a student's seat) loads that page in the whole tab, which also closes the window.
 // The same window (openFramePopup) shows other intra pages too, like Manage slots (slots.ts).
 import css from './clusters.css?inline';
-import { setHTML } from './html';
-import { MAXIMIZE_BUTTON, setupWindow } from './window-frame';
+import { setHTML } from '../core/html';
+import { MAXIMIZE_BUTTON, setupWindow } from '../ui/window-frame';
 
 export const CLUSTERS_URL = 'https://meta.intra.42.fr/clusters';
 export const EMBED_PARAM = 'ir-embed';

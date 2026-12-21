@@ -38,7 +38,7 @@ function emojiData(): Plugin {
 }
 
 /** `virtual:ir-changelog`: CHANGELOG.md's released versions, newest first, for the popup after an update
- * and the settings' changelog (src/whats-new.ts). Without the commits links and the "Code" parts, which are for developers. */
+ * and the settings' changelog (src/news/whats-new.ts). Without the commits links and the "Code" parts, which are for developers. */
 function changelog(): Plugin {
   const id = 'virtual:ir-changelog';
   return {
