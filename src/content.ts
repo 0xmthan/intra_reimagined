@@ -28,7 +28,7 @@ import { showWhatsNew } from './news/whats-new';
 import { initSearchShortcut, setSidebarTools } from './nav/topbar';
 import { tidySidebar } from './nav/sidebar-links';
 import { isOwnProfilePath, myLogin, rememberLogin, rememberedLogin } from './core/me';
-import { addClustersButton, initEmbed, isEmbedFrame } from './clusters/clusters';
+import { addClustersButton, embedReady, initEmbed, isEmbedFrame } from './clusters/clusters';
 import { addShopWindow, reworkShopPage } from './pages/shop';
 import { addMilestonesButton } from './milestones/milestones';
 import { interceptSlotLinks, reworkSlotsPage } from './pages/slots';
@@ -84,13 +84,20 @@ async function main() {
     if (document.getElementById(STYLE_ID)) return;
     injectStyles();
     initTheme();
-    await domReady();
+    // Intra's version never shows here either: the window says it's loading until ours is in place.
     initEmbed();
-    reworkSlotsPage();
-    reworkAchievementsPage();
-    reworkShopPage();
-    initClusterZoom();
-    initUserTooltips(); // students on the clusters map
+    document.documentElement.classList.add(PAGE_PENDING);
+    await domReady();
+    try {
+      reworkSlotsPage();
+      reworkAchievementsPage();
+      reworkShopPage();
+      initClusterZoom();
+      initUserTooltips(); // students on the clusters map
+    } finally {
+      reveal();
+      embedReady();
+    }
     return;
   }
   if (window !== window.top || document.getElementById(STYLE_ID)) return;
@@ -126,11 +133,6 @@ async function main() {
   // shows anyway after a few seconds, whatever happens).
   if (location.origin === V2_ORIGIN && isProfilePage()) document.documentElement.classList.add(HERO_PENDING);
   document.documentElement.classList.add(TOOLS_PENDING, PAGE_PENDING);
-  const reveal = () => {
-    if (!document.documentElement.classList.contains(PAGE_PENDING)) return;
-    document.documentElement.classList.remove(PAGE_PENDING);
-    document.documentElement.classList.add(PAGE_SHOWN);
-  };
   let failsafe: ReturnType<typeof setTimeout> | undefined;
   void domReady().then(() => (failsafe = setTimeout(reveal, 3000)));
   let leaving = false;
@@ -143,6 +145,13 @@ async function main() {
   notifyUpdate();
   // One popup at a time: what's new first, then important announcements.
   if (!leaving) void showWhatsNew().then(() => (NEEDS_LOGIN && location.origin === V2_ORIGIN ? popupImportantNews() : undefined));
+}
+
+/** Shows the page, hidden until our layout is in place. */
+function reveal() {
+  if (!document.documentElement.classList.contains(PAGE_PENDING)) return;
+  document.documentElement.classList.remove(PAGE_PENDING);
+  document.documentElement.classList.add(PAGE_SHOWN);
 }
 
 /** Everything we do to the page once it has parsed; 'leaving' when it redirects instead. */
