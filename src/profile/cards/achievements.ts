@@ -24,6 +24,7 @@ export type Ach = {
   series: string;
   level: number;
   done: boolean;
+  progress?: [number, number]; // not earned yet: how far, of how many (5 of 7)
   ongoing: boolean; // the next levels of a series you've started
 };
 
@@ -34,6 +35,8 @@ export function parseAchievements(doc: Document | Element): Ach[] {
     const when = i.querySelector('.achieved p')?.textContent?.trim();
     const t = when ? Date.parse(when) : NaN;
     const tip = h?.querySelector('[data-toggle="tooltip"]')?.getAttribute('title') ?? h?.querySelector('[data-original-title]')?.getAttribute('data-original-title') ?? '';
+    const bar = i.querySelector('.achievement-item--status .progress'); // its tooltip: "5 / 7"
+    const [, at, of] = (bar?.getAttribute('title') || bar?.getAttribute('data-original-title') || '').match(/^\s*([\d.]+)\s*\/\s*([\d.]+)\s*$/) ?? [];
     return {
       name: h?.firstChild?.textContent?.trim() ?? '',
       desc: i.querySelector('.achievement-item--content > p')?.textContent?.trim() ?? '',
@@ -47,6 +50,7 @@ export function parseAchievements(doc: Document | Element): Ach[] {
       series: i.dataset.name ?? h?.firstChild?.textContent?.trim() ?? '',
       level: Number(i.dataset.position) || 1,
       done: i.dataset.done === 'true',
+      progress: Number(of) > 0 ? [Number(at), Number(of)] : undefined,
       ongoing: !!i.dataset.ongoing,
     };
   });
