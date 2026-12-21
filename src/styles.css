@@ -1697,6 +1697,8 @@ html.ir-no-topbar #ir-logo { z-index: 1001 !important; }
 .ir-tier.platinum { --t: #8fe3ff; }
 .ir-tier.dot { margin-left: 7px; vertical-align: 1px; }
 .ir-tier.dot::before { width: 6px; height: 6px; box-shadow: none; }
+/* Only the list inside scrolls (cards' contents do by default): it's wider than this, which would scroll sideways. */
+.ir-home-grid > [data-ir-card='achievements'] > .container-inner-item > .ir-ach { overflow: visible; }
 /* The scrollbar sits in the card's right padding (the negative margin), not over the 46% or the rows. */
 .ir-ach-scroll { flex: 1 1 auto; min-height: 0; overflow-x: hidden; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; margin-right: -14px; padding-right: 14px; }
 .ir-ach-list { flex: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
