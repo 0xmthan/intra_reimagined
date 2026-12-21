@@ -6,9 +6,9 @@
 // tree shows the one level intra's own #patronages pane lists. Everyone links to their profile;
 // "All families" opens every family at your campus (families.ts). Built with DOM APIs in a shadow
 // root that replaces the pane's contents (on profile pages, and the copy in our home card).
-import { fetchFamily, type Family } from './data';
-import { myLogin } from '../core/me';
-import { openFamilies } from './families';
+import { fetchFamily, type Family } from '../data';
+import { myLogin } from '../../core/me';
+import { openFamilies } from '../windows/families';
 
 const HOST = 'ir-family-tree';
 const LOGIN = /^[a-z0-9-]{1,32}$/i;

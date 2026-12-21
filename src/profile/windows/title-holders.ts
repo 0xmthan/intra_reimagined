@@ -3,11 +3,11 @@
 // The window is the one Milestones, Clusters and the families use (clusters.css, window-frame.ts): moved by its
 // header, resized from its edges, maximized; the lists inside keep piscine-list.css's look.
 import listCss from './piscine-list.css?inline';
-import winCss from '../clusters/clusters.css?inline';
+import winCss from '../../clusters/clusters.css?inline';
 import css from './title-holders.css?inline';
-import { setHTML } from '../core/html';
-import { MAXIMIZE_BUTTON, setupWindow } from '../ui/window-frame';
-import { fetchCampusTitles, fetchTitleHolders, type CampusTitles, type TitleHolder } from './data';
+import { setHTML } from '../../core/html';
+import { MAXIMIZE_BUTTON, setupWindow } from '../../ui/window-frame';
+import { fetchCampusTitles, fetchTitleHolders, type CampusTitles, type TitleHolder } from '../data';
 
 const HOST_ID = 'ir-title-holders';
 

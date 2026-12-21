@@ -8,7 +8,7 @@
 //  - Elsewhere the panel is built on first open from projects.intra.42.fr's home page.
 // Phones open it over the whole screen above the bottom bar, like Friends.
 import { myLogin } from '../core/me';
-import { fetchProjectsHome, fetchRecommended } from '../profile/projects';
+import { fetchProjectsHome, fetchRecommended } from '../profile/cards/projects';
 
 const PROJECTS = 'https://projects.intra.42.fr';
 const ON = 'ir-menu-panel';

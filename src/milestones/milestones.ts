@@ -7,7 +7,7 @@ import { setHTML } from '../core/html';
 import { connect } from '../core/auth';
 import { fetchFriends, fetchMilestones, type MilestoneStudent } from '../profile/data';
 import { myLogin, rememberedLogin } from '../core/me';
-import { IR_MARK } from '../profile/hero';
+import { IR_MARK } from '../profile/header/hero';
 import { funnel, layout, scatter, DOT } from './milestones-layout';
 import { zoomPan } from './milestones-zoom';
 import { MAXIMIZE_BUTTON, setupWindow } from '../ui/window-frame';

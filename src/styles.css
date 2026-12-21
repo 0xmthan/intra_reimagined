@@ -356,7 +356,7 @@ html.ir-logo-pinned .main-navbar {
   display: none !important;
 }
 
-/* ---------- new profile header (profile/hero.ts) replaces intra's banner ---------- */
+/* ---------- new profile header (profile/header/hero.ts) replaces intra's banner ---------- */
 html.ir-hero-on .profile-item .profile-banner,
 html.ir-hero-on #ir-pace-timeline {
   display: none !important;
@@ -609,7 +609,7 @@ html.ir-embed .page-content .container-item {
   display: none !important;
 }
 
-/* ---------- home Projects card: your marks under the current ones (profile/projects.ts) ---------- */
+/* ---------- home Projects card: your marks under the current ones (profile/cards/projects.ts) ---------- */
 .ir-proj-head {
   margin: 14px 0 6px;
   font-size: 11px;
@@ -660,7 +660,7 @@ html.ir-embed .page-content .container-item {
 .ir-skills-tabs button { height: 22px; line-height: 22px !important; padding: 0 12px !important; font-size: 12px !important; letter-spacing: 0.02em !important; }
 .ir-sort button[aria-checked="true"], .ir-sort button[aria-selected="true"] { background: rgba(var(--ir-accent-rgb), 0.18); color: var(--ir-accent); }
 
-/* ---------- home: Skills and Expertises in one card (profile/skills.ts) ---------- */
+/* ---------- home: Skills and Expertises in one card (profile/cards/skills.ts) ---------- */
 /* Above the chart: its SVG reaches up over the header. */
 .ir-skills-title { display: flex; align-items: center; justify-content: space-between; gap: 8px; position: relative; z-index: 2; }
 .ir-skills-tabs { font-weight: 400; }
@@ -697,7 +697,7 @@ html.ir-embed .page-content .container-item {
 .ir-expertises-links a { border: 0 !important; padding: 0 !important; text-transform: none !important; color: var(--ir-muted) !important; }
 .ir-expertises-links a:hover { color: var(--ir-text) !important; }
 
-/* Recommended projects (profile/projects.ts): like the in-progress rows, quieter. */
+/* Recommended projects (profile/cards/projects.ts): like the in-progress rows, quieter. */
 .ir-rec-item { color: var(--ir-text) !important; opacity: 0.85; }
 .ir-rec-item:hover { opacity: 1; color: var(--ir-accent) !important; }
 .ir-rec-more {
@@ -712,7 +712,7 @@ html.ir-embed .page-content .container-item {
 }
 .ir-rec-more:hover { text-decoration: underline; }
 
-/* ---------- home Evaluations card: patronage reviews folded away (profile/evaluations.ts) ---------- */
+/* ---------- home Evaluations card: patronage reviews folded away (profile/cards/evaluations.ts) ---------- */
 .ir-eval-empty { padding: 6px 10px; color: var(--ir-muted); font-size: 14px; }
 #ir-patronage-reviews { margin-top: 6px; }
 #ir-patronage-reviews > summary {
@@ -1047,7 +1047,7 @@ html body .row.ir-home-grid > [data-ir-card] > .container-inner-item.boxed { bac
   .row.ir-home-grid.ir-user-grid { grid-template-rows: none; grid-template-areas: none; }
 }
 
-/* ---------- home Agenda (profile/agenda.ts): intra's list, restyled ---------- */
+/* ---------- home Agenda (profile/cards/agenda.ts): intra's list, restyled ---------- */
 .ir-agenda :is(#events-list, .ir-agenda-rows) { display: flex; flex-direction: column; gap: 6px; padding: 0 !important; }
 .ir-agenda .ir-agenda-day {
   margin: 10px 2px 2px;
@@ -1154,7 +1154,7 @@ html body .row.ir-home-grid > [data-ir-card] > .container-inner-item.boxed { bac
 .ir-agenda .event-overflow > .event-registered { background: rgba(61, 220, 132, 0.14) !important; color: #3ddc84 !important; }
 .ir-agenda .event-overflow > .event-full { background: rgba(255, 107, 107, 0.14) !important; color: #ff7a7a !important; }
 
-/* Search (profile/agenda-search.ts): the field under the title; results replace intra's list. */
+/* Search (profile/cards/agenda-search.ts): the field under the title; results replace intra's list. */
 .ir-home-grid > [data-ir-card='agenda'] > .ir-agenda > .ir-agenda-search {
   flex: none;
   display: flex;
@@ -1679,7 +1679,7 @@ html.ir-dark .main-left-navbar > ._ > li > a:hover > .visible-overlay { display:
 /* The pinned logo sits over the sidebar's top (which is now lifted to 1000). */
 html.ir-no-topbar #ir-logo { z-index: 1001 !important; }
 
-/* ---------- Achievements card (profile/achievements.ts): progress, then everything earned ---------- */
+/* ---------- Achievements card (profile/cards/achievements.ts): progress, then everything earned ---------- */
 .ir-ach { display: flex; flex-direction: column; min-height: 0; flex: 1 1 auto; gap: 12px; margin-top: 4px; }
 .ir-ach-head { display: grid; grid-template-columns: auto 1fr auto; align-items: baseline; gap: 4px 10px; }
 .ir-ach-count { font-size: 13px; color: var(--ir-muted); }
@@ -2160,7 +2160,7 @@ html[data-ir-mode='light'] :is(.ir-agenda .event-item, #smartModal) {
 }
 
 /* Who's subscribed, added under an event's description when it's opened from the Logtime calendar
-   (profile/logtime-events.ts): photo and login, each linking to the profile. */
+   (profile/cards/logtime-events.ts): photo and login, each linking to the profile. */
 #smartModal .ir-event-subs { margin-top: 18px; padding-top: 14px; border-top: 1px solid rgba(var(--ir-ink), 0.07); }
 #smartModal .ir-event-subs-head { display: flex; align-items: baseline; gap: 8px; margin-bottom: 10px; font-size: 13px; }
 #smartModal .ir-event-subs-head b { font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; font-size: 11.5px; color: var(--accent-ink, var(--accent, var(--ir-accent))); }
@@ -2195,7 +2195,7 @@ html[data-ir-mode='light'] :is(.ir-agenda .event-item, #smartModal) {
 #smartModal .ir-event-friends-head span { color: var(--ir-faint, var(--ir-muted)); }
 #smartModal .ir-event-friends .ir-event-sub { color: var(--ir-text) !important; }
 
-/* Everyone's feedback on a past event, under its subscribers (profile/logtime-events.ts). */
+/* Everyone's feedback on a past event, under its subscribers (profile/cards/logtime-events.ts). */
 #smartModal .ir-event-fb { margin-top: 18px; padding-top: 14px; border-top: 1px solid rgba(var(--ir-ink), 0.07); }
 #smartModal .ir-event-fb-list { display: grid; gap: 10px; }
 #smartModal .ir-event-fb-item {

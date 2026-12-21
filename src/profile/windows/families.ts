@@ -4,11 +4,11 @@
 // Data from our server (GET /v1/patronages, server/family.ts); the tree layout is family.ts's.
 // The window is the one Milestones and Clusters use (clusters.css, window-frame.ts): moved by its
 // header, resized from its edges, maximized.
-import winCss from '../clusters/clusters.css?inline';
-import { setHTML } from '../core/html';
-import { MAXIMIZE_BUTTON, setupWindow } from '../ui/window-frame';
-import { fetchCampusFamilies, type Family } from './data';
-import { TREE_CSS, dragToPan, layout } from './family';
+import winCss from '../../clusters/clusters.css?inline';
+import { setHTML } from '../../core/html';
+import { MAXIMIZE_BUTTON, setupWindow } from '../../ui/window-frame';
+import { fetchCampusFamilies, type Family } from '../data';
+import { TREE_CSS, dragToPan, layout } from '../cards/family';
 
 const HOST = 'ir-families';
 const ICON =

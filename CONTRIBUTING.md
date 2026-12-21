@@ -44,7 +44,7 @@ Set `PUBLIC_URL` to `http://127.0.0.1:8787`, and give your 42 app the redirect U
 | Path | What's there |
 | --- | --- |
 | `src/content.ts` | The entry point: decides what runs on which page |
-| `src/profile/` | The profile header and the home page cards |
+| `src/profile/` | Profiles and the home page: `header/`, `cards/` and `windows/` |
 | `src/clusters/`, `src/milestones/`, `src/news/`, `src/projects/` | One folder per feature; news has the announcements and the admin panel |
 | `src/pages/` | Friends, shop, slots and settings |
 | `src/nav/` | The sidebar, its tools and search |

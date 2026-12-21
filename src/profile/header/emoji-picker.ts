@@ -3,7 +3,7 @@
 // Chrome (customElements is null there). The list comes from unicode-emoji-json, trimmed at build
 // time (vite.config.ts, `virtual:ir-emoji`), so nothing is fetched while it runs.
 import groups from 'virtual:ir-emoji';
-import { setHTML } from '../core/html';
+import { setHTML } from '../../core/html';
 
 interface Options {
   onPick: (emoji: string) => void;

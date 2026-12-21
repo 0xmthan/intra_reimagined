@@ -2,9 +2,9 @@
 // projects, with retries in a dropdown) are only on your profile page (/users/<you>), as others see
 // it. This copies that "Marks" list into the card, under the current ones, as intra's own markup, so
 // it looks and behaves as on the profile page. Follows intra's cursus select like the rest of the card.
-import { myLogin } from '../core/me';
-import { fetchOutstanding, fetchProfilePage } from './data';
-import { addTooltip } from '../ui/tooltip';
+import { myLogin } from '../../core/me';
+import { fetchOutstanding, fetchProfilePage } from '../data';
+import { addTooltip } from '../../ui/tooltip';
 
 const LIST_ID = 'ir-home-marks';
 const REC_ID = 'ir-home-recommended';

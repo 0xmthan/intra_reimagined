@@ -59,7 +59,7 @@ select {
 
 /* A custom banner sits where its owner put it (banner editor): the image point at --cover-pos stays
    at that point of the header, zoomed around it, so the crop holds at any header width. Same math
-   as the editor's frame (src/profile/banner.ts). */
+   as the editor's frame (src/profile/header/banner.ts). */
 .hero.custom-banner .bg {
   overflow: hidden;
 }

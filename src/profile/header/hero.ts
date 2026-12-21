@@ -5,23 +5,23 @@
 // Built in layers so animated backgrounds can drop in later without touching the rest:
 //   .bg (cover image today; canvas/video later) → .scrim (keeps text readable) → .inner (content)
 import css from './hero.css?inline';
-import { DEFAULT_BANNER_POSITION, checkBannerPosition, checkBannerUrl, fetchAvatar, fetchBanner, fetchStatus, fetchTitles, fetchCoalition, fetchEvalStats, fetchGoals, fetchIrUser, fetchLogtimeSessions, fetchLogtimeWeeks, fetchPiscine, fetchPiscineFromProfile, fetchProfile, readHero, shortTitle, type ApiPiscine, type Badge, type CustomBanner, type EvalStats, type Goals, type HeroData, type IrUser, type ProfilePart, type ProfileStatus, type ServerTitle, type Week, weeksFromSessions } from './data';
-import { PACES } from '../pace/types';
-import { rememberCoalitionColor, syncOwnTheme, showVisitedTheme } from '../theme/theme';
-import { bindPaceTooltips, fmtIsoDate, loadPace, paceSegments, paceTrackHtml } from '../pace/timeline';
-import type { PaceProfile } from '../pace/types';
-import { addTooltip } from '../ui/tooltip';
-import { myLogin } from '../core/me';
-import { openPiscineList } from './piscine-list';
-import { openTitleHolders } from './title-holders';
-import { NEEDS_LOGIN, connect } from '../core/auth';
+import { DEFAULT_BANNER_POSITION, checkBannerPosition, checkBannerUrl, fetchAvatar, fetchBanner, fetchStatus, fetchTitles, fetchCoalition, fetchEvalStats, fetchGoals, fetchIrUser, fetchLogtimeSessions, fetchLogtimeWeeks, fetchPiscine, fetchPiscineFromProfile, fetchProfile, readHero, shortTitle, type ApiPiscine, type Badge, type CustomBanner, type EvalStats, type Goals, type HeroData, type IrUser, type ProfilePart, type ProfileStatus, type ServerTitle, type Week, weeksFromSessions } from '../data';
+import { PACES } from '../../pace/types';
+import { rememberCoalitionColor, syncOwnTheme, showVisitedTheme } from '../../theme/theme';
+import { bindPaceTooltips, fmtIsoDate, loadPace, paceSegments, paceTrackHtml } from '../../pace/timeline';
+import type { PaceProfile } from '../../pace/types';
+import { addTooltip } from '../../ui/tooltip';
+import { myLogin } from '../../core/me';
+import { openPiscineList } from '../windows/piscine-list';
+import { openTitleHolders } from '../windows/title-holders';
+import { NEEDS_LOGIN, connect } from '../../core/auth';
 import { openBannerEditor } from './banner';
 import { clearsIn, openStatusEditor } from './status';
 import { cacheAvatar, cachedAvatar, openAvatarEditor } from './avatar';
-import { cacheProfile, cachedProfile } from './profile-cache';
-import { setHTML } from '../core/html';
-import { openClusters } from '../clusters/clusters';
-import { bindFriendButton } from '../pages/friends';
+import { cacheProfile, cachedProfile } from '../profile-cache';
+import { setHTML } from '../../core/html';
+import { openClusters } from '../../clusters/clusters';
+import { bindFriendButton } from '../../pages/friends';
 import { attachBlackhole } from './blackhole';
 
 export const HERO_ID = 'ir-hero';

@@ -5,7 +5,7 @@
 // with"), so the role is where the page's owner is among the links. The history is paginated:
 // on open we pull the other pages in (same HTML, our cookies) and drop the pagination.
 // Intra's own list stays; filtering only hides entries, and days left empty.
-import { el } from './achievements';
+import { el } from './cards/achievements';
 
 type Role = 'evaluator' | 'evaluated' | 'other';
 type Entry = { nodes: HTMLElement[]; role: Role; project: string; defense: string };

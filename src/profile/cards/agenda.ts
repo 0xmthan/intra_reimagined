@@ -3,8 +3,8 @@
 //   - headers grouping the events: This week, Next week, Later in November, December, ...
 //   - short months ("Nov") and the event's kind as a tag in front of its title
 //   - the whole row (or "See more") opens the event in the same panel as the Logtime calendar's,
-//     with who's subscribed (profile/logtime-events.ts); exams open intra's own popup
-//   - a search field over every event, past ones too (profile/agenda-search.ts)
+//     with who's subscribed (profile/cards/logtime-events.ts); exams open intra's own popup
+//   - a search field over every event, past ones too (profile/cards/agenda-search.ts)
 // Re-applied whenever intra swaps the list (filters).
 import { addAgendaSearch } from './agenda-search';
 import { openEventPanel } from './logtime-events';

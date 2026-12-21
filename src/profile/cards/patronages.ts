@@ -1,9 +1,9 @@
 // Your home page (/) has no Patronages tab; your full profile page (/users/<you>) does. Fetch that
 // page and show its patronages (who you patron, who patrons you) as one more card in the home grid,
 // using intra's own markup so intra's styles (and our dark mode) apply as on the profile page.
-import { myLogin } from '../core/me';
+import { myLogin } from '../../core/me';
 import { renderFamilyTree } from './family';
-import { fetchProfilePage } from './data';
+import { fetchProfilePage } from '../data';
 
 const CARD_ID = 'ir-home-patronages';
 

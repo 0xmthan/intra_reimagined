@@ -7,9 +7,9 @@
 //                                   | Patronages (family tree)
 //
 // intra's own nodes are moved, not copied, so its scripts (skills chart, dropdowns) keep working.
-import { renderFamilyTree } from './family';
-import { reworkLogtime } from './logtime';
-import { appendMarks } from './projects';
+import { renderFamilyTree } from './cards/family';
+import { reworkLogtime } from './cards/logtime';
+import { appendMarks } from './cards/projects';
 
 const titled = (box: Element | null | undefined, title: string) =>
   box?.querySelector('h4.profile-title')?.firstChild?.textContent?.trim() === title;

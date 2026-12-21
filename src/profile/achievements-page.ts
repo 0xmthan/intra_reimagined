@@ -5,7 +5,7 @@
 //   - a grid of cards; a series (Bonus Hunter 1–4, CodinGame Challenger: Fall/Summer/…) is one card
 //     with a pip per level, its current level and what the next one asks; click it for every level
 // It replaces intra's list and filters (nothing of ours depends on their scripts).
-import { ago, el, parseAchievements, type Ach } from './achievements';
+import { ago, el, parseAchievements, type Ach } from './cards/achievements';
 
 const KINDS: [string, string][] = [
   ['', 'All'],

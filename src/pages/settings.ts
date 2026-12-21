@@ -4,7 +4,7 @@ import { setHTML } from '../core/html';
 import { myLogin } from '../core/me';
 import { installUrl, updateInfo } from '../core/update';
 import { fetchCoalition, fetchContributors, fetchIrUser, saveAnnouncementPopups, saveIrHidden, saveIrTheme, saveOwnThemeOnly } from '../profile/data';
-import { IR_MARK, IR_MARK_GOLD } from '../profile/hero';
+import { IR_MARK, IR_MARK_GOLD } from '../profile/header/hero';
 import { ACCENTS, MODES, coalitionColor, currentAccent, currentMode, hasMainCoalition, rememberCoalitionColor, setPref } from '../theme/theme';
 import { setOff } from '../core/switches';
 import { showChangelog } from '../news/whats-new';

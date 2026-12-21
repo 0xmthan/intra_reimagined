@@ -6,7 +6,7 @@
 // intra's bell's, which intra keeps up to date in its hidden top bar.
 import css from './news.css?inline';
 import { setHTML } from '../core/html';
-import { openEventPanel } from '../profile/logtime-events';
+import { openEventPanel } from '../profile/cards/logtime-events';
 import { fetchAnnouncements, type Announcement } from '../profile/data';
 import { CARD_CSS, announcementCard, announcementPopup } from './announcements';
 import { settingsUrl } from '../pages/settings';

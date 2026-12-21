@@ -4,11 +4,11 @@
 // "See more". The list previews who's subscribed (a few photos and the count); "+N" or the row
 // opens the panel, which lists everyone.
 // The tooltip lives in its own shadow root on <body>, so the card's overflow never clips it.
-import { removeEventPoster, tuckEventPoster } from '../news/event-poster';
-import { getFriends } from '../pages/friends';
-import { myLogin } from '../core/me';
-import { userPhoto } from '../ui/user-tooltip';
-import { fetchAnnouncements, fetchEventFeedbacks, fetchEventUsers, type CampusEvent, type EventUser } from './data';
+import { removeEventPoster, tuckEventPoster } from '../../news/event-poster';
+import { getFriends } from '../../pages/friends';
+import { myLogin } from '../../core/me';
+import { userPhoto } from '../../ui/user-tooltip';
+import { fetchAnnouncements, fetchEventFeedbacks, fetchEventUsers, type CampusEvent, type EventUser } from '../data';
 
 const DAY = 86_400_000;
 const MAX_SPAN_DAYS = 14; // a long event marks at most its first two weeks

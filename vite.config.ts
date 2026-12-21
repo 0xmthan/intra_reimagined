@@ -17,7 +17,7 @@ function manifest(): Plugin {
   };
 }
 
-/** `virtual:ir-emoji`: the status editor's emoji list (src/profile/emoji-picker.ts), built from
+/** `virtual:ir-emoji`: the status editor's emoji list (src/profile/header/emoji-picker.ts), built from
  * unicode-emoji-json down to what the picker needs: [group, [[emoji, name, skin tones?], …]][].
  * Emoji newer than 15.0 are left out: most systems can't draw them yet. */
 function emojiData(): Plugin {

@@ -9,8 +9,8 @@
 // it has any: 42's API (so our server) is late with a session that just started. The calendar
 // also marks days with campus events (logtime-events.ts). Built with DOM APIs in a shadow root inside
 // the card; intra's own calendar is hidden.
-import { myLogin } from '../core/me';
-import { fetchCampusEvents, fetchLogtimeSessions } from './data';
+import { myLogin } from '../../core/me';
+import { fetchCampusEvents, fetchLogtimeSessions } from '../data';
 import { attachEvents, markEvents, setCardEvents } from './logtime-events';
 
 const HOST = 'ir-logtime';

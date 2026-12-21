@@ -4,9 +4,9 @@
 // The editor is opened by the camera button on your own profile photo. The server checks and
 // stores the image (server/routes/profile.ts, with the banners' upload rules); here we only
 // turn and shrink it (image.ts) and check its type and size before uploading.
-import { setHTML } from '../core/html';
-import { rememberedLogin } from '../core/me';
-import { AVATAR_MAX_BYTES, BANNER_TYPES, checkAvatarUrl, saveAvatar } from './data';
+import { setHTML } from '../../core/html';
+import { rememberedLogin } from '../../core/me';
+import { AVATAR_MAX_BYTES, BANNER_TYPES, checkAvatarUrl, saveAvatar } from '../data';
 import { dataUrl, prepareImage } from './image';
 
 interface Options {

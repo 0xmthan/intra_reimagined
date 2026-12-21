@@ -19,9 +19,9 @@ import {
   type AdminPanel,
   type NewAnnouncement,
 } from '../profile/data';
-import { liveSearch, marked } from '../profile/agenda-search';
-import { dataUrl, prepareImage } from '../profile/image';
-import { openEventPanel } from '../profile/logtime-events';
+import { liveSearch, marked } from '../profile/cards/agenda-search';
+import { dataUrl, prepareImage } from '../profile/header/image';
+import { openEventPanel } from '../profile/cards/logtime-events';
 import { settingsUrl } from '../pages/settings';
 import { MAXIMIZE_BUTTON, setupWindow } from '../ui/window-frame';
 

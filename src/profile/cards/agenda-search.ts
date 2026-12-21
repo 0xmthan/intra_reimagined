@@ -2,7 +2,7 @@
 // description (server: /v1/events/search, which ranks them). While there's a query, the results take
 // the place of intra's list, which stays as it was underneath; clearing the field brings it back.
 // The rows copy the markup of intra's, so styles.css (.ir-agenda) dresses both alike.
-import { HAS_API, searchCampusEvents, type EventMatch, type Span } from './data';
+import { HAS_API, searchCampusEvents, type EventMatch, type Span } from '../data';
 import { openEventPanel } from './logtime-events';
 
 const DEBOUNCE_MS = 200;
