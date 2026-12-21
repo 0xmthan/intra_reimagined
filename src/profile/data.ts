@@ -495,7 +495,7 @@ function campusEvents(list: unknown[]): [CampusEvent, Record<string, unknown>][]
     ]);
 }
 
-/** Every event at `login`'s campus, oldest first; undefined = unknown (no server, signed out). */
+/** Every event at your campus, or for someone else the ones they subscribed to, oldest first; undefined = unknown (no server, signed out). */
 export async function fetchCampusEvents(login: string): Promise<CampusEvent[] | undefined> {
   if (!IR_API) return undefined;
   const j = await irGet<{ events: unknown }>(`/v1/users/${encodeURIComponent(login)}/events`);

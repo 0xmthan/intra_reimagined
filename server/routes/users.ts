@@ -51,7 +51,7 @@ async function user(ctx: Ctx, res: ServerResponse, me: string, login: string, wh
     if (what === 'events') {
       const campusId = (await userPiscines.get(login))?.campusId;
       if (!campusId) return send(res, 404, { error: 'unknown campus' });
-      return send(res, 200, { campusId, events: await campusEvents.get(campusId) }, { 'Cache-Control': 'private, max-age=600' });
+      return send(res, 200, { campusId, events: await (login === me.toLowerCase() ? campusEvents.get(campusId) : campusEvents.subscribed(login)) }, { 'Cache-Control': 'private, max-age=600' });
     }
     if (what === 'outstanding') return send(res, 200, await outstanding.get(login), { 'Cache-Control': 'private, max-age=600' });
     if (what === 'card') {

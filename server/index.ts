@@ -15,7 +15,8 @@
 //                                     for extensions up to 1.0.4
 //   GET /v1/users/:login/logtime/days →  { login, timeZone, today, days: { "2026-12-21": seconds, … }, syncedAt }: the same per day,
 //                                     in their campus's time zone; days without logtime are left out
-//   GET /v1/users/:login/events       →  { campusId, events: [{ id, name, kind, location, begin, end, subscribers, max }] }: every event at their campus (events.ts)
+//   GET /v1/users/:login/events       →  { campusId, events: [{ id, name, kind, location, begin, end, subscribers, max }] }: every event at your campus;
+//                                     for someone else, only the ones they subscribed to (events.ts)
 //   GET /v1/events/search?q=<words>   →  { campusId, total, events: [{ …as above, nameHits: [[start, end], …], snippet: { text, hits } | null }] }:
 //                                     the viewer's campus's events, past ones too, by name then description, best 50 first
 //                                     (lib/event-search.ts); 202 { pending: true } while a campus's first load runs
