@@ -2,7 +2,7 @@
 //   GET /v1/users/:login/banner, PUT|DELETE /v1/me/banner  →  { url, position: { x, y, zoom } }: custom banners (lib/banners.ts)
 //   PUT /v1/me/banner/position  →  move/zoom the current banner without uploading it again
 //   GET /v1/users/:login/pins, PUT /v1/me/pins  →  { pins: ["Bonus Hunter 4", …] }: up to 2 pinned achievements
-//   GET /v1/users/:login/ir, PUT /v1/me/ir  →  { user, hidden?, contributor?, theme?, announcementPopups? }: the badge, their theme, your popup setting
+//   GET /v1/users/:login/ir, PUT /v1/me/ir  →  { user, hidden?, contributor?, theme?, announcementPopups?, ownThemeOnly? }: the badge, their theme (unless you only want yours), your settings
 //   GET /v1/users/:login/avatar, PUT|DELETE /v1/me/avatar  →  { url: "/avatars/<sha256>.<ext>" | null }: custom profile photo
 //   GET /v1/users/:login/status, PUT|DELETE /v1/me/status  →  { status: { emoji, text, expiresAt } | null } (lib/status.ts)
 //   GET /v1/users/:login/profile?fields=banner,avatar,status,pins,ir,titles,piscine  →  several of the above in one
@@ -92,13 +92,13 @@ const statusOf = async (db: DbOf, login: string) => ({ status: (await db.getStat
 
 /** The badge and theme; you (`me`) also get your own settings. */
 async function irOf({ contributors }: Ctx, db: DbOf, login: string, me: string) {
-  const row = await db.getIrUser(login);
+  const [row, viewer] = await Promise.all([db.getIrUser(login), login === me ? undefined : db.getIrUser(me)]);
   // Someone who hid it still sees their own state (for the settings toggle).
   const theme = row && { mode: row.mode ?? 'dark', accent: row.accent ?? 'default' };
   const contributor = (await contributors.has(login)) || undefined;
   return login === me
-    ? { user: true, hidden: row?.hidden ?? false, announcementPopups: row?.announcementPopups ?? true, contributor, theme: { ...(theme ?? { mode: 'dark', accent: 'default' }), share: row?.shareTheme ?? true, saved: !!row?.mode || !!row?.accent } }
-    : { user: !!row && !row.hidden, contributor: row && !row.hidden ? contributor : undefined, theme: row?.shareTheme && (row.mode || row.accent) ? theme : undefined };
+    ? { user: true, hidden: row?.hidden ?? false, announcementPopups: row?.announcementPopups ?? true, ownThemeOnly: row?.ownThemeOnly ?? false, contributor, theme: { ...(theme ?? { mode: 'dark', accent: 'default' }), share: row?.shareTheme ?? true, saved: !!row?.mode || !!row?.accent } }
+    : { user: !!row && !row.hidden, contributor: row && !row.hidden ? contributor : undefined, theme: !viewer?.ownThemeOnly && row?.shareTheme && (row.mode || row.accent) ? theme : undefined };
 }
 
 /** The fields /profile can answer, each without waiting on 42 (undefined = not known yet: ask its own route). */
@@ -304,16 +304,18 @@ async function ir(ctx: Ctx, req: IncomingMessage, res: ServerResponse, of: strin
       if (e instanceof BannerError) throw e; // too big: answered 413 below, and the connection closed
       return send(res, 400, { error: 'expected JSON' });
     }
-    const b = (body ?? {}) as { hidden?: unknown; mode?: unknown; accent?: unknown; shareTheme?: unknown; announcementPopups?: unknown };
+    const b = (body ?? {}) as { hidden?: unknown; mode?: unknown; accent?: unknown; shareTheme?: unknown; announcementPopups?: unknown; ownThemeOnly?: unknown };
     if (b.hidden !== undefined && typeof b.hidden !== 'boolean') return send(res, 400, { error: 'hidden: true or false' });
     if (b.mode !== undefined && !MODES.includes(b.mode as string)) return send(res, 400, { error: `mode: ${MODES.join(' or ')}` });
     if (b.accent !== undefined && !ACCENTS.includes(b.accent as string)) return send(res, 400, { error: `accent: ${ACCENTS.join(' or ')}` });
     if (b.shareTheme !== undefined && typeof b.shareTheme !== 'boolean') return send(res, 400, { error: 'shareTheme: true or false' });
     if (b.announcementPopups !== undefined && typeof b.announcementPopups !== 'boolean') return send(res, 400, { error: 'announcementPopups: true or false' });
-    if (b.hidden === undefined && b.mode === undefined && b.accent === undefined && b.shareTheme === undefined && b.announcementPopups === undefined)
+    if (b.ownThemeOnly !== undefined && typeof b.ownThemeOnly !== 'boolean') return send(res, 400, { error: 'ownThemeOnly: true or false' });
+    if (b.hidden === undefined && b.mode === undefined && b.accent === undefined && b.shareTheme === undefined && b.announcementPopups === undefined && b.ownThemeOnly === undefined)
       return send(res, 400, { error: 'nothing to save' });
     if (typeof b.hidden === 'boolean') await db.setIrHidden(me, b.hidden);
     if (typeof b.announcementPopups === 'boolean') await db.setAnnouncementPopups(me, b.announcementPopups);
+    if (typeof b.ownThemeOnly === 'boolean') await db.setOwnThemeOnly(me, b.ownThemeOnly);
     if (b.mode !== undefined || b.accent !== undefined || b.shareTheme !== undefined)
       await db.setIrTheme(me, { mode: b.mode as string | undefined, accent: b.accent as string | undefined, shareTheme: b.shareTheme as boolean | undefined });
     return send(res, 200, { user: true });

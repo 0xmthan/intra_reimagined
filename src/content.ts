@@ -46,7 +46,8 @@ import { initNews, popupImportantNews } from './news';
 import { addAdminButton } from './admin';
 import { initFriends } from './friends';
 import { NEEDS_LOGIN, connect, consumeAuthRedirect, getToken, loginHint, setLoginHint } from './auth';
-import { ask, dismiss, dismissed, loginPill } from './gate';
+import { ask, dismiss, dismissed, loginPill, turnOnPill } from './gate';
+import { checkOff, setOff } from './switches';
 
 const STYLE_ID = 'intra-reimagined-styles';
 
@@ -68,7 +69,14 @@ async function main() {
   // Inside the hidden profile-v3 frame we only act as the pace-data bridge.
   if (location.origin === V3_ORIGIN) {
     if (window !== window.top) runPaceBridge();
-    else offerV2();
+    else if (!(await checkOff())) offerV2();
+    return;
+  }
+  // Turned off in settings: intra as it is, with a corner button to turn us back on.
+  const off = checkOff();
+  if (off && (await off)) {
+    // Not on 42's own sign-in pages, like the login button (loggedIn).
+    if (window === window.top && !/^(api|auth|signin)\.intra\.42\.fr$/.test(location.hostname)) turnOnPill(() => void setOff(false));
     return;
   }
   // The clusters map framed in our Clusters window: themed, but none of the page chrome.

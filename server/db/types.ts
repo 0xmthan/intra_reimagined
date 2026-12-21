@@ -106,6 +106,8 @@ export interface IrUser {
   shareTheme: boolean;
   /** Important announcements pop up. */
   announcementPopups: boolean;
+  /** They see every profile in their own theme. */
+  ownThemeOnly: boolean;
 }
 
 /** Where a commenter stood on the project when they wrote (comments.ts). */

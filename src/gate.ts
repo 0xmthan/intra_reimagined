@@ -163,12 +163,17 @@ button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 `;
 
 /** After "Skip": a small corner button (IR, expands to "Log in with 42" on hover) to log in later. */
-export function loginPill(onClick: () => void) {
+export const loginPill = (onClick: () => void) => pill('Log in to Intra Reimagined with 42', 'Log in with 42', onClick);
+
+/** Turned off in settings: the same corner button, to turn it back on. */
+export const turnOnPill = (onClick: () => void) => pill('Turn on Intra Reimagined', 'Turn on', onClick);
+
+function pill(title: string, label: string, onClick: () => void) {
   if (document.querySelector('intra-reimagined-login')) return;
   const host = document.createElement('intra-reimagined-login');
   const root = host.attachShadow({ mode: 'closed' });
   setHTML(root, `<style>${PILL_CSS}</style>
-    <button aria-label="Log in to Intra Reimagined with 42" title="Log in to Intra Reimagined">${PLANET}<span>Log in with 42</span></button>`);
+    <button aria-label="${esc(title)}" title="${esc(title)}">${PLANET}<span>${esc(label)}</span></button>`);
   root.querySelector('button')!.addEventListener('click', onClick);
   document.documentElement.appendChild(host);
 }

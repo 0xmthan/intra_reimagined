@@ -225,7 +225,7 @@ export class Db {
   /** undefined if they never signed in to the extension. */
   async getIrUser(login: string): Promise<IrUser | undefined> {
     const [row] = await this.#sql<IrUser[]>`
-      select hidden, mode, accent, share_theme as "shareTheme", announcement_popups as "announcementPopups" from ir_users where login = ${login}`;
+      select hidden, mode, accent, share_theme as "shareTheme", announcement_popups as "announcementPopups", own_theme_only as "ownThemeOnly" from ir_users where login = ${login}`;
     return row;
   }
 
@@ -252,6 +252,12 @@ export class Db {
     await this.#sql`
       insert into ir_users (login, hidden) values (${login}, ${hidden})
       on conflict (login) do update set hidden = excluded.hidden, last_seen = now()`;
+  }
+
+  async setOwnThemeOnly(login: string, on: boolean) {
+    await this.#sql`
+      insert into ir_users (login, own_theme_only) values (${login}, ${on})
+      on conflict (login) do update set own_theme_only = excluded.own_theme_only, last_seen = now()`;
   }
 
   async setAnnouncementPopups(login: string, on: boolean) {

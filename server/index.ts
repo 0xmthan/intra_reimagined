@@ -39,7 +39,7 @@
 //   GET /v1/users/:login/pins, PUT /v1/me/pins  →  { pins: ["Bonus Hunter 4", …] }: up to 2 pinned achievements
 //   GET /v1/users/:login/status, PUT|DELETE /v1/me/status  →  { status: { emoji, text, expiresAt } | null }:
 //                                     a short status shown above their photo (lib/status.ts)
-//   GET /v1/users/:login/ir, PUT /v1/me/ir  →  { user, hidden?, contributor?, theme?, announcementPopups? }: are they an Intra Reimagined
+//   GET /v1/users/:login/ir, PUT /v1/me/ir  →  { user, hidden?, contributor?, theme?, announcementPopups?, ownThemeOnly? }: are they an Intra Reimagined
 //     user (badge; gold if they're a contributor), and their theme (yours always; someone else's only if they share it)
 //   GET /v1/contributors              →  { contributors: [{ github, avatar, commits, intra? }] }: who built the
 //                                     extension, from GitHub + contributors.json (contributors.ts)

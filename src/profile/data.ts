@@ -745,7 +745,8 @@ export interface IrTheme {
 }
 
 /**
- * Whether `login` uses the extension, and their theme (someone else's only if they share it).
+ * Whether `login` uses the extension, and their theme (someone else's only if they share it, and you
+ * don't always use yours).
  * For yourself, also whether you hid the badge and want announcement popups. undefined = unknown.
  */
 /** `commits` only orders the list (most first); it isn't shown. */
@@ -768,7 +769,7 @@ export async function fetchContributors(): Promise<Contributor[] | undefined> {
   );
 }
 
-export type IrUser = { user: boolean; hidden?: boolean; announcementPopups?: boolean; contributor?: boolean; theme?: IrTheme };
+export type IrUser = { user: boolean; hidden?: boolean; announcementPopups?: boolean; ownThemeOnly?: boolean; contributor?: boolean; theme?: IrTheme };
 
 export async function fetchIrUser(login: string): Promise<IrUser | undefined> {
   if (!IR_API) return undefined;
@@ -777,7 +778,7 @@ export async function fetchIrUser(login: string): Promise<IrUser | undefined> {
 }
 
 function parseIrUser(v: unknown): IrUser {
-  const j = (v ?? {}) as { user?: unknown; hidden?: unknown; announcementPopups?: unknown; contributor?: unknown; theme?: Record<string, unknown> };
+  const j = (v ?? {}) as { user?: unknown; hidden?: unknown; announcementPopups?: unknown; ownThemeOnly?: unknown; contributor?: unknown; theme?: Record<string, unknown> };
   const t = j.theme && typeof j.theme === 'object' ? j.theme : undefined;
   const theme =
     t && typeof t.mode === 'string' && typeof t.accent === 'string'
@@ -787,6 +788,7 @@ function parseIrUser(v: unknown): IrUser {
     user: j.user === true,
     hidden: typeof j.hidden === 'boolean' ? j.hidden : undefined,
     announcementPopups: typeof j.announcementPopups === 'boolean' ? j.announcementPopups : undefined,
+    ownThemeOnly: typeof j.ownThemeOnly === 'boolean' ? j.ownThemeOnly : undefined,
     contributor: j.contributor === true,
     theme,
   };
@@ -814,6 +816,9 @@ export const saveIrTheme = (t: { mode?: string; accent?: string; shareTheme?: bo
 
 /** Hides (or shows again) your badge. */
 export const saveIrHidden = (hidden: boolean) => saveIr({ hidden });
+
+/** Whether every profile shows in your theme: the server then leaves other people's out. */
+export const saveOwnThemeOnly = (on: boolean) => saveIr({ ownThemeOnly: on });
 
 /** Whether important announcements pop up for you. */
 export const saveAnnouncementPopups = (on: boolean) => saveIr({ announcementPopups: on });

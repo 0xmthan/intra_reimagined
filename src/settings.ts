@@ -3,9 +3,10 @@
 import { setHTML } from './html';
 import { myLogin } from './me';
 import { installUrl, updateInfo } from './update';
-import { fetchCoalition, fetchContributors, fetchIrUser, saveAnnouncementPopups, saveIrHidden, saveIrTheme } from './profile/data';
+import { fetchCoalition, fetchContributors, fetchIrUser, saveAnnouncementPopups, saveIrHidden, saveIrTheme, saveOwnThemeOnly } from './profile/data';
 import { IR_MARK, IR_MARK_GOLD } from './profile/hero';
 import { ACCENTS, MODES, coalitionColor, currentAccent, currentMode, hasMainCoalition, rememberCoalitionColor, setPref } from './theme';
+import { setOff } from './switches';
 import { showChangelog } from './whats-new';
 
 /** The installed version, from the manifest (vite.config.ts copies it from package.json). */
@@ -112,8 +113,8 @@ function addThemePicker(section: HTMLElement) {
   }
 }
 
-/** A checkbox saved on the server; flips back with the error if saving fails. */
-function addServerCheck(section: HTMLElement, checked: boolean, label: string, help: string, save: (on: boolean) => Promise<{ error?: string }>) {
+/** A checkbox saved with `save` (server or this browser); flips back with the error if saving fails. */
+function addCheck(section: HTMLElement, checked: boolean, label: string, help: string, save: (on: boolean) => Promise<{ error?: string }>) {
   const row = document.createElement('div');
   row.className = 'col-sm-12 ir-setting-row';
   setHTML(row, `
@@ -139,26 +140,44 @@ function addServerCheck(section: HTMLElement, checked: boolean, label: string, h
   });
 }
 
+/** The setting that lives in this browser. */
+function addOffToggle(section: HTMLElement) {
+  addCheck(
+    section,
+    false, // we're running, so it's not off
+    'Turn off Intra Reimagined',
+    'Shows the original intra in this browser. The round button in the bottom right corner turns it back on.',
+    setOff,
+  );
+}
+
 /** The settings that live on the server: only once it knows you (signed in). */
 async function addAccountToggles(section: HTMLElement) {
   const login = myLogin();
   const ir = login ? await fetchIrUser(login) : undefined;
   if (!ir) return;
-  addServerCheck(
+  addCheck(
     section,
     ir.theme?.share ?? true,
     'Show my theme to people who visit my profile',
     'Intra Reimagined users see your mode and accent on your profile page.',
     (on) => saveIrTheme({ shareTheme: on }),
   );
-  addServerCheck(
+  addCheck(
+    section,
+    ir.ownThemeOnly ?? false,
+    'Always use my theme',
+    'Profiles show in your mode and accent, even when their owner shares a theme.',
+    saveOwnThemeOnly,
+  );
+  addCheck(
     section,
     !ir.hidden,
     'Show the Intra Reimagined badge on my profile',
     'Other Intra Reimagined users see it next to your name, and you in the Milestones filter. Without it, you’re an anonymous dot there.',
     (on) => saveIrHidden(!on),
   );
-  addServerCheck(
+  addCheck(
     section,
     ir.announcementPopups ?? true,
     'Show important announcements as popups',
@@ -234,7 +253,8 @@ function addSettingsSection() {
   pane.appendChild(section);
   section.querySelector('.ir-setting-changelog')!.addEventListener('click', () => void showChangelog());
   addThemePicker(section);
-  // Contributors go last, after the toggles (which wait for the server).
+  // Contributors go last, after the toggles (some wait for the server).
+  addOffToggle(section);
   void addAccountToggles(section).finally(() => addContributors(section));
 
   // Chrome copies don't update themselves: point at the new version next to the current one.
