@@ -5,6 +5,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { guard, type Ctx } from '../http/context.ts';
 import { send } from '../http/respond.ts';
 import { FtApiError } from '../lib/ft-api.ts';
+import { isStale } from '../services/logtime.ts';
 import { MONTHS } from '../services/piscines.ts';
 
 export async function userRoutes(ctx: Ctx, req: IncomingMessage, res: ServerResponse, url: URL): Promise<boolean> {
@@ -36,7 +37,11 @@ async function user(ctx: Ctx, res: ServerResponse, me: string, login: string, wh
   const { family, logtime, userPiscines, campusEvents, outstanding, userCards, userTitles, evals } = ctx;
   try {
     if (what === 'family') return send(res, 200, await family.get(login), { 'Cache-Control': 'private, max-age=600' });
-    if (what === 'logtime') return send(res, 200, await logtime.get(login), { 'Cache-Control': 'private, max-age=300' });
+    if (what === 'logtime') {
+      const l = await logtime.get(login);
+      // An outdated copy is being refreshed right now: the next load must ask again, not reuse it.
+      return send(res, 200, l, { 'Cache-Control': isStale(l.syncedAt) ? 'private, no-cache' : 'private, max-age=300' });
+    }
     if (what === 'events') {
       const campusId = (await userPiscines.get(login))?.campusId;
       if (!campusId) return send(res, 404, { error: 'unknown campus' });

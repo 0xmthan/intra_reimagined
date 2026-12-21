@@ -20,7 +20,7 @@ interface ApiLocation {
 
 export interface Logtime {
   login: string;
-  /** [start, end] in ms since epoch, oldest first; end null = still logged in. */
+  /** [start, end] in ms since epoch, oldest first; end null = still logged in (never in an outdated copy). */
   sessions: [number, number | null][];
   syncedAt: Date;
 }
@@ -38,9 +38,9 @@ async function fetchSince(api: FtApi, login: string, since?: Date): Promise<Sess
   return all;
 }
 
-/** Where an update starts: the oldest recent session that's still open, else the newest one. */
-function resumeFrom(sessions: Session[]): Date | undefined {
-  const recent = Date.now() - OPEN_WINDOW_MS;
+/** Where an update starts: the oldest session that was open (and recent) at the last sync, else the newest one. */
+function resumeFrom({ sessions, syncedAt }: { sessions: Session[]; syncedAt: Date }): Date | undefined {
+  const recent = syncedAt.getTime() - OPEN_WINDOW_MS;
   const open = sessions.filter((s) => !s.endAt && s.beginAt.getTime() > recent);
   if (open.length) return open[0].beginAt;
   return sessions.at(-1)?.beginAt;
@@ -66,12 +66,12 @@ export class LogtimeService {
   }
 
   /** One sync per login at a time, however many requests ask for it. */
-  #sync(login: string, stored?: Session[]): Promise<Logtime> {
+  #sync(login: string, stored?: { sessions: Session[]; syncedAt: Date }): Promise<Logtime> {
     let p = this.#inflight.get(login);
     if (!p) {
       p = (async () => {
         const fresh = await fetchSince(this.#api, login, stored && resumeFrom(stored));
-        const merged = new Map((stored ?? []).map((s) => [s.id, s]));
+        const merged = new Map((stored?.sessions ?? []).map((s) => [s.id, s]));
         for (const s of fresh) merged.set(s.id, s);
         const sessions = [...merged.values()].sort(byStart);
         if (this.#db) await this.#db.saveLocations(login, fresh);
@@ -91,12 +91,19 @@ export class LogtimeService {
     const stored = await this.#load(login);
     if (!stored) return this.#sync(login); // first time: the whole history
     if (Date.now() - stored.syncedAt.getTime() > staleMs && !this.#inflight.has(login) && allow()) {
-      this.#sync(login, stored.sessions).catch((e) => console.error('logtime refresh failed', login, e));
+      this.#sync(login, stored).catch((e) => console.error('logtime refresh failed', login, e));
     }
     return pack(login, stored.sessions, stored.syncedAt);
   }
 }
 
+export const isStale = (syncedAt: Date) => Date.now() - syncedAt.getTime() > LOGTIME_STALE_MS;
+
+/**
+ * A session that was open in an outdated copy ends at that copy's sync, the last we know of it: left open,
+ * it would count as logged in ever since, for days or weeks.
+ */
 function pack(login: string, sessions: Session[], syncedAt: Date): Logtime {
-  return { login, sessions: sessions.map((s) => [s.beginAt.getTime(), s.endAt ? s.endAt.getTime() : null]), syncedAt };
+  const open = isStale(syncedAt) ? syncedAt.getTime() : null;
+  return { login, sessions: sessions.map((s) => [s.beginAt.getTime(), s.endAt ? s.endAt.getTime() : open]), syncedAt };
 }
