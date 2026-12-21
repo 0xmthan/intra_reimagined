@@ -230,53 +230,27 @@ export async function fetchCoalition(login: string, cursus: string): Promise<Coa
 /** "12h 34m" from seconds, the way intra's attendance writes it. */
 const weekText = (total: number) => `${Math.floor(total / 3600)}h ${Math.floor((total % 3600) / 60)}m`;
 
-/** This week's Monday, 00:00 local. */
-function thisMonday() {
-  const d = new Date();
-  d.setHours(0, 0, 0, 0);
-  d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
-  return d;
-}
-
 /**
- * The last 4 full weeks (Mon–Sun, local time), newest first like `edtrax_weeks`, from our server's
- * sessions: each session's time inside each week (still logged in = up to now).
+ * The last 4 full weeks (Mon–Sun) before `today`, newest first like `edtrax_weeks`; `secondsOn`: a day's
+ * logtime, by date ("2026-12-21").
  */
-export function weeksFromSessions(sessions: [number, number | null][]): Week[] {
-  const monday = thisMonday();
-  const now = Date.now();
+export function lastWeeks(today: Date, secondsOn: (isoDay: string) => number): Week[] {
+  const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const monday = today.getDate() - ((today.getDay() + 6) % 7);
   return [1, 2, 3, 4].map((ago) => {
-    const from = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() - ago * 7).getTime();
-    const to = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() - (ago - 1) * 7).getTime();
-    let ms = 0;
-    for (const [a, b] of sessions) ms += Math.max(0, Math.min(b ?? now, to) - Math.max(a, from));
-    const total = Math.floor(ms / 1000);
+    let total = 0;
+    for (let i = 0; i < 7; i++) total += secondsOn(iso(new Date(today.getFullYear(), today.getMonth(), monday - ago * 7 + i)));
     return { name: ago === 1 ? 'Last week' : `W-${ago}`, hours: Math.floor(total / 3600), text: weekText(total) };
   });
 }
 
-/**
- * Hours on campus for the last 4 full weeks (Mon–Sun), newest first like `edtrax_weeks`, from
- * intra's locations_stats. Last resort, when our server has nothing and goals have no attendance.
- */
+/** The last 4 full weeks from intra's locations_stats. Last resort, when our server has nothing and goals have no attendance. */
 export async function fetchLogtimeWeeks(login: string): Promise<Week[] | undefined> {
   const stats = await getJSON<Record<string, string>>(
     `https://translate.intra.42.fr/users/${encodeURIComponent(login)}/locations_stats.json`,
   );
-  if (!stats) return undefined;
   const secs = (t: string) => t.split(':').reduce((acc, n) => acc * 60 + Number(n), 0);
-  const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-
-  const monday = thisMonday();
-  return [1, 2, 3, 4].map((ago) => {
-    let total = 0;
-    for (let i = 0; i < 7; i++) {
-      const day = new Date(monday);
-      day.setDate(monday.getDate() - ago * 7 + i);
-      total += secs(stats[iso(day)] ?? '0:0:0');
-    }
-    return { name: ago === 1 ? 'Last week' : `W-${ago}`, hours: Math.floor(total / 3600), text: weekText(total) };
-  });
+  return stats && lastWeeks(new Date(), (day) => secs(stats[day] ?? '0:0:0'));
 }
 
 /** Our API server (see server/), set at build time with VITE_IR_API; unset = not used. */
@@ -459,17 +433,33 @@ export async function fetchOutstanding(login: string): Promise<Record<string, { 
   return out;
 }
 
-// ---------- all-time logtime (server: /v1/users/:login/logtime) ----------
+// ---------- all-time logtime (server: /v1/users/:login/logtime/days) ----------
 
-/** Every session `login` spent at a campus computer, [start ms, end ms | null = still on], oldest first;
- * undefined = unknown (no server, signed out, or the server couldn't reach 42). */
-export async function fetchLogtimeSessions(login: string): Promise<[number, number | null][] | undefined> {
+export interface LogtimeDays {
+  /** The date where they study, as local midnight. */
+  today: Date;
+  /** Seconds at a campus computer by date ("2026-12-21"), oldest first; days without any are left out. */
+  days: Map<string, number>;
+}
+
+const logtimeDays = new Map<string, Promise<LogtimeDays | undefined>>();
+
+/** Every day `login` spent at a campus computer, in their campus's time zone; undefined = unknown (no server,
+ * signed out, or the server couldn't reach 42). The header and the Logtime card share one request. */
+export function fetchLogtimeDays(login: string): Promise<LogtimeDays | undefined> {
+  let p = logtimeDays.get(login);
+  if (!p) logtimeDays.set(login, (p = loadLogtimeDays(login)));
+  return p;
+}
+
+async function loadLogtimeDays(login: string): Promise<LogtimeDays | undefined> {
   if (!IR_API) return undefined;
-  const j = await irGet<{ sessions: unknown }>(`/v1/users/${encodeURIComponent(login)}/logtime`);
-  if (!j || j === 'auth' || !Array.isArray(j.sessions)) return undefined;
-  const ok = (v: unknown): v is [number, number | null] =>
-    Array.isArray(v) && Number.isFinite(v[0]) && (v[1] === null || (Number.isFinite(v[1]) && v[1] >= v[0]));
-  return j.sessions.filter(ok);
+  const j = await irGet<{ today?: unknown; days?: unknown }>(`/v1/users/${encodeURIComponent(login)}/logtime/days`);
+  const ISO_DAY = /^\d{4}-\d\d-\d\d$/;
+  if (!j || j === 'auth' || typeof j.today !== 'string' || !ISO_DAY.test(j.today) || !j.days || typeof j.days !== 'object') return undefined;
+  const [y, m, d] = j.today.split('-').map(Number);
+  const days = Object.entries(j.days).filter((e): e is [string, number] => ISO_DAY.test(e[0]) && Number.isFinite(e[1]) && e[1] >= 0);
+  return { today: new Date(y, m - 1, d), days: new Map(days.sort((a, b) => (a[0] < b[0] ? -1 : 1))) };
 }
 
 // ---------- campus events (server: /v1/users/:login/events) ----------

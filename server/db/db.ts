@@ -51,6 +51,17 @@ export class Db {
     });
   }
 
+  async getCampusZone(campusId: number): Promise<string | undefined> {
+    const [row] = await this.#sql<{ zone: string }[]>`select time_zone as zone from campus_zones where campus_id = ${campusId}`;
+    return row?.zone;
+  }
+
+  async saveCampusZone(campusId: number, zone: string) {
+    await this.#sql`
+      insert into campus_zones (campus_id, time_zone) values (${campusId}, ${zone})
+      on conflict (campus_id) do update set time_zone = excluded.time_zone`;
+  }
+
   /** `owner`'s friends, oldest first. */
   async getFriends(owner: string): Promise<{ login: string; addedAt: Date }[]> {
     return this.#sql<{ login: string; addedAt: Date }[]>`

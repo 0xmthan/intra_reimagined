@@ -206,6 +206,12 @@ export async function createSchema(sql: postgres.Sql) {
       login     text primary key,
       synced_at timestamptz not null default now()
     )`;
+  // Each campus's time zone (campus-zones.ts), for its students' logtime days.
+  await sql`
+    create table if not exists campus_zones (
+      campus_id integer primary key,
+      time_zone text not null
+    )`;
   // Friends lists: `owner` follows `friend`. One-way and private: nothing tells the friend.
   await sql`
     create table if not exists friends (
