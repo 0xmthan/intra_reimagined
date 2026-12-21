@@ -340,8 +340,13 @@ export interface CustomBanner {
 export async function fetchBanner(login: string): Promise<CustomBanner | null | undefined> {
   if (!IR_API) return undefined;
   // no-cache: a banner someone just changed must show right away (the image is cached by hash).
-  const j = await irGet<{ url: unknown; position?: unknown }>(`/v1/users/${encodeURIComponent(login)}/banner`, 'no-cache');
-  if (!j || j === 'auth') return undefined;
+  const j = await irGet<unknown>(`/v1/users/${encodeURIComponent(login)}/banner`, 'no-cache');
+  return j && j !== 'auth' ? parseBanner(j) : undefined;
+}
+
+/** A /banner answer → the banner, or null for none. */
+function parseBanner(v: unknown): CustomBanner | null {
+  const j = (v ?? {}) as { url?: unknown; position?: unknown };
   const url = bannerUrl(j.url);
   return url ? { url, position: checkBannerPosition(j.position) ?? DEFAULT_BANNER_POSITION } : null;
 }
@@ -405,9 +410,11 @@ export const checkAvatarUrl = (url: unknown) =>
 /** Someone's custom profile photo URL; null = none (intra's photo); undefined = unknown. */
 export async function fetchAvatar(login: string): Promise<string | null | undefined> {
   if (!IR_API) return undefined;
-  const j = await irGet<{ url: unknown }>(`/v1/users/${encodeURIComponent(login)}/avatar`, 'no-cache');
-  return j && j !== 'auth' ? avatarUrl(j.url) : undefined;
+  const j = await irGet<unknown>(`/v1/users/${encodeURIComponent(login)}/avatar`, 'no-cache');
+  return j && j !== 'auth' ? parseAvatar(j) : undefined;
 }
+
+const parseAvatar = (v: unknown) => avatarUrl((v as { url?: unknown } | null)?.url);
 
 export const AVATAR_MAX_BYTES = 5 * 1024 * 1024; // same as server/routes/profile.ts AVATAR_MAX_BYTES
 
@@ -761,11 +768,17 @@ export async function fetchContributors(): Promise<Contributor[] | undefined> {
   );
 }
 
-export async function fetchIrUser(login: string): Promise<{ user: boolean; hidden?: boolean; announcementPopups?: boolean; contributor?: boolean; theme?: IrTheme } | undefined> {
+export type IrUser = { user: boolean; hidden?: boolean; announcementPopups?: boolean; contributor?: boolean; theme?: IrTheme };
+
+export async function fetchIrUser(login: string): Promise<IrUser | undefined> {
   if (!IR_API) return undefined;
-  const j = await irGet<{ user: unknown; hidden?: unknown; announcementPopups?: unknown; contributor?: unknown; theme?: Record<string, unknown> }>(`/v1/users/${encodeURIComponent(login)}/ir`, 'no-cache');
-  if (!j || j === 'auth') return undefined;
-  const t = j.theme;
+  const j = await irGet<unknown>(`/v1/users/${encodeURIComponent(login)}/ir`, 'no-cache');
+  return j && j !== 'auth' ? parseIrUser(j) : undefined;
+}
+
+function parseIrUser(v: unknown): IrUser {
+  const j = (v ?? {}) as { user?: unknown; hidden?: unknown; announcementPopups?: unknown; contributor?: unknown; theme?: Record<string, unknown> };
+  const t = j.theme && typeof j.theme === 'object' ? j.theme : undefined;
   const theme =
     t && typeof t.mode === 'string' && typeof t.accent === 'string'
       ? { mode: t.mode, accent: t.accent, share: typeof t.share === 'boolean' ? t.share : undefined, saved: t.saved === true }
@@ -838,8 +851,13 @@ export interface ServerTitle {
 /** Someone's titles; undefined = unknown. */
 export async function fetchTitles(login: string): Promise<ServerTitle[] | undefined> {
   if (!IR_API) return undefined;
-  const j = await irGet<{ titles?: unknown }>(`/v1/users/${encodeURIComponent(login)}/titles`);
-  if (!j || j === 'auth' || !Array.isArray(j.titles)) return undefined;
+  const j = await irGet<unknown>(`/v1/users/${encodeURIComponent(login)}/titles`);
+  return j && j !== 'auth' ? parseTitles(j, login) : undefined;
+}
+
+function parseTitles(v: unknown, login: string): ServerTitle[] | undefined {
+  const j = v as { titles?: unknown } | null;
+  if (!Array.isArray(j?.titles)) return undefined;
   return (j.titles as { id?: unknown; name?: unknown; selected?: unknown }[]).flatMap((t) =>
     Number.isInteger(t.id) && typeof t.name === 'string' && t.name
       ? [{ id: t.id as number, label: t.name.replace('%login', () => login), active: t.selected === true }]
@@ -890,7 +908,7 @@ export async function fetchTitleHolders(id: number): Promise<TitleHolder[] | und
 export async function fetchStatus(login: string): Promise<ProfileStatus | null | undefined> {
   if (!IR_API) return undefined;
   const j = await irGet<{ status: unknown }>(`/v1/users/${encodeURIComponent(login)}/status`, 'no-cache');
-  return j && j !== 'auth' ? statusOf(j.status) : undefined;
+  return j && j !== 'auth' ? statusOf(j?.status) : undefined;
 }
 
 /** Sets your status (or clears it with null); returns what the server kept, or an error message. */
@@ -954,14 +972,63 @@ export interface ApiPiscine {
 
 export async function fetchPiscine(login: string): Promise<ApiPiscine | undefined> {
   if (!IR_API) return undefined;
-  const j = await irGet<{ month: string | null; year: string | null; campusId?: number | null }>(
-    // ?v= busts browser caches of older response shapes (bump it when the response changes).
-    `/v1/users/${encodeURIComponent(login)}/piscine?v=2`,
-  );
-  if (!j || j === 'auth' || !j.month || !j.year) return undefined;
+  // ?v= busts browser caches of older response shapes (bump it when the response changes).
+  const j = await irGet<unknown>(`/v1/users/${encodeURIComponent(login)}/piscine?v=2`);
+  return j && j !== 'auth' ? (parsePiscine(j) ?? undefined) : undefined;
+}
+
+/** A /piscine answer → the piscine; null = they have none. */
+function parsePiscine(v: unknown): ApiPiscine | null {
+  const j = (v ?? {}) as { month?: unknown; year?: unknown; campusId?: unknown };
+  if (typeof j.month !== 'string' || typeof j.year !== 'string' || !MONTHS_RE.test(j.month) || !/^\d{4}$/.test(j.year)) return null;
   const date = new Date(`${j.month} 1, ${j.year}`);
-  if (isNaN(date.getTime())) return undefined;
-  return { label: date.toLocaleDateString('en-GB', { month: 'short', year: 'numeric' }), month: j.month, year: j.year, campusId: j.campusId ?? null };
+  if (isNaN(date.getTime())) return null;
+  const campusId = Number.isInteger(j.campusId) ? (j.campusId as number) : null;
+  return { label: date.toLocaleDateString('en-GB', { month: 'short', year: 'numeric' }), month: j.month, year: j.year, campusId };
+}
+const MONTHS_RE = /^(january|february|march|april|may|june|july|august|september|october|november|december)$/;
+
+// ---------- several profile parts in one request (server: /v1/users/:login/profile) ----------
+
+/** What /profile can answer, each parsed like its own route's answer. */
+export interface ProfileParts {
+  banner: CustomBanner | null;
+  avatar: string | null;
+  status: ProfileStatus | null;
+  ir: IrUser;
+  titles: ServerTitle[];
+  /** null = they have no piscine. */
+  piscine: ApiPiscine | null;
+}
+export type ProfilePart = keyof ProfileParts;
+
+/** The parts in a /profile answer or a cached copy of one; a part that's missing or malformed is left out. */
+export function parseProfile(raw: Record<string, unknown>, login: string): Partial<ProfileParts> {
+  const out: Partial<ProfileParts> = {};
+  const has = (f: ProfilePart) => Object.hasOwn(raw, f) && raw[f] !== undefined;
+  if (has('banner')) out.banner = parseBanner(raw.banner);
+  if (has('avatar')) out.avatar = parseAvatar(raw.avatar);
+  if (has('status')) out.status = statusOf((raw.status as { status?: unknown } | null)?.status);
+  if (has('ir')) out.ir = parseIrUser(raw.ir);
+  if (has('titles')) {
+    const t = parseTitles(raw.titles, login);
+    if (t) out.titles = t;
+  }
+  if (has('piscine')) out.piscine = parsePiscine(raw.piscine);
+  return out;
+}
+
+/**
+ * Several parts of someone's profile in one request. The server only answers what it knows without asking
+ * 42, so a part can be missing: ask its own route for it. undefined = no answer at all (an older server,
+ * offline, signed out): ask each route.
+ */
+export async function fetchProfile(login: string, fields: readonly ProfilePart[]): Promise<{ raw: Record<string, unknown>; parts: Partial<ProfileParts> } | undefined> {
+  if (!IR_API) return undefined;
+  const j = await irGet<unknown>(`/v1/users/${encodeURIComponent(login)}/profile?fields=${fields.join(',')}`, 'no-cache');
+  if (!j || j === 'auth' || typeof j !== 'object' || Array.isArray(j)) return undefined;
+  const raw = j as Record<string, unknown>;
+  return { raw, parts: parseProfile(raw, login) };
 }
 
 export interface FamilyLink {
@@ -1077,11 +1144,11 @@ export interface EvalStats {
   };
 }
 
-/** What this student did as an evaluator (and, with `viewer`, how often you two met), via our server. */
-export async function fetchEvalStats(login: string, viewer?: string): Promise<EvalStats | 'auth' | undefined> {
+/** What this student did as an evaluator (and, on someone else's profile, how often you two met: the server
+ * knows who you are from your sign-in), via our server. */
+export async function fetchEvalStats(login: string): Promise<EvalStats | 'auth' | undefined> {
   if (!IR_API) return undefined;
-  const q = viewer && viewer !== login ? `?with=${encodeURIComponent(viewer)}` : '';
-  const j = await irGet<EvalStats>(`/v1/users/${encodeURIComponent(login)}/evaluations${q}`);
+  const j = await irGet<EvalStats>(`/v1/users/${encodeURIComponent(login)}/evaluations`);
   if (j === 'auth') return j;
   if (!j || typeof j.total !== 'number') return undefined;
   const t = j.together;
