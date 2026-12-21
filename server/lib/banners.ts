@@ -175,12 +175,15 @@ export function processUpload(raw: Buffer, min = { width: MIN_WIDTH, height: MIN
   return { type, data, hash: createHash('sha256').update(data).digest('hex') };
 }
 
+/** A byte limit for people: "10 MB", "2 KB", "256 bytes". */
+const bytes = (n: number) => (n >= 1024 * 1024 ? `${+(n / 1024 / 1024).toFixed(1)} MB` : n >= 1024 ? `${+(n / 1024).toFixed(1)} KB` : `${n} bytes`);
+
 /** Reads a request body, refusing more than `max` bytes (checked as it streams, not after). */
 export function readBody(req: IncomingMessage, max: number): Promise<Buffer> {
   return new Promise((resolve, reject) => {
     const declared = Number(req.headers['content-length']);
     if (declared > max) {
-      reject(new BannerError(413, `Too big: up to ${max / 1024 / 1024} MB.`));
+      reject(new BannerError(413, `Too big: up to ${bytes(max)}.`));
       req.resume();
       return;
     }
@@ -194,7 +197,7 @@ export function readBody(req: IncomingMessage, max: number): Promise<Buffer> {
         req.off('data', onData);
         req.pause();
         parts.length = 0;
-        reject(new BannerError(413, `Too big: up to ${max / 1024 / 1024} MB.`));
+        reject(new BannerError(413, `Too big: up to ${bytes(max)}.`));
         return;
       }
       parts.push(c);

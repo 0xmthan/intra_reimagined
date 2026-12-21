@@ -5,6 +5,9 @@
 //   GET /v1/users/:login/ir, PUT /v1/me/ir  →  { user, hidden?, contributor?, theme?, announcementPopups? }: the badge, their theme, your popup setting
 //   GET /v1/users/:login/avatar, PUT|DELETE /v1/me/avatar  →  { url: "/avatars/<sha256>.<ext>" | null }: custom profile photo
 //   GET /v1/users/:login/status, PUT|DELETE /v1/me/status  →  { status: { emoji, text, expiresAt } | null } (lib/status.ts)
+//   GET /v1/users/:login/profile?fields=banner,avatar,status,pins,ir,titles,piscine  →  several of the above in one
+//     request: { banner: <as /banner>, avatar: <as /avatar>, … }, only the fields asked for. Never waits on 42: a field
+//     that isn't known yet (titles, piscine) is left out, and the extension asks its own route for it.
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { guard, type Ctx } from '../http/context.ts';
 import { send } from '../http/respond.ts';
@@ -25,6 +28,11 @@ export const isProfileWrite = (path: string) =>
   path === '/v1/me/banner' || path === '/v1/me/banner/position' || path === '/v1/me/avatar' || path === '/v1/me/pins' || path === '/v1/me/ir' || path === '/v1/me/status';
 
 export async function profileRoutes(ctx: Ctx, req: IncomingMessage, res: ServerResponse, url: URL): Promise<boolean> {
+  const pm = url.pathname.match(/^\/v1\/users\/([a-z0-9-]{1,32})\/profile$/i);
+  if (pm) {
+    await profile(ctx, req, res, url, pm[1].toLowerCase());
+    return true;
+  }
   const bm = url.pathname.match(/^\/v1\/users\/([a-z0-9-]{1,32})\/banner$/i);
   if (bm || url.pathname === '/v1/me/banner') {
     await banner(ctx, req, res, url, bm?.[1]);
@@ -63,6 +71,73 @@ function rejectBody(req: IncomingMessage, res: ServerResponse, e: BannerError) {
   return send(res, e.status, { error: e.message }, { Connection: 'close' });
 }
 
+// ---------- what each GET answers, shared by its own route and /profile ----------
+
+type DbOf = NonNullable<Ctx['db']>;
+
+async function bannerOf(db: DbOf, login: string) {
+  const b = await db.getBannerOf(login);
+  const path = b && b.type in MIME ? bannerPath(b.hash, b.type as ImageType) : null;
+  const position = b && path ? (parsePosition(b.x, b.y, b.zoom) ?? DEFAULT_POSITION) : null;
+  return { url: path, position };
+}
+
+async function avatarOf(db: DbOf, login: string) {
+  const a = await db.getAvatarOf(login);
+  return { url: a && a.type in MIME ? bannerPath(a.hash, a.type as ImageType, 'avatars') : null };
+}
+
+const pinsOf = async (db: DbOf, login: string) => ({ pins: await db.getPins(login) });
+const statusOf = async (db: DbOf, login: string) => ({ status: (await db.getStatus(login)) ?? null });
+
+/** The badge and theme; you (`me`) also get your own settings. */
+async function irOf({ contributors }: Ctx, db: DbOf, login: string, me: string) {
+  const row = await db.getIrUser(login);
+  // Someone who hid it still sees their own state (for the settings toggle).
+  const theme = row && { mode: row.mode ?? 'dark', accent: row.accent ?? 'default' };
+  const contributor = (await contributors.has(login)) || undefined;
+  return login === me
+    ? { user: true, hidden: row?.hidden ?? false, announcementPopups: row?.announcementPopups ?? true, contributor, theme: { ...(theme ?? { mode: 'dark', accent: 'default' }), share: row?.shareTheme ?? true, saved: !!row?.mode || !!row?.accent } }
+    : { user: !!row && !row.hidden, contributor: row && !row.hidden ? contributor : undefined, theme: row?.shareTheme && (row.mode || row.accent) ? theme : undefined };
+}
+
+/** The fields /profile can answer, each without waiting on 42 (undefined = not known yet: ask its own route). */
+const PARTS = {
+  banner: (ctx: Ctx, db: DbOf, login: string) => bannerOf(db, login),
+  avatar: (ctx: Ctx, db: DbOf, login: string) => avatarOf(db, login),
+  status: (ctx: Ctx, db: DbOf, login: string) => statusOf(db, login),
+  pins: (ctx: Ctx, db: DbOf, login: string) => pinsOf(db, login),
+  ir: (ctx: Ctx, db: DbOf, login: string, me: string) => irOf(ctx, db, login, me),
+  titles: async (ctx: Ctx, db: DbOf, login: string) => {
+    const titles = await ctx.userTitles.peek(login);
+    return titles ? { login, titles } : undefined;
+  },
+  piscine: async (ctx: Ctx, db: DbOf, login: string) => (await ctx.userPiscines.peek(login)) ?? undefined,
+} satisfies Record<string, (ctx: Ctx, db: DbOf, login: string, me: string) => Promise<unknown>>;
+type Part = keyof typeof PARTS;
+const isPart = (f: string): f is Part => Object.hasOwn(PARTS, f);
+
+/** GET /v1/users/:login/profile?fields=…: the fields asked for, all at once; a failing or unknown one is left out. */
+async function profile(ctx: Ctx, req: IncomingMessage, res: ServerResponse, url: URL, login: string) {
+  const me = guard(ctx, req, res);
+  if (!me) return;
+  if (!ctx.db) return send(res, 503, { error: 'profiles need the database' });
+  const fields = [...new Set((url.searchParams.get('fields') ?? '').split(','))].filter(isPart);
+  if (!fields.length) return send(res, 400, { error: `fields: some of ${Object.keys(PARTS).join(', ')}` });
+  const db = ctx.db;
+  const parts = await Promise.all(
+    fields.map((f) =>
+      PARTS[f](ctx, db, login, me).then(
+        (v) => [f, v] as const,
+        (e) => (console.error('profile part', f, login, e), [f, undefined] as const),
+      ),
+    ),
+  );
+  const body = Object.fromEntries(parts.filter(([, v]) => v !== undefined));
+  // no-cache: banners and statuses must show right away; Vary: `ir` depends on who's asking.
+  return send(res, 200, body, { 'Cache-Control': 'private, no-cache', Vary: 'Origin, Authorization' });
+}
+
 /** `of`: the login in /v1/users/:login/banner; undefined for /v1/me/banner. */
 async function banner(ctx: Ctx, req: IncomingMessage, res: ServerResponse, url: URL, of: string | undefined) {
   const { db, uploadLimiter } = ctx;
@@ -73,13 +148,8 @@ async function banner(ctx: Ctx, req: IncomingMessage, res: ServerResponse, url: 
     return send(res, 503, { error: 'banners need the database' });
   }
   try {
-    if (of) {
-      const b = await db.getBannerOf(of.toLowerCase());
-      const path = b && b.type in MIME ? bannerPath(b.hash, b.type as ImageType) : null;
-      const position = b && path ? (parsePosition(b.x, b.y, b.zoom) ?? DEFAULT_POSITION) : null;
-      // no-cache: a changed banner must show right away (the image itself is cached forever by hash).
-      return send(res, 200, { url: path, position }, { 'Cache-Control': 'private, no-cache' });
-    }
+    // no-cache: a changed banner must show right away (the image itself is cached forever by hash).
+    if (of) return send(res, 200, await bannerOf(db, of.toLowerCase()), { 'Cache-Control': 'private, no-cache' });
     if (req.method === 'GET') return send(res, 405, { error: 'method not allowed' });
     if (!uploadLimiter.take(me)) {
       req.resume();
@@ -149,11 +219,7 @@ async function avatar(ctx: Ctx, req: IncomingMessage, res: ServerResponse, of: s
     return send(res, 503, { error: 'profile photos need the database' });
   }
   try {
-    if (of) {
-      const a = await db.getAvatarOf(of.toLowerCase());
-      const url = a && a.type in MIME ? bannerPath(a.hash, a.type as ImageType, 'avatars') : null;
-      return send(res, 200, { url }, { 'Cache-Control': 'private, no-cache' });
-    }
+    if (of) return send(res, 200, await avatarOf(db, of.toLowerCase()), { 'Cache-Control': 'private, no-cache' });
     if (req.method === 'GET') return send(res, 405, { error: 'method not allowed' });
     if (!uploadLimiter.take(me)) {
       req.resume();
@@ -190,7 +256,7 @@ async function pins(ctx: Ctx, req: IncomingMessage, res: ServerResponse, of: str
     return send(res, 503, { error: 'pins need the database' });
   }
   try {
-    if (of) return send(res, 200, { pins: await db.getPins(of.toLowerCase()) }, { 'Cache-Control': 'private, no-cache' });
+    if (of) return send(res, 200, await pinsOf(db, of.toLowerCase()), { 'Cache-Control': 'private, no-cache' });
     if (req.method !== 'PUT') {
       req.resume();
       return send(res, 405, { error: 'method not allowed' });
@@ -198,7 +264,8 @@ async function pins(ctx: Ctx, req: IncomingMessage, res: ServerResponse, of: str
     let body: unknown;
     try {
       body = JSON.parse((await readBody(req, 2048)).toString('utf8'));
-    } catch {
+    } catch (e) {
+      if (e instanceof BannerError) throw e; // too big: answered 413 below, and the connection closed
       return send(res, 400, { error: 'expected JSON' });
     }
     const pins = (body as { pins?: unknown })?.pins;
@@ -217,7 +284,7 @@ async function pins(ctx: Ctx, req: IncomingMessage, res: ServerResponse, of: str
 }
 
 async function ir(ctx: Ctx, req: IncomingMessage, res: ServerResponse, of: string | undefined) {
-  const { db, contributors } = ctx;
+  const { db } = ctx;
   const me = guard(ctx, req, res);
   if (!me) return;
   if (!db) {
@@ -225,18 +292,7 @@ async function ir(ctx: Ctx, req: IncomingMessage, res: ServerResponse, of: strin
     return send(res, 503, { error: 'the badge needs the database' });
   }
   try {
-    if (of) {
-      const login = of.toLowerCase();
-      const row = await db.getIrUser(login);
-      // Someone who hid it still sees their own state (for the settings toggle).
-      const theme = row && { mode: row.mode ?? 'dark', accent: row.accent ?? 'default' };
-      const contributor = (await contributors.has(login)) || undefined;
-      const body =
-        login === me
-          ? { user: true, hidden: row?.hidden ?? false, announcementPopups: row?.announcementPopups ?? true, contributor, theme: { ...(theme ?? { mode: 'dark', accent: 'default' }), share: row?.shareTheme ?? true, saved: !!row?.mode || !!row?.accent } }
-          : { user: !!row && !row.hidden, contributor: row && !row.hidden ? contributor : undefined, theme: row?.shareTheme && (row.mode || row.accent) ? theme : undefined };
-      return send(res, 200, body, { 'Cache-Control': 'private, max-age=600' });
-    }
+    if (of) return send(res, 200, await irOf(ctx, db, of.toLowerCase(), me), { 'Cache-Control': 'private, max-age=600' });
     if (req.method !== 'PUT') {
       req.resume();
       return send(res, 405, { error: 'method not allowed' });
@@ -244,7 +300,8 @@ async function ir(ctx: Ctx, req: IncomingMessage, res: ServerResponse, of: strin
     let body: unknown;
     try {
       body = JSON.parse((await readBody(req, 256)).toString('utf8'));
-    } catch {
+    } catch (e) {
+      if (e instanceof BannerError) throw e; // too big: answered 413 below, and the connection closed
       return send(res, 400, { error: 'expected JSON' });
     }
     const b = (body ?? {}) as { hidden?: unknown; mode?: unknown; accent?: unknown; shareTheme?: unknown; announcementPopups?: unknown };
@@ -277,8 +334,8 @@ async function status(ctx: Ctx, req: IncomingMessage, res: ServerResponse, of: s
   }
   try {
     // no-cache: a status someone just changed must show right away.
-    if (of) return send(res, 200, { status: (await db.getStatus(of.toLowerCase())) ?? null }, { 'Cache-Control': 'private, no-cache' });
-    if (req.method === 'GET') return send(res, 200, { status: (await db.getStatus(me)) ?? null }, { 'Cache-Control': 'private, no-cache' });
+    if (of) return send(res, 200, await statusOf(db, of.toLowerCase()), { 'Cache-Control': 'private, no-cache' });
+    if (req.method === 'GET') return send(res, 200, await statusOf(db, me), { 'Cache-Control': 'private, no-cache' });
     if (!statusLimiter.take(me)) {
       req.resume();
       return send(res, 429, { error: 'Too many status changes; try again in a few minutes.' }, { 'Retry-After': '600' });
