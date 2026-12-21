@@ -1,76 +1,41 @@
-/* Piscine list (piscine-list.ts): the page's neutral dark, like the Clusters and families windows. */
-:host {
-  all: initial;
-}
+/* Piscine list (piscine-list.ts), and the lists in the titles window (title-holders.ts). The window itself is
+   clusters.css's (moved, resized, maximized: window-frame.ts), loaded before this file. */
 .bg {
-  position: fixed;
-  inset: 0;
-  z-index: 2000;
-  display: flex;
-  align-items: flex-start;
-  justify-content: center;
-  padding: 6vh 16px 16px;
-  background: rgba(5, 6, 9, 0.55);
-  backdrop-filter: blur(4px);
-  font-family: futura-pt, Futura, 'Trebuchet MS', system-ui, sans-serif;
-  animation: fade 0.12s ease-out;
   --text: var(--ir-text);
   --muted: rgba(var(--ir-ink-text), 0.62);
   --faint: rgba(var(--ir-ink-text), 0.4);
   --line: rgba(var(--ir-ink), 0.08);
   --accent: var(--ir-accent);
 }
-.panel {
+/* Its usual size (phones: full screen above the bottom bar, from clusters.css). */
+.window-frame {
   width: min(1000px, 100%);
-  max-height: 88vh;
-  display: flex;
-  flex-direction: column;
-  border-radius: 16px;
-  background: var(--ir-surface);
-  border: 1px solid rgba(var(--ir-ink), 0.12);
-  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.6);
+  height: min(88vh, 100%);
+}
+.win {
   color: var(--text);
+}
+.heading {
+  min-width: 0;
+}
+.heading h2 {
+  display: block;
   overflow: hidden;
-  animation: pop 0.14s ease-out;
-}
-header {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 20px 22px 12px;
-}
-h2 {
-  margin: 0;
-  font-size: 22px;
-  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .meta {
-  margin: 4px 0 0;
-  font-size: 14px;
+  margin: 2px 0 0;
+  font-size: 13px;
+  font-weight: 400;
   color: var(--muted);
-}
-.x {
-  border: 0;
-  background: rgba(var(--ir-ink), 0.06);
-  color: var(--ir-muted);
-  font-size: 16px;
-  line-height: 1;
-  width: 34px;
-  height: 34px;
-  border-radius: 9px;
-  cursor: pointer;
-}
-.x:hover {
-  background: rgba(var(--ir-ink), 0.11);
-  color: #fff;
 }
 
 /* At a glance: joined 42cursus, average piscine level, frozen, blackholed, your rank. */
 .summary {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-  margin: 0 22px 14px;
+  margin: 14px 22px 0;
   border: 1px solid var(--line);
   border-radius: 14px;
   overflow: hidden;
@@ -126,7 +91,7 @@ header,
   flex-wrap: wrap;
   align-items: center;
   gap: 10px 14px;
-  padding: 0 22px 14px;
+  padding: 14px 22px;
   border-bottom: 1px solid var(--line);
 }
 input[type='search'] {
@@ -195,6 +160,9 @@ input[type='search']:focus {
 }
 
 .grid {
+  flex: 1;
+  min-height: 0;
+  align-content: start;
   overflow-y: auto;
   overscroll-behavior: contain;
   padding: 12px 14px 18px;
@@ -327,36 +295,8 @@ input[type='search']:focus {
   color: var(--muted);
   font-size: 15px;
 }
-@keyframes fade {
-  from {
-    opacity: 0;
-  }
-}
-@keyframes pop {
-  from {
-    transform: translateY(-6px) scale(0.98);
-    opacity: 0;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .bg,
-  .panel {
-    animation: none;
-  }
-}
-/* Phones: the window fills the screen above the bottom bar. */
+/* Phones: one column of students. */
 @media (max-width: 767px) {
-  .bg {
-    padding: 0;
-    bottom: calc(56px + env(safe-area-inset-bottom));
-  }
-  .panel {
-    width: 100%;
-    max-height: none;
-    height: 100%;
-    border-radius: 0;
-    border: 0;
-  }
   .grid {
     grid-template-columns: minmax(0, 1fr);
   }

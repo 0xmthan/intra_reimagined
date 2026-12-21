@@ -1,22 +1,14 @@
-/* The titles window (title-holders.ts): the panel, search and student rows come from piscine-list.css. */
-/* The same height whichever title is picked (phones: full screen, from piscine-list.css). */
-@media (min-width: 768px) {
-  .panel {
-    height: 80vh;
-  }
-}
-input[type='search'] {
-  color: var(--text);
-}
-.x:hover {
-  color: var(--text);
+/* The titles window (title-holders.ts): the window is clusters.css's, the search and student rows
+   piscine-list.css's. */
+/* A little shorter than the piscine list, the same whichever title is picked. */
+.window-frame {
+  height: min(80vh, 100%);
 }
 .cols {
   flex: 1;
   min-height: 0;
   display: grid;
   grid-template-columns: 250px minmax(0, 1fr);
-  border-top: 1px solid var(--line);
 }
 .titles-col {
   display: flex;

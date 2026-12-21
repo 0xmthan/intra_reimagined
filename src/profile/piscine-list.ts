@@ -1,7 +1,10 @@
 // "Who was in this piscine": a panel listing every student of a piscine (same campus, month,
 // year), opened from the piscine chip in the profile header. Data comes from our API server.
+// The window is the one Milestones, Clusters and the families use (clusters.css, window-frame.ts).
+import winCss from '../clusters.css?inline';
 import css from './piscine-list.css?inline';
 import { setHTML } from '../html';
+import { MAXIMIZE_BUTTON, setupWindow } from '../window-frame';
 import { fetchPiscineStudents, type ApiPiscine, type PiscineStudent } from './data';
 
 const HOST_ID = 'ir-piscine-list';
@@ -11,8 +14,11 @@ const esc = (s: string) =>
 
 let host: HTMLElement | undefined;
 let onKey: ((e: KeyboardEvent) => void) | undefined;
+let disposeWindow: (() => void) | undefined;
 
 function close() {
+  disposeWindow?.();
+  disposeWindow = undefined;
   host?.remove();
   host = undefined;
   if (onKey) document.removeEventListener('keydown', onKey, true);
@@ -86,15 +92,19 @@ export function openPiscineList(piscine: ApiPiscine, opts: { campus?: string; cu
   const title = new Date(`${piscine.month} 1, ${piscine.year}`).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
   setHTML(
     root,
-    `<style>${css}</style>
+    `<style>${winCss}${css}</style>
      <div class="bg">
-       <section class="panel" role="dialog" aria-label="Piscine ${esc(title)}">
+       <div class="window-frame">
+       <section class="win" role="dialog" aria-label="Piscine ${esc(title)}">
          <header>
-           <div>
+           <div class="heading">
              <h2>Piscine · ${esc(title)}</h2>
              <p class="meta">${opts.campus ? `${esc(opts.campus)} · ` : ''}<span class="count">Loading…</span></p>
            </div>
-           <button class="x" aria-label="Close">✕</button>
+           <div class="btns">
+             ${MAXIMIZE_BUTTON}
+             <button class="btn x" type="button" title="Close (Esc)" aria-label="Close">✕</button>
+           </div>
          </header>
          <div class="summary" hidden></div>
          <div class="tools">
@@ -104,8 +114,10 @@ export function openPiscineList(piscine: ApiPiscine, opts: { campus?: string; cu
          </div>
          <div class="grid"><div class="state">Loading students…</div></div>
        </section>
+       </div>
      </div>`,
   );
+  disposeWindow = setupWindow(root);
   document.body.appendChild(host);
   document.documentElement.classList.add('ir-scroll-lock');
 
