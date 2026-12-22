@@ -8,7 +8,7 @@ What changed in each version of Intra Reimagined.
 
 ### Added
 
-- **Holy Graph details**: each project's XP and team size are written on the graph. Point at a project, or click it, for its language, a short summary and its XP with and without the bonus.
+- **Holy Graph details**: each project has its XP on a tag, and team projects have an icon with how many people they take. Long names are easier to read. Point at a project, or click it, for its language, a short summary and its XP, at 100 and at your own mark.
 
 ### Changed
 

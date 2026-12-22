@@ -10,8 +10,8 @@ type Row = [team: string, language: string, about: string];
 export interface ProjectInfo {
   /** "Solo", "Team", "Team · 2–3 people", or '' when we don't know. */
   team: string;
-  /** For the graph itself, where there's little room: "Solo", "Team" or "2–3 people". */
-  shortTeam: string;
+  /** For the graph itself: a team's size ("2–3"), or '' when we don't have it. Left out when it's not a team. */
+  people?: string;
   /** A team, but we don't know of how many. */
   sizeMissing?: true;
   language: string;
@@ -266,8 +266,8 @@ export function projectInfo(slug: string, known?: string): ProjectInfo | undefin
   if (!Object.hasOwn(PROJECTS, slug)) return undefined;
   const [listed, language, about] = PROJECTS[slug];
   const size = listed === 'T' && known ? known : listed;
-  if (size === '?') return { team: '', shortTeam: '', language, about };
-  if (!size) return { team: 'Solo', shortTeam: 'Solo', language, about };
-  if (size === 'T') return { team: 'Team', shortTeam: 'Team', sizeMissing: true, language, about };
-  return { team: `Team · ${size} people`, shortTeam: `${size} people`, language, about };
+  if (size === '?') return { team: '', language, about };
+  if (!size) return { team: 'Solo', language, about };
+  if (size === 'T') return { team: 'Team', people: '', sizeMissing: true, language, about };
+  return { team: `Team · ${size} people`, people: size, language, about };
 }

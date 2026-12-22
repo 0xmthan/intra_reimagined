@@ -37,3 +37,13 @@
 #graph_description.ir-graph-panel .content { margin: 10px 0 0; font-size: 13px; color: var(--ir-muted); }
 #graph_description.ir-graph-panel .ir-graph-info + .content { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--ir-border); }
 @media (prefers-reduced-motion: reduce) { #ir-graph-card { transition: none; } }
+
+/* The graph fills the window: no legal links under it, nor the 60px intra keeps free for its top bar
+   (on phones, room for the tab bar: nav/phones.css). */
+.page-content:has(canvas.graph-canvas) footer.legal-mentions { display: none !important; }
+html.ir-no-topbar .view_ctn:has(> canvas.graph-canvas) { height: 100vh !important; }
+@media (max-width: 768px) {
+  html.ir-no-topbar .view_ctn:has(> canvas.graph-canvas) { height: calc(100dvh - 72px - env(safe-area-inset-bottom)) !important; }
+}
+/* Nor intra's "?" and the list of colours and keys it opens (h and ? open it too; the other keys still work). */
+#graph_help_icon, #graph_help { display: none !important; }

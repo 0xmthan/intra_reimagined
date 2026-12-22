@@ -1,15 +1,17 @@
 // The Holy Graph (projects.intra.42.fr/projects/graph): what a project gives and asks for, without
-// leaving the graph. Under each name: its XP, and solo or how many people. Pointing at a project opens
-// a small card with its language, a one-sentence summary and its XP with and without the bonus; the box
+// leaving the graph. On each project's edge: a tag with its XP, and one with three people (and how many
+// it takes) if it's for a team. Pointing at a project opens
+// a small card with its language, a one-sentence summary and its XP, at 100 and at your own mark; the box
 // that opens on a click gets the same.
 // Intra already loads the XP with the graph (project_data.json's `difficulty`) but never shows it; the
 // rest is in holy-graph-info.ts. Only a team's size we don't have is asked for, on the project you stop
 // on (team-size.ts).
-// The graph is one canvas (paper.js): we wrap intra's own draw_label (window.Graph) and add one more
-// text next to the name, which then moves and zooms with the rest. The card finds the project under the
+// The graph is one canvas (paper.js): we wrap intra's own draw_label (window.Graph) to know what's drawn
+// and where, then add the tags on a layer of their own, which moves and zooms with the rest. The card finds the project under the
 // pointer by the positions noted while drawing. All of this runs in the page's own world (page.ts).
 
 import { projectInfo } from './holy-graph-info';
+import { BEHIND, FRONT, pixelBox, pixelPath, pixelText } from './holy-graph-pixels';
 import { askTeamSize, knownTeamSize } from './team-size';
 
 /** A project on the page's graph (window.Graph.data.projects): only what we read. */
@@ -23,9 +25,36 @@ interface GraphProject {
   $box?: GraphBox;
 }
 
+/** The project's circle or rectangle (paper.js's Path). */
 interface GraphBox {
   bounds: { width: number; height: number; center: { x: number; y: number } };
-  project: { activeLayer: { lastChild?: GraphText }; view: GraphView };
+  strokeWidth: number;
+  strokeColor: GraphColor | null;
+  fillColor: GraphColor | null;
+  project: { activeLayer: GraphLayer & { lastChild?: GraphText }; view: GraphView; _scope: Paper };
+}
+
+/** paper.js's Color: `gray` is how light it is, 0 to 1. */
+interface GraphColor {
+  gray: number;
+  toCSS(hex: boolean): string;
+}
+
+interface GraphItem {
+  remove(): void;
+  isInserted(): boolean;
+}
+
+interface GraphLayer extends GraphItem {
+  activate(): void;
+  addChild(item: GraphItem): void;
+}
+
+/** What we use of paper.js, which intra keeps to itself: its items know it. */
+interface Paper {
+  Layer: new () => GraphLayer;
+  Group: new (children: GraphItem[]) => GraphItem;
+  CompoundPath: new (options: { pathData: string; fillColor: string; opacity?: number }) => GraphItem;
 }
 
 /** What the canvas shows: the graph's point in its middle, and how far it's zoomed. */
@@ -39,16 +68,18 @@ interface GraphView {
 interface GraphText {
   content?: string;
   fontSize: number;
+  fontFamily: string;
+  fontWeight: string | number;
   leading: number;
   fillColor: unknown;
   position: { x: number; y: number };
   matrix: { reset(): void };
-  clone(): GraphText;
 }
 
 interface PageGraph {
   data?: { projects?: GraphProject[] };
   project?: { draw_label?: (project: GraphProject) => void };
+  zoom_handler?: { reset_zoom?: (center: unknown) => void; zoom_in?: (factor: number) => void };
 }
 
 /** Where a project is on the graph. */
@@ -58,14 +89,19 @@ interface Spot {
   y: number;
   halfWidth: number;
   halfHeight: number;
-  label?: GraphText;
+  /** Its name, as intra drew it. */
+  name?: GraphText;
+  tags?: GraphItem;
 }
 
 /** How long the pointer stays on a project before we ask intra for its team's size. */
 const ASK_DELAY = 300;
 
-/** The most a project can be marked, with its whole bonus. */
-const BONUS_MARK = 125;
+/** Behind the tags and around them, whatever the project's colour. */
+const DARK = '#0a1218';
+
+/** How much closer than intra the graph starts: it still fits in the window, and fills more of it. */
+const START_ZOOM = 1.8;
 
 const xpAt = (project: GraphProject, mark: number) => Math.floor(((project.difficulty ?? 0) * mark) / 100);
 const short = (n: number) => (n < 1000 ? `${n} XP` : `${(n / 1000).toFixed(1).replace(/\.0$/, '')}k XP`);
@@ -75,26 +111,41 @@ const isExam = (project: GraphProject) => /exam/.test(project.kind) || /exam-ran
 let spots: Spot[] = [];
 let spotsOf: GraphProject[] | undefined; // the project list they're from: another cursus brings another
 let view: GraphView | undefined;
+let tagLayer: GraphLayer | undefined;
+let undecorated: Spot[] = []; // drawn by intra, not by us yet
 
 export function addHolyGraphInfo() {
   const canvas = document.querySelector<HTMLCanvasElement>('canvas.graph-canvas');
   if (location.hostname !== 'projects.intra.42.fr' || !canvas) return;
   const graph = (window as unknown as { Graph?: PageGraph }).Graph;
   if (!graph) return;
+  // Measured before our styles made it taller (holy-graph.css): have it measured again.
+  if (Math.abs(canvas.height / devicePixelRatio - canvas.clientHeight) > 1) window.dispatchEvent(new Event('resize'));
+  startCloser(graph); // before labelProjects, which can have the graph drawn again
   labelProjects(graph);
   describeProjects(graph);
   showCards(canvas);
 }
 
-/** The text under each name, whenever intra draws the graph (first load, another cursus). */
+/** Intra starts as far out as it lets you zoom, with the graph small in the middle. */
+function startCloser(graph: PageGraph) {
+  const zoom = graph.zoom_handler;
+  const reset = zoom?.reset_zoom;
+  if (!zoom?.zoom_in || !reset) return;
+  zoom.reset_zoom = (center) => {
+    reset.call(zoom, center);
+    zoom.zoom_in!(START_ZOOM);
+  };
+}
+
+/** Our part of each project, whenever intra draws the graph (first load, another cursus). */
 function labelProjects(graph: PageGraph) {
   const draw = graph.project?.draw_label;
   if (!draw) return;
   graph.project!.draw_label = (project) => {
     draw.call(graph.project, project);
     try {
-      const spot = noteSpot(project, graph);
-      if (spot) spot.label = addLabel(project);
+      noteSpot(project, graph);
     } catch (e) {
       console.warn('Intra Reimagined: holy graph', e); // the graph itself is drawn either way
     }
@@ -107,42 +158,133 @@ function noteSpot(project: GraphProject, graph: PageGraph) {
   if (graph.data?.projects !== spotsOf) {
     spotsOf = graph.data?.projects;
     spots = [];
+    undecorated = [];
+    tagLayer?.remove();
+    tagLayer = undefined;
   }
-  if (!project.$box) return undefined;
+  if (!project.$box) return;
   const { width, height, center } = project.$box.bounds;
   view = project.$box.project.view;
   const spot: Spot = { project, x: center.x, y: center.y, halfWidth: width / 2, halfHeight: height / 2 };
+  const name = project.$box.project.activeLayer.lastChild; // what draw_label has just added
+  if (name?.content === project.name) spot.name = name;
+  // Drawn again: its old tags go.
+  const before = spots.findIndex((s) => s.project === project);
+  if (before >= 0) spots.splice(before, 1)[0].tags?.remove();
   spots.push(spot);
-  return spot;
+  // Once intra is done with all of them: their colours come after their names. Still before it shows.
+  if (!undecorated.length) queueMicrotask(decorate);
+  undecorated.push(spot);
 }
 
-const labelLines = (project: GraphProject) =>
-  [project.difficulty ? short(project.difficulty) : '', infoOf(project)?.shortTeam].filter(Boolean);
+function decorate() {
+  for (const spot of undecorated.splice(0)) {
+    try {
+      enlargeName(spot);
+      addTags(spot);
+    } catch (e) {
+      console.warn('Intra Reimagined: holy graph', e);
+    }
+  }
+}
 
-function addLabel(project: GraphProject): GraphText | undefined {
-  const box = project.$box;
-  const name = box?.project.activeLayer.lastChild; // what draw_label has just added
-  if (!box || !name || name.content !== project.name || isExam(project)) return undefined;
-  const lines = labelLines(project);
-  if (!lines.length) return undefined;
-  const { height, center } = box.bounds;
-  const size = Math.min(15, height * 0.18);
-  const label = name.clone(); // its font, color and centering
-  label.matrix.reset(); // the name is shrunk to fit its circle; this isn't
-  label.content = lines.join('\n');
-  label.fontSize = size;
-  label.leading = size * 1.15;
-  if (project.state === 'unavailable') label.fillColor = '#a9acb3'; // intra's gray is hard to read, and these are the ones to plan
-  name.position.y = center.y - size * 0.55 * lines.length;
-  label.position.x = center.x;
-  label.position.y = center.y + size * (lines.length === 1 ? 0.85 : 0.95);
-  return label;
+const isRound = ({ halfWidth, halfHeight }: Spot) => Math.abs(halfWidth - halfHeight) < 1;
+
+/** Intra writes the name on one line, however small that makes it: over up to three when it's bigger. */
+function enlargeName(spot: Spot) {
+  const { project, name, halfWidth: radius } = spot;
+  const box = project.$box!;
+  if (!name) return;
+  if (project.state === 'unavailable') name.fillColor = '#b9bcc3'; // intra's gray is hard to read, and these are the ones to plan
+  if (!isRound(spot)) return;
+  // The outline is thick on the ones you can take, and can't be told from the inside on the finished ones.
+  const outline = box.strokeColor?.toCSS(true) === box.fillColor?.toCSS(true) ? 0 : box.strokeWidth / 2;
+  const { lines, size } = fitName(project.name, (radius - outline) * 0.86, radius * 0.48, name);
+  name.matrix.reset(); // intra shrinks it to one line's width
+  name.content = lines.join('\n');
+  name.fontSize = size;
+  name.leading = size * LINE;
+  name.position.x = spot.x;
+  name.position.y = spot.y + size * 0.1 - radius * 0.04; // paper.js leaves more room under a text; the XP is at the bottom
+}
+
+/** Lines of a name, one under the other. */
+const LINE = 1.05;
+
+const pen = document.createElement('canvas').getContext('2d')!;
+
+/** The way to split a name, at its spaces, _ and -, that gives the biggest letters in a circle. */
+function fitName(name: string, radius: number, max: number, font: GraphText) {
+  pen.font = `${font.fontWeight} 100px ${font.fontFamily}`;
+  const parts = name.match(/[^ _-]*[ _-]?/g)!.filter(Boolean);
+  let best = { lines: [name], size: 0 };
+  const tryLines = (from: number, lines: string[]) => {
+    if (from < parts.length) {
+      if (lines.length) tryLines(from + 1, [...lines.slice(0, -1), lines[lines.length - 1] + parts[from]]);
+      if (lines.length < 3) tryLines(from + 1, [...lines, parts[from]]);
+      return;
+    }
+    const trimmed = lines.map((l) => l.trim());
+    // Each line's far corner touches the circle at most.
+    const size = Math.min(max, ...trimmed.map((l, i) => {
+      const fromMiddle = Math.abs(i - (lines.length - 1) / 2) * LINE + 0.36;
+      return radius / Math.hypot(pen.measureText(l).width / 200, fromMiddle);
+    }));
+    if (size > best.size * 1.08 || (size > best.size && lines.length <= best.lines.length)) best = { lines: trimmed, size };
+  };
+  tryLines(0, []);
+  return best;
+}
+
+/** On its edge: the XP at the bottom, and the people at the top right if it's for a team. */
+function addTags(spot: Spot) {
+  spot.tags?.remove();
+  spot.tags = undefined;
+  const { project, x, y, halfWidth, halfHeight } = spot;
+  const box = project.$box!;
+  if (isExam(project)) return;
+  const paper = box.project._scope;
+  const color = (box.strokeColor ?? box.fillColor)?.toCSS(true) ?? '#ffffff';
+  const onColor = ((box.strokeColor ?? box.fillColor)?.gray ?? 1) > 0.47 ? '#04181c' : '#ffffff';
+  const items: GraphItem[] = [];
+  const add = (pathData: string, fillColor: string, opacity = 1) => items.push(new paper.CompoundPath({ pathData, fillColor, opacity }));
+  const active = box.project.activeLayer;
+  if (!tagLayer?.isInserted()) tagLayer = new paper.Layer(); // on top of the others
+  tagLayer.activate();
+  if (project.difficulty) {
+    const u = 1.9 * Math.min(1.5, Math.max(0.88, halfHeight / 50));
+    const text = pixelText(short(project.difficulty));
+    const w = (text[0].length + 6) * u;
+    const h = 9 * u;
+    const left = x - w / 2;
+    const top = y + halfHeight - h * 0.45;
+    add(pixelBox(left - u, top - u, w + 2 * u, h + 2 * u, u), DARK);
+    add(pixelBox(left, top, w, h, u), color);
+    add(pixelPath(text, left + 3 * u, top + 2 * u, u), onColor);
+  }
+  const people = infoOf(project)?.people;
+  if (people !== undefined) {
+    const u = 1.7;
+    const size = people ? pixelText(people) : [''];
+    const w = (FRONT[0].length + 4 + (size[0].length && size[0].length + 3)) * u;
+    const h = (FRONT.length + 4) * u;
+    const [cornerX, cornerY] = isRound(spot) ? [halfWidth * 0.72, halfHeight * 0.72] : [halfWidth - 10, halfHeight];
+    const left = x + cornerX - 12;
+    const top = y - cornerY - h / 2;
+    add(pixelBox(left - u, top - u, w + 2 * u, h + 2 * u, u), color);
+    add(pixelBox(left, top, w, h, u), DARK);
+    add(pixelPath(BEHIND, left + 2 * u, top + 2 * u, u), '#ffffff', 0.6);
+    add(pixelPath(FRONT, left + 2 * u, top + 2 * u, u), '#ffffff');
+    if (people) add(pixelPath(size, left + (FRONT[0].length + 5) * u, top + 3 * u, u), '#ffffff');
+  }
+  if (items.length) tagLayer.addChild((spot.tags = new paper.Group(items)));
+  active.activate();
 }
 
 /** A team whose size we don't have: asks intra, writes it on the graph, then calls `show`. */
 async function completeTeam(project: GraphProject, show: () => void) {
   if (!infoOf(project)?.sizeMissing || !(await askTeamSize(project.slug))) return;
-  for (const spot of spots) if (spot.project.slug === project.slug && spot.label) spot.label.content = labelLines(project).join('\n');
+  for (const spot of spots) if (spot.project.slug === project.slug) addTags(spot);
   show();
 }
 
@@ -208,8 +350,7 @@ function spotAt(offsetX: number, offsetY: number): Spot | undefined {
   return spots.find((s) => {
     const dx = Math.abs(x - s.x);
     const dy = Math.abs(y - s.y);
-    const round = Math.abs(s.halfWidth - s.halfHeight) < 1;
-    return round ? dx * dx + dy * dy <= s.halfWidth * s.halfWidth : dx <= s.halfWidth && dy <= s.halfHeight;
+    return isRound(s) ? dx * dx + dy * dy <= s.halfWidth * s.halfWidth : dx <= s.halfWidth && dy <= s.halfHeight;
   });
 }
 
@@ -273,8 +414,7 @@ function xpTiles(project: GraphProject) {
   const { state, final_mark: mark } = project;
   const tile = (label: string, at: number, className = '') =>
     el('div', className, el('dt', '', `${label} · ${at}`), el('dd', '', xpAt(project, at).toLocaleString('en-US'), el('small', '', ' XP')));
-  const tiles = el('dl', 'ir-graph-xp', tile('No bonus', 100));
-  if (!isExam(project)) tiles.append(tile('Bonus', BONUS_MARK));
+  const tiles = el('dl', 'ir-graph-xp', tile('Base', 100));
   if (state === 'done' && mark !== null) tiles.append(tile('Yours', mark, 'yours'));
   return tiles;
 }
