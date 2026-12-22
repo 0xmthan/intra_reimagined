@@ -39,6 +39,7 @@ import { reworkCorrectionHistory } from './profile/correction-history';
 import { initClusterZoom } from './clusters/clusters-zoom';
 import { addProjectComments } from './projects/project-comments';
 import { foldProjectCharts } from './projects/project-charts';
+import { addHolyGraphInfo } from './projects/holy-graph';
 import { addProjectOutstanding } from './projects/project-outstanding';
 import { addScaleTeam } from './projects/scale-team';
 import { initSideMenu } from './nav/side-menu';
@@ -188,6 +189,7 @@ async function build(): Promise<'leaving' | void> {
   reworkCorrectionHistory(); // /users/<login>/correction_point_historics: role and project filters
   initClusterZoom();
   foldProjectCharts(); // a project page's stats charts, folded away
+  addHolyGraphInfo(); // /projects/graph: each project's XP, team, language and summary
   void addProjectOutstanding(); // ★ for outstanding flags on a student's project page
   addProjectComments(); // student comments on projects.intra.42.fr/projects/<slug>
   addScaleTeam(); // the evaluation form: team links, repo box, "OK all"
