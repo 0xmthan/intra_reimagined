@@ -10,8 +10,10 @@
 // and where, then add the tags on a layer of their own, which moves and zooms with the rest. The card finds the project under the
 // pointer by the positions noted while drawing. All of this runs in the page's own world (page.ts).
 
+import { myLogin } from '../core/me';
 import { projectInfo } from './holy-graph-info';
 import { BEHIND, FRONT, pixelBox, pixelPath, pixelText } from './holy-graph-pixels';
+import { reasonsAgainst, reasonsBlock } from './holy-graph-rules';
 import { askTeamSize, knownTeamSize } from './team-size';
 
 /** A project on the page's graph (window.Graph.data.projects): only what we read. */
@@ -22,6 +24,10 @@ interface GraphProject {
   state: string;
   final_mark: number | null;
   difficulty: number | null;
+  /** "about 10 hours" */
+  duration?: string | null;
+  /** What intra asks for before you can take it, in a paragraph (holy-graph-rules.ts). */
+  rules?: string | null;
   $box?: GraphBox;
 }
 
@@ -59,6 +65,7 @@ interface Paper {
 
 /** What the canvas shows: the graph's point in its middle, and how far it's zoomed. */
 interface GraphView {
+  update(force: boolean): void;
   center: { x: number; y: number };
   viewSize: { width: number; height: number };
   zoom: number;
@@ -106,6 +113,12 @@ const START_ZOOM = 1.8;
 const xpAt = (project: GraphProject, mark: number) => Math.floor(((project.difficulty ?? 0) * mark) / 100);
 const short = (n: number) => (n < 1000 ? `${n} XP` : `${(n / 1000).toFixed(1).replace(/\.0$/, '')}k XP`);
 const infoOf = (project: GraphProject) => projectInfo(project.slug, knownTeamSize(project.slug));
+/** Another student's graph is at ?login=<theirs>. */
+function isMine() {
+  const login = new URLSearchParams(location.search).get('login');
+  return !login || login === myLogin();
+}
+
 const isExam = (project: GraphProject) => /exam/.test(project.kind) || /exam-rank/.test(project.slug);
 
 let spots: Spot[] = [];
@@ -178,7 +191,9 @@ function noteSpot(project: GraphProject, graph: PageGraph) {
 }
 
 function decorate() {
-  for (const spot of undecorated.splice(0)) {
+  const drawn = undecorated.splice(0);
+  void refitWithFont(drawn);
+  for (const spot of drawn) {
     try {
       enlargeName(spot);
       addTags(spot);
@@ -186,6 +201,16 @@ function decorate() {
       console.warn('Intra Reimagined: holy graph', e);
     }
   }
+}
+
+/** Intra may draw the names before their font has loaded: they're in another one then, and fitted to it. */
+async function refitWithFont(drawn: Spot[]) {
+  const name = drawn.find((s) => s.name)?.name;
+  const font = name && `${name.fontWeight} 100px ${name.fontFamily}`;
+  if (!font || document.fonts.check(font)) return;
+  await document.fonts.load(font).catch(() => undefined);
+  for (const spot of drawn) if (spots.includes(spot)) enlargeName(spot);
+  view?.update(true);
 }
 
 const isRound = ({ halfWidth, halfHeight }: Spot) => Math.abs(halfWidth - halfHeight) < 1;
@@ -367,6 +392,10 @@ function describeProjects(graph: PageGraph) {
       if (project.slug !== slug) continue;
       const block = infoBlock(project);
       header.after(block);
+      header.querySelector('span')?.replaceWith(stateChip(project)); // intra's is empty without a mark
+      // What intra says of the same: how long it takes first, and its paragraph of rules last.
+      if (project.duration) box.querySelector('.content')?.classList.add('ir-graph-said');
+      if (block.querySelector('.ir-graph-why')) box.querySelector('.content:last-child')?.classList.add('ir-graph-said');
       // Does nothing once another project's box has replaced it.
       void completeTeam(project, () => block.replaceWith(infoBlock(project)));
       return;
@@ -395,18 +424,21 @@ function stateChip({ state, final_mark: mark }: GraphProject) {
   return el('span', `ir-graph-state ${state}`, marked ? `${STATES[state]} · ${mark}` : (STATES[state] ?? state));
 }
 
-/** Team and language, what it asks for, and its XP: in the card and in the box. */
+/** Team, language and how long it takes, what it asks for, and its XP: in the card and in the box. */
 function infoBlock(project: GraphProject) {
   const block = el('div', 'ir-graph-info');
   const info = infoOf(project);
+  const chips = el('div', 'ir-graph-chips');
   if (info) {
-    const chips = el('div', 'ir-graph-chips');
     if (info.team) chips.append(el('span', info.team === 'Solo' ? '' : 'team', info.team));
     if (info.language) chips.append(el('span', '', info.language));
-    if (chips.childElementCount) block.append(chips);
-    block.append(el('p', '', info.about));
   }
+  if (project.duration && !/ 0 /.test(project.duration)) chips.append(el('span', '', project.duration.replace(/^about /, '~')));
+  if (chips.childElementCount) block.append(chips);
+  if (info) block.append(el('p', '', info.about));
   if (project.difficulty) block.append(xpTiles(project));
+  const reasons = reasonsAgainst(project, spotsOf ?? [], isMine());
+  if (reasons) block.append(reasonsBlock(reasons));
   return block;
 }
 
@@ -415,6 +447,6 @@ function xpTiles(project: GraphProject) {
   const tile = (label: string, at: number, className = '') =>
     el('div', className, el('dt', '', `${label} · ${at}`), el('dd', '', xpAt(project, at).toLocaleString('en-US'), el('small', '', ' XP')));
   const tiles = el('dl', 'ir-graph-xp', tile('Base', 100));
-  if (state === 'done' && mark !== null) tiles.append(tile('Yours', mark, 'yours'));
+  if (state === 'done' && mark !== null) tiles.append(tile(isMine() ? 'Yours' : 'Theirs', mark, 'yours'));
   return tiles;
 }

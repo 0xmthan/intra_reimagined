@@ -8,10 +8,11 @@ What changed in each version of Intra Reimagined.
 
 ### Added
 
-- **Holy Graph details**: each project has its XP on a tag, and team projects have an icon with how many people they take. Long names are easier to read. Point at a project, or click it, for its language, a short summary and its XP, at 100 and at your own mark.
+- **Holy Graph details**: each project has its XP on a tag, and team projects have an icon with how many people they take. Long names are easier to read. Projects you can't take say why, and what to do first. Point at a project, or click it, for its language, how long it takes, a short summary and its XP, at 100 and at your own mark.
 
 ### Changed
 
+- Project pages say in plain words what you need before you can take a project. Point at it for intra's own text.
 - **New achievements page**, styled like Minecraft's advancements.
 - Unfinished achievements show your progress (5 / 7).
 - Logtime days follow the student's campus time zone.

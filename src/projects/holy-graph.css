@@ -30,12 +30,37 @@
 .ir-graph-xp small { font-size: 11px; font-weight: 400; color: var(--ir-muted); }
 .ir-graph-xp .yours { background: rgba(var(--ir-accent-rgb), 0.12); }
 .ir-graph-xp .yours dd { color: var(--ir-accent-hi); }
+/* Why you can't take it (holy-graph-rules.ts), instead of intra's paragraph of rules. */
+.ir-graph-why { margin-top: 12px; padding-top: 11px; border-top: 1px solid var(--ir-border); }
+.ir-graph-why-title { font-weight: 600; color: var(--ir-text); }
+.ir-graph-why ul { margin: 6px 0 0; padding: 0; list-style: none; display: grid; gap: 4px; }
+.ir-graph-why li { position: relative; padding-left: 22px; line-height: 1.35; color: var(--ir-muted); overflow-wrap: anywhere; }
+.ir-graph-why li::before { position: absolute; left: 0; width: 15px; text-align: center; font-weight: 700; }
+.ir-graph-why li.closed::before { content: '✕'; color: #e5606c; }
+.ir-graph-why li.todo::before { content: ''; top: 3px; left: 2px; width: 11px; height: 11px; border: 2px solid var(--ir-accent-hi); border-radius: 50%; }
+.ir-graph-why li.advice::before { content: '→'; color: var(--ir-muted); }
+.ir-graph-why li.done::before { content: '✓'; color: var(--ir-ok-text); }
+.ir-graph-why strong { font-weight: 600; color: var(--ir-text); }
+.ir-graph-why li.done strong { color: inherit; }
+#graph_description .ir-graph-said { display: none !important; }
+/* The same on a project's page (project-rules.ts), with intra's lines on hover. */
+.ir-project-rules { position: relative; }
+.ir-project-rules .ir-graph-why { margin: 0; padding: 0; border: 0; font-size: 14px; }
+.ir-project-rules-original {
+  position: absolute; z-index: 20; top: calc(100% - 4px); left: 0; width: max-content; max-width: min(420px, 90vw); padding: 12px 14px;
+  border-radius: 12px; background: var(--ir-surface); box-shadow: 0 18px 48px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(var(--ir-ink), 0.1);
+  font-size: 13px; line-height: 1.45; opacity: 0; visibility: hidden; transition: opacity 120ms ease, visibility 120ms;
+}
+.ir-project-rules:is(:hover, :focus-within, :focus) .ir-project-rules-original { opacity: 1; visibility: visible; }
+/* Its state is ours (stateChip), without the word intra's styles add to some. */
+#graph_description.ir-graph-panel .header { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+#graph_description.ir-graph-panel .header .ir-graph-state::before, #graph_description.ir-graph-panel .header .ir-graph-state::after { content: none; }
 /* The box itself is intra's: what it says after ours is kept, quieter. */
 #graph_description.ir-graph-panel { max-width: 320px; padding: 16px; }
 #graph_description.ir-graph-panel .header a { font-size: 17px; font-weight: 600; color: var(--ir-text); }
 #graph_description.ir-graph-panel .header a:hover { color: var(--ir-accent); }
 #graph_description.ir-graph-panel .content { margin: 10px 0 0; font-size: 13px; color: var(--ir-muted); }
-#graph_description.ir-graph-panel .ir-graph-info + .content { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--ir-border); }
+#graph_description.ir-graph-panel .ir-graph-info + .content:not(:empty), #graph_description.ir-graph-panel .ir-graph-info + .ir-graph-said + .content { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--ir-border); }
 @media (prefers-reduced-motion: reduce) { #ir-graph-card { transition: none; } }
 
 /* The graph fills the window: no legal links under it, nor the 60px intra keeps free for its top bar
