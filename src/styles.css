@@ -2256,8 +2256,6 @@ details.ir-charts[open] > summary { margin-bottom: 12px; }
 .ir-graph-state.done, #graph_description.ir-graph-panel .header span.done { color: var(--ir-ok-text); background: rgba(74, 222, 128, 0.14); }
 .ir-graph-state.fail, #graph_description.ir-graph-panel .header span.fail { color: #e5606c; background: rgba(229, 96, 108, 0.14); }
 .ir-graph-state.in_progress, .ir-graph-state.available, .ir-graph-chips .team { color: var(--ir-accent-hi); background: rgba(var(--ir-accent-rgb), 0.14); }
-/* Our Turkish text: futura-pt has no ş, ı or ğ, and borrowed ones stand out. */
-.ir-graph-info, .ir-graph-state { font-family: 'Trebuchet MS', system-ui, sans-serif; }
 .ir-graph-info { margin-top: 10px; font-size: 13.5px; }
 .ir-graph-chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .ir-graph-info p { margin: 10px 0 0; }

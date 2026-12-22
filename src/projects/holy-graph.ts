@@ -249,12 +249,12 @@ function el(tag: string, className: string, ...children: (Node | string)[]) {
 }
 
 const STATES: Record<string, string> = {
-  done: 'Bitti',
-  fail: 'Kaldı',
-  in_progress: 'Devam ediyor',
-  available: 'Alınabilir',
-  not_recommended: 'Önerilmiyor',
-  unavailable: 'Kapalı',
+  done: 'Done',
+  fail: 'Failed',
+  in_progress: 'In progress',
+  available: 'Available',
+  not_recommended: 'Not recommended',
+  unavailable: 'Unavailable',
 };
 
 function stateChip({ state, final_mark: mark }: GraphProject) {
@@ -281,8 +281,8 @@ function xpTiles(project: GraphProject) {
   const { state, final_mark: mark } = project;
   const tile = (label: string, at: number, className = '') =>
     el('div', className, el('dt', '', `${label} · ${at}`), el('dd', '', xpAt(project, at).toLocaleString('en-US'), el('small', '', ' XP')));
-  const tiles = el('dl', 'ir-graph-xp', tile('Bonussuz', 100));
-  if (!isExam(project)) tiles.append(tile('Bonuslu', BONUS_MARK));
-  if (state === 'done' && mark !== null) tiles.append(tile('Senin', mark, 'yours'));
+  const tiles = el('dl', 'ir-graph-xp', tile('No bonus', 100));
+  if (!isExam(project)) tiles.append(tile('Bonus', BONUS_MARK));
+  if (state === 'done' && mark !== null) tiles.append(tile('Yours', mark, 'yours'));
   return tiles;
 }
