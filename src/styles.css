@@ -2234,6 +2234,46 @@ details.ir-charts[open] > summary::after { transform: rotate(-135deg); margin-to
 details.ir-charts > summary:hover { color: var(--ir-accent); }
 details.ir-charts[open] > summary { margin-bottom: 12px; }
 
+/* ---------- the Holy Graph: a project's card, and the same in its box (holy-graph.ts) ---------- */
+/* Shaped like a student's hover card (user-tooltip.ts). */
+.ir-graph-panel, #graph_description.ir-graph-panel {
+  border: 0; border-radius: 16px; background: var(--ir-surface); color: var(--ir-text);
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(var(--ir-ink), 0.1);
+  font: 14px/1.45 futura-pt, Futura, 'Trebuchet MS', system-ui, sans-serif;
+}
+#ir-graph-card {
+  position: fixed; z-index: 50; width: 320px; padding: 14px 16px 16px; pointer-events: none;
+  opacity: 0; transform: translateY(4px) scale(0.98); transition: opacity 120ms ease, transform 120ms ease;
+}
+#ir-graph-card.below { transform: translateY(-4px) scale(0.98); }
+#ir-graph-card.on { opacity: 1; transform: none; }
+.ir-graph-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.ir-graph-top strong { font-size: 17px; font-weight: 600; line-height: 1.2; overflow-wrap: anywhere; }
+.ir-graph-state, .ir-graph-chips span, #graph_description.ir-graph-panel .header span[class] {
+  flex: none; padding: 2px 9px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap;
+  color: var(--ir-muted); background: rgba(var(--ir-ink), 0.07);
+}
+.ir-graph-state.done, #graph_description.ir-graph-panel .header span.done { color: var(--ir-ok-text); background: rgba(74, 222, 128, 0.14); }
+.ir-graph-state.fail, #graph_description.ir-graph-panel .header span.fail { color: #e5606c; background: rgba(229, 96, 108, 0.14); }
+.ir-graph-state.in_progress, .ir-graph-state.available, .ir-graph-chips .team { color: var(--ir-accent-hi); background: rgba(var(--ir-accent-rgb), 0.14); }
+.ir-graph-info { margin-top: 10px; font-size: 13.5px; }
+.ir-graph-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.ir-graph-info p { margin: 10px 0 0; }
+.ir-graph-xp { display: flex; gap: 6px; margin: 12px 0 0; }
+.ir-graph-xp > div { flex: 1; min-width: 0; padding: 7px 10px; border-radius: 10px; background: var(--ir-surface-2); }
+.ir-graph-xp dt { font-size: 11.5px; font-weight: 400; color: var(--ir-muted); white-space: nowrap; }
+.ir-graph-xp dd { margin: 0; font-size: 16px; font-weight: 600; line-height: 1.25; color: var(--ir-text); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ir-graph-xp small { font-size: 11px; font-weight: 400; color: var(--ir-muted); }
+.ir-graph-xp .yours { background: rgba(var(--ir-accent-rgb), 0.12); }
+.ir-graph-xp .yours dd { color: var(--ir-accent-hi); }
+/* The box itself is intra's: what it says after ours is kept, quieter. */
+#graph_description.ir-graph-panel { max-width: 320px; padding: 16px; }
+#graph_description.ir-graph-panel .header a { font-size: 17px; font-weight: 600; color: var(--ir-text); }
+#graph_description.ir-graph-panel .header a:hover { color: var(--ir-accent); }
+#graph_description.ir-graph-panel .content { margin: 10px 0 0; font-size: 13px; color: var(--ir-muted); }
+#graph_description.ir-graph-panel .ir-graph-info + .content { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--ir-border); }
+@media (prefers-reduced-motion: reduce) { #ir-graph-card { transition: none; } }
+
 /* ---------- the Projects panel (side-menu.ts) ---------- */
 /* From every page's Projects icon, with the sidebar tools on. On the projects site it's intra's own
    column restyled in place (ir-menu-inplace); elsewhere a copy of it. Only #ir-side-menu: other
