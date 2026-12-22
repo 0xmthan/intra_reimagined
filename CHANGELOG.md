@@ -14,6 +14,7 @@ What changed in each version of Intra Reimagined.
 
 - **New Holy Graph layout**: the projects after the Common Core are on five tidy branches, grouped by topic. Projects you pick one of (like cub3d and miniRT) share a "PICK 1" outline instead of covering each other.
 - Project pages say in plain words what you need before you can take a project. Point at it for intra's own text.
+- New icon for the Holy Graph button on profiles.
 - **New achievements page**, styled like Minecraft's advancements.
 - Unfinished achievements show your progress (5 / 7).
 - Logtime days follow the student's campus time zone.

@@ -555,7 +555,7 @@ export function unmountHero() {
 
 const ICON = {
   trophy: '<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4Z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/>',
-  graph: '<circle cx="12" cy="12" r="3"/><circle cx="4" cy="5" r="2"/><circle cx="20" cy="5" r="2"/><circle cx="4" cy="19" r="2"/><circle cx="20" cy="19" r="2"/><path d="m6 6 4 4M18 6l-4 4M6 18l4-4M18 18l-4-4"/>',
+  graph: '<g fill="currentColor" stroke="none"><circle cx="17.7" cy="5.3" r="2.4"/><circle cx="15" cy="20.3" r="2.4"/><circle cx="3.3" cy="10.5" r="2.4"/><circle cx="12" cy="12" r="2.7"/></g><path d="M20.3 9.1A8.8 8.8 0 0 1 18.8 17.5M10.3 20.6A8.8 8.8 0 0 1 3.8 15.2M5.4 6.2A8.8 8.8 0 0 1 13.4 3.3"/>', // Libft in the middle, and projects on their circle
   resume: '<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 13h18"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
   camera: '<path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1Z"/><circle cx="12" cy="13" r="3.5"/>',
