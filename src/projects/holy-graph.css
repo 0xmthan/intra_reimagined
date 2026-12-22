@@ -67,6 +67,8 @@
    (on phones, room for the tab bar: nav/phones.css). */
 .page-content:has(canvas.graph-canvas) footer.legal-mentions { display: none !important; }
 html.ir-no-topbar .view_ctn:has(> canvas.graph-canvas) { height: 100vh !important; }
+/* Intra's row is 15px wider than the page on each side, which made it scroll sideways. */
+.page-content .row:has(> .view_ctn > canvas.graph-canvas) { margin-left: 0 !important; margin-right: 0 !important; }
 @media (max-width: 768px) {
   html.ir-no-topbar .view_ctn:has(> canvas.graph-canvas) { height: calc(100dvh - 72px - env(safe-area-inset-bottom)) !important; }
 }

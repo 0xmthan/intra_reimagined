@@ -21,7 +21,7 @@ export const BEHIND = [
   '##.........##',
 ];
 
-/** 3 × 5 letters: only what an XP number and a team's size need. */
+/** 3 × 5 letters: only what an XP number, a team's size and "PICK 1" need. */
 const LETTERS: Record<string, string[]> = {
   '0': ['###', '#.#', '#.#', '#.#', '###'],
   '1': ['.#.', '##.', '.#.', '.#.', '###'],
@@ -39,6 +39,9 @@ const LETTERS: Record<string, string[]> = {
   k: ['#..', '#.#', '##.', '##.', '#.#'],
   X: ['#.#', '#.#', '.#.', '#.#', '#.#'],
   P: ['###', '#.#', '###', '#..', '#..'],
+  I: ['###', '.#.', '.#.', '.#.', '###'],
+  C: ['###', '#..', '#..', '#..', '###'],
+  K: ['#.#', '#.#', '##.', '#.#', '#.#'],
 };
 
 /** A text's pixels, a column apart; letters we don't have are left out. */

@@ -12,6 +12,7 @@ What changed in each version of Intra Reimagined.
 
 ### Changed
 
+- **New Holy Graph layout**: the projects after the Common Core are on five tidy branches, grouped by topic. Projects you pick one of (like cub3d and miniRT) share a "PICK 1" outline instead of covering each other.
 - Project pages say in plain words what you need before you can take a project. Point at it for intra's own text.
 - **New achievements page**, styled like Minecraft's advancements.
 - Unfinished achievements show your progress (5 / 7).
@@ -20,6 +21,7 @@ What changed in each version of Intra Reimagined.
 
 ### Fixed
 
+- The Holy Graph page no longer slides sideways when you zoom.
 - The achievements list on profiles no longer slides sideways.
 - Windows no longer show intra's own page for a moment while they load.
 - Logtime could show far too many hours for some students.
@@ -33,6 +35,7 @@ What changed in each version of Intra Reimagined.
 - A page in one of our windows tells the window when it can be shown (`embedReady`, `src/clusters/clusters.ts`).
 - `src/styles.css` (2,587 lines) is split into 30 CSS files, one per feature, joined in order by `src/styles.ts`.
 - The Holy Graph's languages, summaries and known team sizes are a list in `src/projects/holy-graph-info.ts`. A team size that isn't in it is read from the project's page when you stop on the project, and kept in `localStorage` for a month (`src/projects/team-size.ts`).
+- The Holy Graph's layout is a list of places in `src/projects/holy-graph-layout.ts`. A project that isn't in it goes in a row at the bottom.
 - New `page.js` (`src/page.ts`), which runs in the page's own world on `/projects/graph`: the Holy Graph's objects are out of the content script's reach in Chrome.
 
 ## 1.0.4 - 2026-12-21

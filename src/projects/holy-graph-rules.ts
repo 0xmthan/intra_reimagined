@@ -103,7 +103,9 @@ function yourReasons(project: RuledProject, projects: Iterable<RuledProject>): R
     doing: (slug) => bySlug.get(slug)?.state === 'in_progress',
   };
   const list = sentences(project).flatMap((sentence) => read(sentence, known));
-  return sum(list, project.state === 'unavailable' ? 'You have what it asks for, but intra keeps it closed' : 'Before you take it');
+  if (project.state === 'unavailable') return sum(list, 'You have what it asks for, but intra keeps it closed');
+  // agent-smith is the only thing agent-smith recommends doing before it.
+  return sum(list, list.some((r) => r.kind === 'advice') ? 'Before you take it' : 'You have what it asks for');
 }
 
 /** From a project's own page, where intra says which of its rules you meet. */
@@ -158,7 +160,7 @@ function read(sentence: string, { slug: own, name, finished, did, doing, vague }
     const enough = all.filter(did).length >= Number(m[2]);
     const choice = new Set(all.map(name)).size > Number(m[2]);
     const kind = enough ? 'done' : m[1] === 'must' ? 'todo' : 'advice';
-    add(kind, DO[kind] + (choice ? ` ${m[2]} of` : ''), join(all.map(name), Number(m[2]) === 1 ? 'or' : 'and'));
+    add(kind, DO[kind] + (choice ? ` ${m[2] === '1' ? 'one' : m[2]} of` : ''), join(all.map(name), Number(m[2]) === 1 ? 'or' : 'and'));
   } else if ((m = sentence.match(/^You (must|should) (?:have validated|register to) (.+)$/))) {
     for (const slug of slugs(m[2])) {
       const kind = did(slug) ? 'done' : m[1] === 'must' ? 'todo' : 'advice';

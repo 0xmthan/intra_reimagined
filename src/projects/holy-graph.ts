@@ -12,6 +12,7 @@
 
 import { myLogin } from '../core/me';
 import { projectInfo } from './holy-graph-info';
+import { type Choice, HALF_WIDTH, MIDDLE, placeProjects, type PlacedProject } from './holy-graph-layout';
 import { BEHIND, FRONT, pixelBox, pixelPath, pixelText } from './holy-graph-pixels';
 import { reasonsAgainst, reasonsBlock } from './holy-graph-rules';
 import { askTeamSize, knownTeamSize } from './team-size';
@@ -34,6 +35,7 @@ interface GraphProject {
 /** The project's circle or rectangle (paper.js's Path). */
 interface GraphBox {
   bounds: { width: number; height: number; center: { x: number; y: number } };
+  layer: GraphLayer;
   strokeWidth: number;
   strokeColor: GraphColor | null;
   fillColor: GraphColor | null;
@@ -54,13 +56,23 @@ interface GraphItem {
 interface GraphLayer extends GraphItem {
   activate(): void;
   addChild(item: GraphItem): void;
+  insertBelow(item: GraphItem): void;
+}
+
+interface PathOptions {
+  pathData: string;
+  fillColor?: string;
+  opacity?: number;
+  strokeColor?: string;
+  strokeWidth?: number;
+  strokeCap?: string;
 }
 
 /** What we use of paper.js, which intra keeps to itself: its items know it. */
 interface Paper {
   Layer: new () => GraphLayer;
   Group: new (children: GraphItem[]) => GraphItem;
-  CompoundPath: new (options: { pathData: string; fillColor: string; opacity?: number }) => GraphItem;
+  CompoundPath: new (options: PathOptions) => GraphItem;
 }
 
 /** What the canvas shows: the graph's point in its middle, and how far it's zoomed. */
@@ -81,12 +93,24 @@ interface GraphText {
   fillColor: unknown;
   position: { x: number; y: number };
   matrix: { reset(): void };
+  bounds: { width: number };
+  scale(factor: number): void;
+}
+
+/** paper.js's Point. */
+interface GraphPoint {
+  x: number;
+  y: number;
+  add(offset: [number, number]): GraphPoint;
 }
 
 interface PageGraph {
   data?: { projects?: GraphProject[] };
   project?: { draw_label?: (project: GraphProject) => void };
-  zoom_handler?: { reset_zoom?: (center: unknown) => void; zoom_in?: (factor: number) => void };
+  center_point?: GraphPoint;
+  /** Puts the common core in its circles, before anything is drawn. */
+  hack?: { hack_it?: (projects: PlacedProject[], cursus: number, ...rest: unknown[]) => void };
+  zoom_handler?: { reset_zoom?: (center: GraphPoint) => void; zoom_in?: (factor: number) => void };
 }
 
 /** Where a project is on the graph. */
@@ -99,16 +123,27 @@ interface Spot {
   /** Its name, as intra drew it. */
   name?: GraphText;
   tags?: GraphItem;
+  /** Its tags' colours: its outline's, before a selected layer turns that yellow, and one to write on it. */
+  colors?: [color: string, onColor: string];
 }
 
 /** How long the pointer stays on a project before we ask intra for its team's size. */
-const ASK_DELAY = 300;
+const ASK_AY = 300;
 
 /** Behind the tags and around them, whatever the project's colour. */
 const DARK = '#0a1218';
 
+/** From the middle of the band around the projects you do one of to its edge, and what's in it. */
+const BAND = 68;
+const DARK_BAND = '#0b2831';
+
 /** How much closer than intra the graph starts: it still fits in the window, and fills more of it. */
 const START_ZOOM = 1.8;
+/** The same for the 42cursus, which our layout makes a bit taller. */
+const LAYOUT_ZOOM = 1.7;
+
+/** The 42cursus, the only one with circles. */
+const CURSUS = 21;
 
 const xpAt = (project: GraphProject, mark: number) => Math.floor(((project.difficulty ?? 0) * mark) / 100);
 const short = (n: number) => (n < 1000 ? `${n} XP` : `${(n / 1000).toFixed(1).replace(/\.0$/, '')}k XP`);
@@ -125,6 +160,8 @@ let spots: Spot[] = [];
 let spotsOf: GraphProject[] | undefined; // the project list they're from: another cursus brings another
 let view: GraphView | undefined;
 let tagLayer: GraphLayer | undefined;
+let choices: Choice[] = [];
+let choiceLayer: GraphLayer | undefined;
 let undecorated: Spot[] = []; // drawn by intra, not by us yet
 
 export function addHolyGraphInfo() {
@@ -132,9 +169,11 @@ export function addHolyGraphInfo() {
   if (location.hostname !== 'projects.intra.42.fr' || !canvas) return;
   const graph = (window as unknown as { Graph?: PageGraph }).Graph;
   if (!graph) return;
-  // Measured before our styles made it taller (holy-graph.css): have it measured again.
-  if (Math.abs(canvas.height / devicePixelRatio - canvas.clientHeight) > 1) window.dispatchEvent(new Event('resize'));
-  startCloser(graph); // before labelProjects, which can have the graph drawn again
+  // Measured before our styles changed its size (holy-graph.css): have it measured again.
+  const { width, height, clientWidth, clientHeight } = canvas;
+  if (Math.abs(height / devicePixelRatio - clientHeight) > 1 || Math.abs(width / devicePixelRatio - clientWidth) > 1) window.dispatchEvent(new Event('resize'));
+  layOut(graph);
+  startCloser(graph); // these two before labelProjects, which can have the graph drawn again
   labelProjects(graph);
   describeProjects(graph);
   showCards(canvas);
@@ -146,8 +185,32 @@ function startCloser(graph: PageGraph) {
   const reset = zoom?.reset_zoom;
   if (!zoom?.zoom_in || !reset) return;
   zoom.reset_zoom = (center) => {
-    reset.call(zoom, center);
-    zoom.zoom_in!(START_ZOOM);
+    reset.call(zoom, isLaidOut() ? center.add([0, MIDDLE]) : center);
+    zoom.zoom_in!(startZoom());
+  };
+}
+
+/** The cursus being shown is the one we lay out. */
+const isLaidOut = () => document.querySelector<HTMLSelectElement>('#graph_cursus')?.value === String(CURSUS);
+
+function startZoom() {
+  const canvas = document.querySelector<HTMLCanvasElement>('canvas.graph-canvas');
+  if (!canvas || !isLaidOut()) return START_ZOOM;
+  // Intra fits 6000 in the height. Where the branches don't fit in the width, closer is better than whole on a phone.
+  const wide = (canvas.clientWidth / canvas.clientHeight) * (6000 / (2 * HALF_WIDTH));
+  return wide < 1 ? LAYOUT_ZOOM : Math.min(LAYOUT_ZOOM, wide);
+}
+
+/** Our places for the projects around the circles (holy-graph-layout.ts), once intra has filled those. */
+function layOut(graph: PageGraph) {
+  const { hack, center_point: center } = graph;
+  const fill = hack?.hack_it;
+  if (!hack || !fill || !center) return;
+  hack.hack_it = (projects, cursus, ...rest) => {
+    fill.call(hack, projects, cursus, ...rest);
+    choices = Number(cursus) === CURSUS ? placeProjects(projects, center) : [];
+    choiceLayer?.remove();
+    choiceLayer = undefined;
   };
 }
 
@@ -201,6 +264,44 @@ function decorate() {
       console.warn('Intra Reimagined: holy graph', e);
     }
   }
+  try {
+    if (!choiceLayer) drawChoices();
+  } catch (e) {
+    console.warn('Intra Reimagined: holy graph', e);
+  }
+}
+
+/** Behind the projects you do one of: a band along their circle that holds them, tagged "PICK 1". */
+function drawChoices() {
+  for (const { slugs, center, radius, from, to } of choices) {
+    const group = spots.filter((s) => slugs.includes(s.project.slug));
+    if (group.length < 2) continue;
+    const box = group[0].project.$box!;
+    const paper = box.project._scope;
+    const active = box.project.activeLayer;
+    if (!choiceLayer) {
+      choiceLayer = new paper.Layer();
+      choiceLayer.insertBelow(box.layer); // over the circles, under the projects
+    }
+    choiceLayer.activate();
+    // Of the one that's furthest: done, or that you can take.
+    const color = (group.find((s) => /done|in_progress/.test(s.project.state)) ?? group.find((s) => s.project.state === 'available') ?? group[0]).colors?.[0] ?? '#ffffff';
+    const at = (angle: number, r = radius) => [center.x + r * Math.cos(angle), center.y + r * Math.sin(angle)] as const;
+    const pathData = `M${at(from).join(' ')}A${radius} ${radius} 0 0 1 ${at(to).join(' ')}`;
+    for (const [strokeColor, strokeWidth] of [[color, 2 * BAND], [DARK_BAND, 2 * BAND - 8]] as const) {
+      new paper.CompoundPath({ pathData, strokeColor, strokeWidth, strokeCap: 'round' });
+    }
+    const u = 1.7;
+    const text = pixelText('PICK 1');
+    const w = (text[0].length + 6) * u;
+    const h = 9 * u;
+    // On its outer edge, away from the other tags, between the first two.
+    const [x, y] = at(from + (to - from) / (slugs.length - 1) / 2, radius + BAND);
+    new paper.CompoundPath({ pathData: pixelBox(x - w / 2 - u, y - h / 2 - u, w + 2 * u, h + 2 * u, u), fillColor: color });
+    new paper.CompoundPath({ pathData: pixelBox(x - w / 2, y - h / 2, w, h, u), fillColor: DARK });
+    new paper.CompoundPath({ pathData: pixelPath(text, x - w / 2 + 3 * u, y - h / 2 + 2 * u, u), fillColor: '#ffffff' });
+    active.activate();
+  }
 }
 
 /** Intra may draw the names before their font has loaded: they're in another one then, and fitted to it. */
@@ -221,7 +322,11 @@ function enlargeName(spot: Spot) {
   const box = project.$box!;
   if (!name) return;
   if (project.state === 'unavailable') name.fillColor = '#b9bcc3'; // intra's gray is hard to read, and these are the ones to plan
-  if (!isRound(spot)) return;
+  if (!isRound(spot)) {
+    const room = (2 * radius - box.strokeWidth) * 0.88;
+    if (name.bounds.width > room) name.scale(room / name.bounds.width);
+    return;
+  }
   // The outline is thick on the ones you can take, and can't be told from the inside on the finished ones.
   const outline = box.strokeColor?.toCSS(true) === box.fillColor?.toCSS(true) ? 0 : box.strokeWidth / 2;
   const { lines, size } = fitName(project.name, (radius - outline) * 0.86, radius * 0.48, name);
@@ -269,8 +374,8 @@ function addTags(spot: Spot) {
   const box = project.$box!;
   if (isExam(project)) return;
   const paper = box.project._scope;
-  const color = (box.strokeColor ?? box.fillColor)?.toCSS(true) ?? '#ffffff';
-  const onColor = ((box.strokeColor ?? box.fillColor)?.gray ?? 1) > 0.47 ? '#04181c' : '#ffffff';
+  const own = box.strokeColor ?? box.fillColor;
+  const [color, onColor] = (spot.colors ??= [own?.toCSS(true) ?? '#ffffff', (own?.gray ?? 1) > 0.47 ? '#04181c' : '#ffffff']);
   const items: GraphItem[] = [];
   const add = (pathData: string, fillColor: string, opacity = 1) => items.push(new paper.CompoundPath({ pathData, fillColor, opacity }));
   const active = box.project.activeLayer;
@@ -339,7 +444,7 @@ function showCards(canvas: HTMLCanvasElement) {
       card.classList.add('on');
     };
     show();
-    timer = window.setTimeout(() => void completeTeam(spot.project, show), ASK_DELAY);
+    timer = window.setTimeout(() => void completeTeam(spot.project, show), ASK_AY);
   });
   for (const type of ['pointerleave', 'pointerdown', 'wheel']) canvas.addEventListener(type, hide, { passive: true });
 }
