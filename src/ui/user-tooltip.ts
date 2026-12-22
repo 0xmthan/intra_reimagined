@@ -1,7 +1,7 @@
 // Hovering a login (intra marks them [data-tooltip-login]), or any link to someone's profile (the
 // Evaluations card, project pages, clusters map seats), shows a card: the student's photo filling
 // it, their name over a dark fade at the bottom, and where they are. Replaces intra's
-// own tooltip (hidden in styles.css), which lost its photo ("url(undefined)") and sat on a flat
+// own tooltip (hidden in pages/slots.css), which lost its photo ("url(undefined)") and sat on a flat
 // teal box. Same data source as intra's: /users/<login>?ams=true, cached for the session. Intra refuses
 // pisciners (403): those come from our server.
 import { fetchUserCard } from '../profile/data';

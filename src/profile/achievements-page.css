@@ -1,0 +1,205 @@
+/* ---------- achievements page (profile/achievements-page.ts) ---------- */
+html.ir-achp-page .achievements-container { background: none !important; border: 0 !important; box-shadow: none !important; padding: 0 !important; }
+
+.ir-ap-wallet { color: #f5c451; }
+:root[data-ir-mode='light'] .ir-ap-wallet { color: #a87400; }
+.ir-ap-title { padding: 1px 8px; background: rgba(199, 125, 255, 0.14); color: color-mix(in srgb, #b05cff 60%, var(--ir-text)); font-size: 11px; }
+
+.ir-mc {
+  --edge: 3px; /* one "pixel" */
+  --frame: 64px;
+  --link: 16px; /* the line between two frames */
+  --ground: color-mix(in srgb, var(--ir-surface) 88%, #000);
+  --line: color-mix(in srgb, var(--ir-text) 22%, var(--ground));
+  --hi: rgba(255, 255, 255, 0.1);
+  --lo: rgba(0, 0, 0, 0.35);
+  position: relative;
+  padding: 24px 28px 40px;
+  color: var(--ir-text);
+  container: ir-mc / inline-size;
+}
+:root[data-ir-mode='light'] .ir-mc { --ground: color-mix(in srgb, var(--ir-surface-3) 92%, #000); --hi: rgba(255, 255, 255, 0.9); --lo: rgba(16, 20, 30, 0.16); }
+html.ir-embed .ir-mc { padding: 18px 20px 28px; }
+.ir-mc [hidden] { display: none; }
+.ir-mc button { font: inherit; color: inherit; cursor: pointer; border: 0; border-radius: 0; background: none; padding: 0; margin: 0; }
+/* Tiers, as ores. */
+.ir-mc .bronze { --t: #d0815a; }
+.ir-mc .silver { --t: #c3cad6; }
+.ir-mc .gold { --t: #f7ce46; }
+.ir-mc .platinum { --t: #62e6df; }
+:root[data-ir-mode='light'] .ir-mc .silver { --t: #8d97a8; }
+
+/* The XP bar, its level on top. */
+.ir-mc-xp { display: grid; grid-template-columns: 1fr auto 1fr; align-items: end; gap: 0 16px; margin-bottom: 26px; font-size: 15px; color: var(--ir-muted); }
+.ir-mc-level { font-size: 36px; font-weight: 700; line-height: 1; color: var(--ir-accent-hi); text-shadow: 2px 0 var(--ir-bg), -2px 0 var(--ir-bg), 0 2px var(--ir-bg), 0 -2px var(--ir-bg); position: relative; z-index: 1; margin-bottom: -4px; }
+.ir-mc-of, .ir-mc-ores { padding-bottom: 8px; }
+.ir-mc-ores { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px 16px; }
+.ir-mc-ore { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.ir-mc-ore::before { content: ''; width: 11px; height: 11px; background: var(--t); box-shadow: inset -2px -2px rgba(0, 0, 0, 0.25), inset 2px 2px rgba(255, 255, 255, 0.35); }
+.ir-mc-ore b { font-weight: 600; color: var(--ir-text); }
+.ir-mc-xpbar {
+  grid-column: 1 / -1;
+  position: relative;
+  height: 16px;
+  border: var(--edge) solid #0006;
+  background: linear-gradient(var(--ir-accent), var(--ir-accent)) no-repeat 0 / calc(var(--p) * 100%) 100%, rgba(var(--ir-ink), 0.1);
+}
+.ir-mc-xpbar::after { content: ''; position: absolute; inset: 0; background: linear-gradient(rgba(255, 255, 255, 0.3) 3px, transparent 3px), repeating-linear-gradient(90deg, transparent 0 calc(100% / 18 - 2px), rgba(0, 0, 0, 0.4) calc(100% / 18 - 2px) calc(100% / 18)); }
+
+/* Tabs on the window's edge; the open one runs into it. */
+.ir-mc-tabs { display: flex; gap: 4px; padding: 0 12px; overflow-x: auto; scrollbar-width: none; }
+.ir-mc .ir-mc-tab {
+  flex: none;
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-top: 5px;
+  padding: 9px 16px 8px;
+  background: color-mix(in srgb, var(--ir-surface-2) 55%, var(--ir-bg));
+  box-shadow: inset var(--edge) var(--edge) var(--hi), inset calc(-1 * var(--edge)) 0 var(--lo);
+  color: var(--ir-muted);
+  font-size: 15px;
+}
+.ir-mc-tab b { font-weight: 600; }
+.ir-mc-tab span { font-size: 13px; opacity: 0.75; font-variant-numeric: tabular-nums; }
+.ir-mc .ir-mc-tab:hover { color: var(--ir-text); }
+.ir-mc .ir-mc-tab[aria-selected='true'] { margin-top: 0; padding: 11px 16px; background: var(--ir-surface-2); color: var(--ir-text); }
+.ir-mc-tab[aria-selected='true'] span { color: var(--ir-accent); opacity: 1; }
+.ir-mc :is(.ir-mc-tab, .ir-mc-status button):focus-visible { outline: 2px solid var(--ir-accent); outline-offset: -5px; }
+
+.ir-mc-window { padding: 14px; background: var(--ir-surface-2); box-shadow: inset var(--edge) var(--edge) var(--hi), inset calc(-1 * var(--edge)) calc(-1 * var(--edge)) var(--lo); }
+.ir-mc-title { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; padding: 0 2px 12px; }
+.ir-mc-title h2 { margin: 0 auto 0 0; font-size: 19px; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--ir-text); }
+.ir-mc-status { display: flex; gap: 3px; }
+.ir-mc .ir-mc-status button { height: 36px; padding: 0 15px; font-size: 14px; color: var(--ir-muted); background: var(--ir-surface-3); box-shadow: inset 2px 2px var(--hi), inset -2px -2px var(--lo); }
+.ir-mc .ir-mc-status button:hover { color: var(--ir-text); }
+.ir-mc .ir-mc-status button[aria-checked='true'] { color: var(--ir-accent); background: color-mix(in srgb, var(--ir-accent) 16%, var(--ir-surface-3)); box-shadow: inset 2px 2px var(--lo), inset -2px -2px var(--hi); }
+.ir-mc .ir-mc-search {
+  width: 220px;
+  height: 36px;
+  padding: 0 10px;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: var(--ground) !important;
+  box-shadow: inset 2px 2px var(--lo), inset -2px -2px var(--hi) !important;
+  color: var(--ir-text) !important;
+  font: inherit;
+  font-size: 14px;
+  outline: none;
+}
+.ir-mc .ir-mc-search:focus { box-shadow: inset 0 0 0 2px var(--ir-accent) !important; }
+
+/* The trees, on the ground. */
+.ir-mc-ground {
+  min-height: 300px;
+  padding: 22px 24px 28px;
+  background: url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' shape-rendering='crispEdges'%3E%3Cpath fill='%23fff' fill-opacity='.02' d='M2 0h2v1h-2z'/%3E%3Cpath fill='%23000' fill-opacity='.09' d='M7 0h1v1h-1z'/%3E%3Cpath fill='%23000' fill-opacity='.05' d='M8 0h1v1h-1z'/%3E%3Cpath fill='%23000' fill-opacity='.05' d='M0 1h3v1h-3z'/%3E%3Cpath fill='%23000' fill-opacity='.05' d='M3 1h1v1h-1z'/%3E%3Cpath fill='%23000' fill-opacity='.09' d='M4 1h3v1h-3z'/%3E%3Cpath fill='%23fff' fill-opacity='.02' d='M7 1h2v1h-2z'/%3E%3Cpath fill='%23000' fill-opacity='.09' d='M9 1h3v1h-3z'/%3E%3Cpath fill='%23000' fill-opacity='.05' d='M12 1h2v1h-2z'/%3E%3Cpath fill='%23000' fill-opacity='.05' d='M5 2h3v1h-3z'/%3E%3Cpath fill='%23000' fill-opacity='.09' d='M11 2h2v1h-2z'/%3E%3Cpath fill='%23000' fill-opacity='.05' d='M13 2h2v1h-2z'/%3E%3Cpath fill='%23000' fill-opacity='.05' d='M15 2h1v1h-1z'/%3E%3Cpath fill='%23fff' fill-opacity='.035' d='M0 3h2v1h-2z'/%3E%3Cpath fill='%23000' fill-opacity='.05' d='M2 3h2v1h-2z'/%3E%3Cpath fill='%23fff' fill-opacity='.035' d='M4 3h2v1h-2z'/%3E%3Cpath fill='%23000' fill-opacity='.09' d='M6 3h2v1h-2z'/%3E%3Cpath fill='%23000' fill-opacity='.05' d='M8 3h1v1h-1z'/%3E%3Cpath fill='%23000' fill-opacity='.09' d='M9 3h1v1h-1z'/%3E%3Cpath fill='%23fff' fill-opacity='.02' d='M11 3h1v1h-1z'/%3E%3Cpath fill='%23fff' fill-opacity='.035' d='M12 3h1v1h-1z'/%3E%3Cpath fill='%23fff' fill-opacity='.02' d='M13 3h1v1h-1z'/%3E%3Cpath fill='%23000' fill-opacity='.09' d='M14 3h1v1h-1z'/%3E%3Cpath fill='%23000' fill-opacity='.09' d='M15 3h1v1h-1z'/%3E%3Cpath fill='%23000' fill-opacity='.05' d='M3 4h1v1h-1z'/%3E%3Cpath fill='%23fff' fill-opacity='.02' d='M4 4h1v1h-1z'/%3E%3Cpath fill='%23fff' fill-opacity='.035' d='M5 4h3v1h-3z'/%3E%3Cpath fill='%23000' fill-opacity='.05' d='M8 4h2v1h-2z'/%3E%3Cpath fill='%23000' fill-opacity='.09' d='M11 4h1v1h-1z'/%3E%3Cpath fill='%23000' fill-opacity='.05' d='M4 5h3v1h-3z'/%3E%3Cpath fill='%23000' fill-opacity='.09' d='M8 5h3v1h-3z'/%3E%3Cpath fill='%23000' fill-opacity='.05' d='M13 5h2v1h-2z'/%3E%3Cpath fill='%23000' fill-opacity='.09' d='M0 6h2v1h-2z'/%3E%3Cpath fill='%23fff' fill-opacity='.035' d='M2 6h2v1h-2z'/%3E%3Cpath fill='%23000' fill-opacity='.09' d='M6 6h1v1h-1z'/%3E%3Cpath fill='%23000' fill-opacity='.05' d='M13 6h2v1h-2z'/%3E%3Cpath fill='%23000' fill-opacity='.09' d='M15 6h1v1h-1z'/%3E%3Cpath fill='%23000' fill-opacity='.05' d='M0 7h2v1h-2z'/%3E%3Cpath fill='%23000' fill-opacity='.05' d='M2 7h1v1h-1z'/%3E%3Cpath fill='%23fff' fill-opacity='.035' d='M3 7h1v1h-1z'/%3E%3Cpath fill='%23fff' fill-opacity='.035' d='M10 7h1v1h-1z'/%3E%3Cpath fill='%23fff' fill-opacity='.02' d='M15 7h1v1h-1z'/%3E%3Cpath fill='%23fff' fill-opacity='.035' d='M0 8h1v1h-1z'/%3E%3Cpath fill='%23fff' fill-opacity='.035' d='M3 8h2v1h-2z'/%3E%3Cpath fill='%23000' fill-opacity='.09' d='M9 8h3v1h-3z'/%3E%3Cpath fill='%23000' fill-opacity='.05' d='M14 8h2v1h-2z'/%3E%3Cpath fill='%23fff' fill-opacity='.035' d='M5 9h3v1h-3z'/%3E%3Cpath fill='%23000' fill-opacity='.05' d='M8 9h3v1h-3z'/%3E%3Cpath fill='%23000' fill-opacity='.05' d='M13 9h2v1h-2z'/%3E%3Cpath fill='%23000' fill-opacity='.05' d='M0 10h2v1h-2z'/%3E%3Cpath fill='%23fff' fill-opacity='.02' d='M2 10h2v1h-2z'/%3E%3Cpath fill='%23000' fill-opacity='.09' d='M4 10h3v1h-3z'/%3E%3Cpath fill='%23fff' fill-opacity='.035' d='M9 10h1v1h-1z'/%3E%3Cpath fill='%23000' fill-opacity='.09' d='M12 10h2v1h-2z'/%3E%3Cpath fill='%23000' fill-opacity='.09' d='M14 10h1v1h-1z'/%3E%3Cpath fill='%23fff' fill-opacity='.035' d='M3 11h1v1h-1z'/%3E%3Cpath fill='%23fff' fill-opacity='.02' d='M9 11h3v1h-3z'/%3E%3Cpath fill='%23000' fill-opacity='.05' d='M12 11h1v1h-1z'/%3E%3Cpath fill='%23000' fill-opacity='.05' d='M0 12h3v1h-3z'/%3E%3Cpath fill='%23fff' fill-opacity='.02' d='M3 12h2v1h-2z'/%3E%3Cpath fill='%23000' fill-opacity='.05' d='M5 12h2v1h-2z'/%3E%3Cpath fill='%23fff' fill-opacity='.035' d='M8 12h1v1h-1z'/%3E%3Cpath fill='%23000' fill-opacity='.05' d='M11 12h2v1h-2z'/%3E%3Cpath fill='%23000' fill-opacity='.09' d='M15 12h1v1h-1z'/%3E%3Cpath fill='%23fff' fill-opacity='.02' d='M5 13h1v1h-1z'/%3E%3Cpath fill='%23fff' fill-opacity='.035' d='M6 13h1v1h-1z'/%3E%3Cpath fill='%23fff' fill-opacity='.02' d='M7 13h1v1h-1z'/%3E%3Cpath fill='%23fff' fill-opacity='.035' d='M8 13h1v1h-1z'/%3E%3Cpath fill='%23fff' fill-opacity='.02' d='M9 13h2v1h-2z'/%3E%3Cpath fill='%23000' fill-opacity='.09' d='M12 13h1v1h-1z'/%3E%3Cpath fill='%23000' fill-opacity='.05' d='M0 14h2v1h-2z'/%3E%3Cpath fill='%23fff' fill-opacity='.035' d='M4 14h1v1h-1z'/%3E%3Cpath fill='%23000' fill-opacity='.05' d='M7 14h1v1h-1z'/%3E%3Cpath fill='%23fff' fill-opacity='.035' d='M11 14h1v1h-1z'/%3E%3Cpath fill='%23000' fill-opacity='.09' d='M8 15h3v1h-3z'/%3E%3Cpath fill='%23000' fill-opacity='.05' d='M11 15h3v1h-3z'/%3E%3C/svg%3E") 0 0 / 64px 64px var(--ground);
+  image-rendering: pixelated;
+  box-shadow: inset var(--edge) var(--edge) var(--lo), inset calc(-1 * var(--edge)) calc(-1 * var(--edge)) var(--hi);
+}
+:root[data-ir-mode='light'] .ir-mc-ground { background-blend-mode: soft-light; }
+.ir-mc-tree + .ir-mc-tree:not([hidden]) { margin-top: 34px; }
+.ir-mc-tree h3 { margin: 0 0 14px; font-size: 18px; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--ir-text); }
+.ir-mc-branches { --cols: 1; display: grid; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); column-gap: 20px; }
+.ir-mc-branches { position: relative; }
+/* From the first trunk to the last column's. */
+.ir-mc-branches:has(> :nth-child(2))::before { content: ''; position: absolute; left: 0; top: 0; width: calc((100% + 20px) / var(--cols) * min(var(--cols) - 1, var(--n) - 1)); height: var(--edge); background: var(--line); }
+.ir-mc-branch { position: relative; padding: 0 0 22px var(--link); }
+/* The trunk, down to its last branch, and each branch's first bit of line. */
+.ir-mc-branch::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: var(--edge); background: var(--line); }
+.ir-mc-name { display: flex; align-items: baseline; gap: 8px; height: 30px; font-size: 15px; color: var(--ir-text); white-space: nowrap; }
+.ir-mc-name span { font-size: 13px; color: var(--ir-muted); font-variant-numeric: tabular-nums; }
+.ir-mc-name span.full { color: var(--ir-accent); }
+.ir-mc-chain { display: flex; flex-wrap: wrap; gap: 8px 0; margin-left: calc(-1 * var(--link)); }
+.ir-mc-link { position: relative; padding-left: var(--link); }
+.ir-mc-link::before { content: ''; position: absolute; left: 0; top: calc(var(--frame) / 2 - 1px); width: var(--link); height: var(--edge); background: var(--line); }
+.ir-mc-link.done::before { background: color-mix(in srgb, var(--ir-accent) 65%, var(--ground)); }
+.ir-mc-loose { display: flex; flex-wrap: wrap; gap: 12px; }
+.ir-mc-branches:not([hidden]) + .ir-mc-loose { margin-top: 4px; }
+
+/* Item frames: a dark outline, the tier's colour, then the inside. Plain, rounded and spiked ones, by tier. */
+.ir-mc .ir-mc-frame {
+  --shape: polygon(3.85% 0%, 96.15% 0%, 96.15% 3.85%, 100% 3.85%, 100% 96.15%, 96.15% 96.15%, 96.15% 100%, 3.85% 100%, 3.85% 96.15%, 0% 96.15%, 0% 3.85%, 3.85% 3.85%);
+  --rim: var(--t, var(--ir-accent));
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: var(--frame);
+  height: var(--frame);
+  clip-path: var(--shape);
+  background: color-mix(in srgb, var(--rim) 30%, #000);
+}
+.ir-mc .ir-mc-frame:is(.silver, .gold) { --shape: polygon(23.08% 0%, 76.92% 0%, 76.92% 3.85%, 88.46% 3.85%, 88.46% 11.54%, 96.15% 11.54%, 96.15% 23.08%, 100% 23.08%, 100% 76.92%, 96.15% 76.92%, 96.15% 88.46%, 88.46% 88.46%, 88.46% 96.15%, 76.92% 96.15%, 76.92% 100%, 23.08% 100%, 23.08% 96.15%, 11.54% 96.15%, 11.54% 88.46%, 3.85% 88.46%, 3.85% 76.92%, 0% 76.92%, 0% 23.08%, 3.85% 23.08%, 3.85% 11.54%, 11.54% 11.54%, 11.54% 3.85%, 23.08% 3.85%); }
+.ir-mc .ir-mc-frame.platinum { --shape: polygon(0% 0%, 19.23% 0%, 19.23% 7.69%, 38.46% 7.69%, 38.46% 0%, 61.54% 0%, 61.54% 7.69%, 80.77% 7.69%, 80.77% 0%, 100% 0%, 100% 19.23%, 92.31% 19.23%, 92.31% 38.46%, 100% 38.46%, 100% 61.54%, 92.31% 61.54%, 92.31% 80.77%, 100% 80.77%, 100% 100%, 80.77% 100%, 80.77% 92.31%, 61.54% 92.31%, 61.54% 100%, 38.46% 100%, 38.46% 92.31%, 19.23% 92.31%, 19.23% 100%, 0% 100%, 0% 80.77%, 7.69% 80.77%, 7.69% 61.54%, 0% 61.54%, 0% 38.46%, 7.69% 38.46%, 7.69% 19.23%, 0% 19.23%); }
+.ir-mc-frame::before, .ir-mc-frame::after { content: ''; position: absolute; inset: 2px; z-index: -1; clip-path: var(--shape); background: linear-gradient(135deg, color-mix(in srgb, var(--rim) 72%, #fff), var(--rim) 45%, color-mix(in srgb, var(--rim) 72%, #000)); }
+.ir-mc-frame::after { inset: 6px; background: color-mix(in srgb, var(--rim) 20%, var(--ir-surface-2)); }
+.ir-mc-frame img { width: 46px; height: 46px; object-fit: contain; image-rendering: auto; }
+.ir-mc .ir-mc-frame.locked { --rim: color-mix(in srgb, var(--ir-text) 26%, var(--ir-surface-2)); }
+.ir-mc-noicon { font-size: 26px; font-weight: 600; color: var(--ir-faint); }
+.ir-mc-frame.locked img { filter: grayscale(1); opacity: 0.4; }
+.ir-mc .ir-mc-frame.on { z-index: 4; outline: none; }
+.ir-mc-frame.on::after { background: color-mix(in srgb, var(--rim) 34%, var(--ir-surface-2)); }
+.ir-mc-frame.on img { opacity: 1; }
+/* Like a worn tool's: red, then yellow, then green as it fills. */
+.ir-mc-durability { position: absolute; left: 11px; right: 11px; bottom: 8px; height: 6px; background: linear-gradient(hsl(calc(var(--p) * 120) 85% 50%), hsl(calc(var(--p) * 120) 85% 50%)) no-repeat 0 0 / calc(var(--p) * 100%) 4px, #000; }
+
+.ir-mc-tip { position: absolute; z-index: 3; width: max-content; display: flex; flex-direction: column; min-width: 340px; max-width: min(460px, calc(100% - 16px)); pointer-events: none; filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.35)); }
+.ir-mc-tiphead {
+  --fill: #2f7fb5;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 44px;
+  padding: 6px 14px;
+  background: linear-gradient(var(--fill), var(--fill)) no-repeat 0 / calc(var(--p) * 100%) 100%, #4a505e;
+  box-shadow: inset 0 0 0 2px #0d0f14, inset 4px 4px rgba(255, 255, 255, 0.22), inset -4px -4px rgba(0, 0, 0, 0.22);
+  color: #fff;
+  font-size: 16px;
+  text-shadow: 1px 1px rgba(0, 0, 0, 0.55);
+}
+.ir-mc-tip.done .ir-mc-tiphead { --fill: #a87a1c; }
+.ir-mc-tiphead b { font-weight: 600; }
+.ir-mc-tiphead span { margin-left: auto; font-size: 15px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.ir-mc-tip.right .ir-mc-tiphead { padding-left: calc(var(--frame) + 20px); }
+.ir-mc-tip.left .ir-mc-tiphead { padding-right: calc(var(--frame) + 20px); }
+.ir-mc-tip.up { flex-direction: column-reverse; }
+.ir-mc-tipbody { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 18px; margin: -2px 4px; padding: 20px 18px; background: var(--ir-surface); box-shadow: inset 0 0 0 2px #0d0f14, inset 0 0 0 4px rgba(var(--ir-ink), 0.08); }
+/* The icon, large: in colour even when locked. */
+.ir-mc-tipbody img { width: 132px; height: 132px; object-fit: contain; }
+.ir-mc-tipbody > :only-child { grid-column: 1 / -1; }
+.ir-mc-tipbody p { margin: 0 0 10px; font-size: 15px; line-height: 1.4; color: var(--ir-text); }
+.ir-mc-tipfoot { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; font-size: 13.5px; color: var(--ir-muted); }
+.ir-mc-tipfoot .done { color: var(--ir-accent); }
+.ir-mc-empty { margin: 0; text-align: center; color: var(--ir-muted); padding: 90px 0; }
+
+@container ir-mc (min-width: 1000px) {
+  .ir-mc-branches { --cols: 2; }
+}
+@container ir-mc (min-width: 1800px) {
+  .ir-mc-branches { --cols: 3; }
+}
+.ir-mc-tipfoot .ir-ap-title { font-size: 13px; }
+/* The last branch of each column ends its trunk. */
+@container ir-mc (max-width: 999.98px) {
+  .ir-mc-branch:last-child::before { bottom: calc(21px + var(--frame) / 2); } /* its last line, when it wraps */
+}
+@container ir-mc (min-width: 1000px) and (max-width: 1799.98px) {
+  .ir-mc-branch:nth-last-child(-n + 2)::before { bottom: auto; height: calc(30px + var(--frame) / 2 + 1px); }
+}
+@container ir-mc (min-width: 1800px) {
+  .ir-mc-branch:nth-last-child(-n + 3)::before { bottom: auto; height: calc(30px + var(--frame) / 2 + 1px); }
+}
+@container ir-mc (max-width: 640px) {
+  .ir-mc-xp { grid-template-columns: 1fr auto; }
+  .ir-mc-ores { grid-row: 3; grid-column: 1 / -1; justify-content: flex-start; padding: 10px 0 0; }
+  .ir-mc-tabs { padding: 0; }
+  .ir-mc-tip { min-width: 280px; }
+  .ir-mc-tipbody { gap: 14px; padding: 16px 14px; }
+  .ir-mc-tipbody img { width: 104px; height: 104px; }
+  .ir-mc-window { padding: 10px; }
+  .ir-mc-ground { padding: 16px 12px 20px; }
+  .ir-mc-title h2 { flex-basis: 100%; }
+  .ir-mc .ir-mc-search { flex: 1; width: auto; min-width: 110px; }
+}
+@media (max-width: 767px) { .ir-mc, html.ir-embed .ir-mc { padding: 14px 10px 24px; } }

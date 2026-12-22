@@ -1,5 +1,5 @@
 // Home page layout: intra lays its cards out as equal 1:1 boxes. This tags each card by its title
-// so styles.css can place them on a grid sized to what they hold (Logtime wide, Projects tall)
+// so home-grid.css can place them on a grid sized to what they hold (Logtime wide, Projects tall)
 // and give them the header's card look. Cards added later (our Patronages card) tag themselves.
 const BY_TITLE: Record<string, string> = {
   agenda: 'agenda',

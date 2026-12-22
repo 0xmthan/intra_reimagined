@@ -1,0 +1,127 @@
+/* ---------- Achievements card (profile/cards/achievements.ts): progress, then everything earned ---------- */
+.ir-ach { display: flex; flex-direction: column; min-height: 0; flex: 1 1 auto; gap: 12px; margin-top: 4px; }
+.ir-ach-head { display: grid; grid-template-columns: auto 1fr auto; align-items: baseline; gap: 4px 10px; }
+.ir-ach-count { font-size: 13px; color: var(--ir-muted); }
+.ir-ach-count b { font-size: 22px; font-weight: 600; color: var(--ir-text); margin-right: 2px; }
+.ir-ach-pct { grid-column: 3; font-size: 12px; color: var(--ir-muted); }
+.ir-ach-bar { grid-column: 1 / -1; height: 6px; border-radius: 3px; background: rgba(var(--ir-ink), 0.07); overflow: hidden; }
+.ir-ach-bar > i { display: block; height: 100%; border-radius: 3px; background: var(--ir-accent); }
+.ir-ach-tiers { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 4px 14px; padding-left: 2px; font-size: 12px; color: var(--ir-muted); }
+.ir-ach-tiers b { font-weight: 600; color: var(--ir-text); }
+.ir-tier { display: inline-flex; align-items: center; gap: 5px; }
+.ir-tier::before { content: ''; width: 9px; height: 9px; border-radius: 50%; background: var(--t); box-shadow: 0 0 0 2px color-mix(in srgb, var(--t) 25%, transparent); }
+.ir-tier.bronze { --t: #cd8a4f; }
+.ir-tier.silver { --t: var(--ir-muted); }
+.ir-tier.gold { --t: #f5c451; }
+.ir-tier.platinum { --t: #8fe3ff; }
+.ir-tier.dot { margin-left: 7px; vertical-align: 1px; }
+.ir-tier.dot::before { width: 6px; height: 6px; box-shadow: none; }
+/* Only the list inside scrolls (cards' contents do by default): it's wider than this, which would scroll sideways. */
+.ir-home-grid > [data-ir-card='achievements'] > .container-inner-item > .ir-ach { overflow: visible; }
+/* The scrollbar sits in the card's right padding (the negative margin), not over the 46% or the rows. */
+.ir-ach-scroll { flex: 1 1 auto; min-height: 0; overflow-x: hidden; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; margin-right: -14px; padding-right: 14px; }
+.ir-ach-list { flex: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.ir-ach-row { display: grid; grid-template-columns: 52px 1fr auto; align-items: center; gap: 12px; padding: 7px 8px; margin: 0; border-radius: 10px; }
+.ir-ach-row:hover { background: rgba(var(--ir-ink), 0.04); }
+.ir-ach-badge { width: 52px; height: 52px; display: grid; place-items: center; border-radius: 12px; background: rgba(var(--ir-ink), 0.05); }
+.ir-ach-badge img { width: 44px; height: 44px; object-fit: contain; }
+.ir-ach-text { min-width: 0; }
+.ir-ach-name { font-size: 13.5px; color: var(--ir-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ir-ach-desc { font-size: 11.5px; color: var(--ir-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ir-ach-side { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; font-size: 11px; color: var(--ir-muted); white-space: nowrap; }
+.ir-ach-reward { color: #f5c451; }
+.ir-ach-listhead { display: flex; align-items: center; justify-content: space-between; font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ir-muted); margin-bottom: -4px; }
+/* Rarity: a series is a stack, its top level a card with the cards under it peeking out. */
+.ir-ach-stack { position: relative; margin: 2px 0 12px; }
+.ir-ach-stack.bronze { --t: #cd8a4f; }
+.ir-ach-stack.silver { --t: var(--ir-muted); }
+.ir-ach-stack.gold { --t: #f5c451; }
+.ir-ach-stack.platinum { --t: #8fe3ff; }
+.ir-ach-stack:not(.open)::before,
+.ir-ach-stack:not(.open)::after {
+  content: '';
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: -5px;
+  height: 12px;
+  border-radius: 0 0 12px 12px;
+  background: color-mix(in srgb, var(--t, var(--ir-muted)) 8%, var(--ir-surface-2));
+  border: 1px solid color-mix(in srgb, var(--t, var(--ir-muted)) 20%, rgba(var(--ir-ink), 0.05));
+  border-top: 0;
+}
+.ir-ach-stack:not(.open)::after { left: 18px; right: 18px; bottom: -10px; opacity: 0.6; z-index: -1; }
+.ir-ach-stack[data-depth='1']::after { display: none; }
+.ir-ach-list .ir-ach-row.ir-ach-stackhead {
+  position: relative;
+  z-index: 1;
+  grid-template-columns: 52px 1fr auto 14px;
+  margin: 0;
+  border: 1px solid color-mix(in srgb, var(--t, var(--ir-muted)) 28%, rgba(var(--ir-ink), 0.06));
+  border-radius: 12px;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--t, var(--ir-muted)) 10%, var(--ir-surface-2)), var(--ir-surface-2));
+  cursor: pointer;
+}
+.ir-ach-list .ir-ach-row.ir-ach-stackhead:hover { border-color: color-mix(in srgb, var(--t, var(--ir-muted)) 50%, transparent); }
+.ir-ach-levels {
+  margin-left: 8px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: rgba(var(--ir-ink), 0.07);
+  font-size: 10.5px;
+  color: var(--ir-muted);
+  vertical-align: 1px;
+}
+.ir-ach-chev { width: 7px; height: 7px; border-right: 1.5px solid var(--ir-muted); border-bottom: 1.5px solid var(--ir-muted); transform: rotate(45deg); margin-bottom: 4px; transition: transform 0.15s; }
+.ir-ach-stack.open .ir-ach-chev { transform: rotate(-135deg); margin: 4px 0 0; }
+.ir-ach-stackbody { margin: 2px 0 0 26px; padding-left: 10px; border-left: 1px solid color-mix(in srgb, var(--t, var(--ir-muted)) 30%, transparent); }
+.ir-ach-stackbody .ir-ach-row { margin-left: 0; }
+/* Pinned achievements: two larger cards above the progress. */
+.ir-ach-pinned { display: flex; flex-direction: column; gap: 8px; }
+.ir-ach-pinned[hidden] { display: none; }
+.ir-ach-pincard {
+  position: relative;
+  display: grid;
+  grid-template-columns: 56px 1fr;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, var(--t, var(--ir-muted)) 35%, rgba(var(--ir-ink), 0.06));
+  border-radius: 14px;
+  background: radial-gradient(120% 140% at 0% 0%, color-mix(in srgb, var(--t, var(--ir-muted)) 18%, transparent), transparent 60%), var(--ir-surface-2);
+  min-width: 0;
+}
+.ir-ach-pincard.bronze { --t: #cd8a4f; }
+.ir-ach-pincard.silver { --t: var(--ir-muted); }
+.ir-ach-pincard.gold { --t: #f5c451; }
+.ir-ach-pincard.platinum { --t: #8fe3ff; }
+.ir-ach-pincard .ir-ach-badge { width: 56px; height: 56px; border-radius: 14px; }
+.ir-ach-pincard .ir-ach-badge img { width: 48px; height: 48px; }
+.ir-ach-pincard .ir-ach-pin { position: absolute; top: 6px; right: 6px; }
+.ir-ach-pincard .ir-ach-text { padding-right: 24px; }
+.ir-ach-pincard .ir-ach-desc { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.ir-ach-pincard .ir-ach-when { font-size: 11px; color: var(--ir-faint); margin-top: 2px; }
+/* Pin button: shows on hover; filled teal when pinned. */
+.ir-ach-pin {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--ir-muted);
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.12s, background 0.12s;
+}
+.ir-ach-pin svg { width: 15px; height: 15px; }
+.ir-ach-row:hover .ir-ach-pin, .ir-ach-pincard:hover .ir-ach-pin, .ir-ach-pin:focus-visible, .ir-ach-pin[aria-pressed='true'] { opacity: 1; }
+.ir-ach-pin:hover { background: rgba(var(--ir-ink), 0.08); color: var(--ir-text); }
+.ir-ach-pin[aria-pressed='true'] { color: var(--ir-accent); }
+.ir-ach-pin[aria-pressed='true'] svg { fill: currentColor; }
+.ir-ach-row:has(> .ir-ach-pin) { grid-template-columns: 52px 1fr auto 26px; }
+.ir-ach-list .ir-ach-row.ir-ach-stackhead:has(> .ir-ach-pin) { grid-template-columns: 52px 1fr auto 26px 14px; }
+.ir-ach-error { font-size: 12px; color: #ff8a8a; }
+

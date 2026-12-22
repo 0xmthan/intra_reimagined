@@ -2,6 +2,32 @@
 
 What changed in each version of Intra Reimagined.
 
+## 1.0.5 - 2026-12-..
+
+[All commits](https://github.com/0xmthan/intra_reimagined/compare/v1.0.4...v1.0.5)
+
+### Changed
+
+- **New achievements page**, styled like Minecraft's advancements.
+- Unfinished achievements show your progress (5 / 7).
+- Logtime days follow the student's campus time zone.
+- The Logtime calendar on someone else's profile only shows the events they subscribed to.
+
+### Fixed
+
+- The achievements list on profiles no longer slides sideways.
+- Windows no longer show intra's own page for a moment while they load.
+- Logtime could show far too many hours for some students.
+- Achievements without their own icon now use the icon of another level in their series.
+
+### Code
+
+- New `GET /v1/users/:login/logtime/days` route: seconds per day in the student's campus time zone (`server/lib/zone-days.ts`). Campus time zones come from 42 and are kept in a new `campus_zones` table (`server/services/campus-zones.ts`). `GET /v1/users/:login/logtime` stays for 1.0.4 and older.
+- Sessions still open after two days are looked up on 42 again now and then (`/v2/locations/:id`), and count as nothing until 42 closes them.
+- `GET /v1/users/:login/events` answers with every event at your campus for yourself, and someone else's subscribed events (`/v2/users/:login/events`) for others.
+- A page in one of our windows tells the window when it can be shown (`embedReady`, `src/clusters/clusters.ts`).
+- `src/styles.css` (2,587 lines) is split into 30 CSS files, one per feature, joined in order by `src/styles.ts`.
+
 ## 1.0.4 - 2026-12-21
 
 [All commits](https://github.com/0xmthan/intra_reimagined/compare/v1.0.3...v1.0.4)

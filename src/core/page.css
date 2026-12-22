@@ -1,0 +1,34 @@
+/* ---------- hide the floating announcements (broadcasts) button ---------- */
+#sidebarCollapse {
+  display: none !important;
+}
+
+/* ---------- new profile header (profile/header/hero.ts) replaces intra's banner ---------- */
+html.ir-hero-on .profile-item .profile-banner,
+html.ir-hero-on #ir-pace-timeline {
+  display: none !important;
+}
+/* Until the header mounts (after the page has parsed), keep intra's banner from flashing. */
+html.ir-hero-pending .profile-item .profile-banner {
+  visibility: hidden !important;
+}
+/* Same for intra's top bar until topbar.ts has moved its contents into the sidebar. */
+html.ir-topbar-pending .main-navbar {
+  display: none !important;
+}
+/* The page itself until our layout is in place (content.ts), then a quick fade in: intra's version
+   of the page never flashes. The background, sidebar and logo stay. */
+html.ir-page-pending .page-content {
+  visibility: hidden !important;
+}
+html.ir-page-shown .page-content {
+  animation: ir-page-in 0.16s ease-out;
+}
+@keyframes ir-page-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html.ir-page-shown .page-content { animation: none; }
+}
+

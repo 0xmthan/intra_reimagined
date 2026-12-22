@@ -99,6 +99,7 @@ export class CampusEvents {
   #inflight = new Map<number, Promise<Hit>>();
   #failedAt = new Map<number, number>();
   #users = new TtlCache<{ at: number; list: Promise<EventUser[]> }>(500);
+  #subscribed = new TtlCache<Promise<CampusEvent[]>>(2000);
   #feedbacks = new TtlCache<Promise<EventFeedback[]>>(500);
 
   constructor(api: FtApi, db: Db | undefined) {
@@ -194,6 +195,17 @@ export class CampusEvents {
     if (!hit) hit = await this.#load(campusId);
     else if (Date.now() - hit.refreshedAt > REFRESH_MS) this.#loadBehind(campusId);
     return [...hit.events.values()].sort((a, b) => a.begin - b.begin).map(withoutDescription);
+  }
+
+  /** The events `login` subscribed to, at any campus, oldest first. Throws FtApiError (404: no such login). */
+  subscribed(login: string): Promise<CampusEvent[]> {
+    let p = this.#subscribed.get(login);
+    if (!p) {
+      p = this.#pages(`/v2/users/${encodeURIComponent(login)}/events`).then((all) => all.map(withoutDescription).sort((a, b) => a.begin - b.begin));
+      p.catch(() => this.#subscribed.delete(login)); // failures aren't cached
+      this.#subscribed.set(login, p, USERS_TTL_MS);
+    }
+    return p;
   }
 
   /**

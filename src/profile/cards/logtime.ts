@@ -4,13 +4,14 @@
 // Heatmap (one square per day, Monday to Sunday, each week's total under its column, scrolling
 // back through the whole history) or Calendar (every month as a calendar with its dates, side by side,
 // newest on the right, scrolling back the same way).
-// Data: every session from our server (all time, server/logtime.ts), split into local days; without
-// it, intra's locations_stats (only the last ~4 months). Today always comes from locations_stats when
+// Data: seconds per day from our server (all time, server/services/logtime.ts), in their campus's time
+// zone; without it, intra's locations_stats (only the last ~4 months). Either way the list ends on
+// today's date there, which can differ from yours. Today always comes from locations_stats when
 // it has any: 42's API (so our server) is late with a session that just started. The calendar
 // also marks days with campus events (logtime-events.ts). Built with DOM APIs in a shadow root inside
 // the card; intra's own calendar is hidden.
 import { myLogin } from '../../core/me';
-import { fetchCampusEvents, fetchLogtimeSessions } from '../data';
+import { fetchCampusEvents, fetchLogtimeDays } from '../data';
 import { attachEvents, markEvents, setCardEvents } from './logtime-events';
 
 const HOST = 'ir-logtime';
@@ -23,6 +24,10 @@ interface Day {
 }
 
 const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const fromIso = (day: string) => {
+  const [y, m, d] = day.split('-').map(Number);
+  return new Date(y, m - 1, d);
+};
 const secs = (t: string) => t.split(':').reduce((acc, n) => acc * 60 + (Number(n) || 0), 0);
 const midnight = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
 const mondayOf = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate() - ((d.getDay() + 6) % 7));
@@ -33,36 +38,21 @@ const short = (d: Date) => d.toLocaleDateString('en-GB', { day: 'numeric', month
 const dated = (d: Date) =>
   d.toLocaleDateString('en-GB', d.getFullYear() === new Date().getFullYear() ? { day: 'numeric', month: 'short' } : { day: 'numeric', month: 'short', year: 'numeric' });
 
-/** Every day from `first` to today, zeros included. */
-function fillDays(first: Date, hoursOn: (isoDay: string) => number): Day[] {
+/** Every day from `first` to `today`, zeros included. */
+function fillDays(first: Date, today: Date, hoursOn: (isoDay: string) => number): Day[] {
   const days: Day[] = [];
-  const today = midnight(new Date());
   for (let t = midnight(first); t <= today; t = new Date(t.getFullYear(), t.getMonth(), t.getDate() + 1)) {
     days.push({ date: t, hours: hoursOn(iso(t)) });
   }
   return days;
 }
 
-/** Sessions split at local midnights into hours per day (same numbers as intra's own stats). */
-function sessionsToDays(sessions: [number, number | null][]): Day[] {
-  const byDay = new Map<string, number>();
-  const now = Date.now();
-  for (const [start, stop] of sessions) {
-    const end = Math.min(stop ?? now, now);
-    for (let a = new Date(start); a.getTime() < end; ) {
-      const next = new Date(a.getFullYear(), a.getMonth(), a.getDate() + 1);
-      const b = Math.min(next.getTime(), end);
-      byDay.set(iso(a), (byDay.get(iso(a)) ?? 0) + (b - a.getTime()) / 3_600_000);
-      a = new Date(b);
-    }
-  }
-  return fillDays(new Date(sessions[0][0]), (d) => byDay.get(d) ?? 0);
-}
-
-/** All-time days from our server, or undefined (no server, signed out, no sessions). */
+/** All-time days from our server, or undefined (no server, signed out, never at a campus computer). */
 async function fetchAllDays(login: string): Promise<Day[] | undefined> {
-  const sessions = await fetchLogtimeSessions(login);
-  return sessions?.length ? sessionsToDays(sessions) : undefined;
+  const logtime = await fetchLogtimeDays(login);
+  const [first] = logtime?.days.keys() ?? [];
+  if (!logtime || !first) return undefined;
+  return fillDays(fromIso(first), logtime.today, (d) => (logtime.days.get(d) ?? 0) / 3600);
 }
 
 /** Intra's own stats: only about the last four months. */
@@ -77,22 +67,23 @@ async function fetchDays(login: string): Promise<Day[] | undefined> {
     const stats = (await res.json()) as Record<string, string>;
     const keys = Object.keys(stats).filter((k) => /^\d{4}-\d\d-\d\d$/.test(k)).sort();
     if (!keys.length) return [];
-    const [y, m, d] = keys[0].split('-').map(Number);
-    return fillDays(new Date(y, m - 1, d), (day) => secs(stats[day] ?? '0:0:0') / 3600);
+    return fillDays(fromIso(keys[0]), midnight(new Date()), (day) => secs(stats[day] ?? '0:0:0') / 3600);
   } catch {
     return undefined;
   }
 }
 
-/** `days` with today's hours from intra's own stats, when they have any (both lists end today). */
+/** `days` with today's hours from intra's own stats, when they have any. */
 function withIntraToday(days: Day[], recent: Day[] | undefined): Day[] {
-  const today = recent?.at(-1);
-  if (!today?.hours) return days;
-  return days.map((d) => (d.date.getTime() === today.date.getTime() ? today : d));
+  const intra = recent?.find((d) => d.date.getTime() === todayOf(days).getTime());
+  return intra?.hours ? [...days.slice(0, -1), intra] : days;
 }
 
+/** The lists end today. */
+const todayOf = (days: Day[]) => days[days.length - 1].date;
+
 function summarize(days: Day[]) {
-  const today = midnight(new Date());
+  const today = todayOf(days);
   const byIso = new Map(days.map((d) => [iso(d.date), d.hours]));
   const sum = (from: Date, to: Date) => days.filter((d) => d.date >= from && d.date < to).reduce((s, d) => s + d.hours, 0);
 
@@ -148,7 +139,7 @@ const level = (h: number) => (h <= 0 ? 0 : h < 2 ? 1 : h < 4 ? 2 : h < 6 ? 3 : h
 /** Days as a Monday-to-Sunday heatmap, newest week on the right, months labelled on top. */
 function heatmap(days: Day[]) {
   const wrap = el('div', 'heat');
-  const today = midnight(new Date());
+  const today = todayOf(days);
   const first = mondayOf(days[0].date);
   const weeks = Math.round((mondayOf(today).getTime() - first.getTime()) / (7 * DAY)) + 1;
   const byIso = new Map(days.map((d) => [iso(d.date), d.hours]));
@@ -324,7 +315,7 @@ function draw(card: HTMLElement) {
   // Only the full history can say these (intra's four months would undercount them).
   if (allTime) {
     tiles.append(
-      tile(`This year`, fmtH(s.year), 'h', s.lastYear ? `${fmtH(s.lastYear)}h in ${new Date().getFullYear() - 1}` : undefined),
+      tile(`This year`, fmtH(s.year), 'h', s.lastYear ? `${fmtH(s.lastYear)}h in ${todayOf(days).getFullYear() - 1}` : undefined),
       tile('All time', fmtH(s.total), 'h', `since ${days[0].date.toLocaleDateString('en-GB', { month: 'short', year: 'numeric' })}`),
     );
   }
@@ -367,7 +358,7 @@ const monthKey = (d: Date) => `${d.getFullYear()}-${d.getMonth()}`;
 function monthStrip(days: Day[]) {
   const strip = el('div', 'cal-strip');
   const totals = monthTotals(days);
-  const now = monthStart(new Date());
+  const now = monthStart(todayOf(days));
   for (let m = monthStart(days[0].date); m <= now; m = new Date(m.getFullYear(), m.getMonth() + 1, 1)) {
     strip.append(monthCalendar(days, m, totals.get(monthKey(m)) ?? { hours: 0, active: 0 }));
   }
@@ -376,7 +367,7 @@ function monthStrip(days: Day[]) {
 
 /** One month, Monday to Sunday, a square per day with its date (hover for the hours). */
 function monthCalendar(days: Day[], month: Date, total: { hours: number; active: number }) {
-  const today = midnight(new Date());
+  const today = todayOf(days);
   const byIso = new Map(days.map((d) => [iso(d.date), d.hours]));
   const wrap = el('div', 'cal');
   const head = el('div', 'cal-head');

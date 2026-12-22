@@ -1,0 +1,34 @@
+/* intra's achievement tiles don't flash in the card while ours loads (achievements.ts). */
+[data-ir-card='achievements'] > .container-inner-item[data-ir-ach='1'] > :is(.achievement-item, #achievements, .vertical-list) { visibility: hidden; }
+
+/* Marks: retries and outstanding flags next to a project (projects.ts). */
+.ir-retries {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-left: 6px;
+  color: var(--ir-faint);
+  font-size: 12px;
+  white-space: nowrap;
+  vertical-align: -1px;
+}
+.ir-retries svg { width: 11px; height: 11px; }
+.pull-right.ir-starred::before { display: none !important; } /* the ✓: the stars take its place */
+/* A student's project page (project-outstanding.ts): under the mark, and on the evaluations that gave one. */
+.ir-outstanding.ir-outstanding-box { display: block; margin: 2px 0 0; font-size: 22px; letter-spacing: 3px; text-align: center; color: #fff; cursor: default; }
+/* intra's mark box has a fixed height: it grows for the stars, so they don't sit on its edge. */
+.project-status-box:has(> .ir-outstanding-box) { height: auto !important; min-height: 170px; padding-bottom: 16px !important; }
+.ir-outstanding-tag {
+  display: inline-block; margin-left: 8px; padding: 1px 8px; border-radius: 999px;
+  font-size: 12px; font-weight: 600; letter-spacing: 0; text-transform: none; color: #f5c451; background: rgba(245, 196, 81, 0.14);
+}
+.ir-outstanding {
+  margin-right: 6px;
+  letter-spacing: 1px;
+  color: #f5c451;
+  font-size: 17px;
+  line-height: 1;
+  vertical-align: -1px;
+  font-weight: 600;
+  white-space: nowrap;
+}

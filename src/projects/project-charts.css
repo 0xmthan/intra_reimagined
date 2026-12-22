@@ -1,0 +1,15 @@
+/* ---------- project pages: intra's stats charts folded away (project-charts.ts) ---------- */
+details.ir-charts > summary {
+  display: flex; align-items: center; gap: 10px; cursor: pointer; list-style: none;
+  font-size: 20px; font-weight: 500; color: var(--ir-text); padding: 4px 0;
+}
+details.ir-charts > summary::-webkit-details-marker { display: none; }
+details.ir-charts > summary::after {
+  content: ''; width: 8px; height: 8px; margin-top: -4px;
+  border-right: 2px solid var(--ir-muted); border-bottom: 2px solid var(--ir-muted);
+  transform: rotate(45deg); transition: transform 150ms;
+}
+details.ir-charts[open] > summary::after { transform: rotate(-135deg); margin-top: 4px; }
+details.ir-charts > summary:hover { color: var(--ir-accent); }
+details.ir-charts[open] > summary { margin-bottom: 12px; }
+

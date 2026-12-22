@@ -110,7 +110,7 @@ export function renderFamilyTree(pane: Element, doc: Document = document, header
     // viewport's cap; nothing to fit to while hidden (then the default spacing).
     const fit = header ? viewport.clientHeight : MAX_HEIGHT;
     // In a card, the tree runs under the card's (transparent) title: people start below it, and
-    // only an "+N above" stub reaches up into it (see the card CSS in styles.css).
+    // only an "+N above" stub reaches up into it (see the card CSS in cards.css and pages/slots.css).
     const inset = header ? Math.max(0, Math.round(header.getBoundingClientRect().bottom - host.getBoundingClientRect().top)) : 0;
     const tree = layout(f, { avatars, titles: page.titles, center: f.login, depth: DEPTH, siblings: true, fitHeight: fit || undefined, topInset: inset });
     viewport.replaceChildren(tree.canvas);

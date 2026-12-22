@@ -11,8 +11,12 @@
 //                                         together?: { with, youEvaluatedThem, theyEvaluatedYou,
 //                                           evals: [{ project, slug, at, you, team, scaleTeam }] } }:
 //                                         together = you (the signed-in viewer) and them, on someone else's profile
-//   GET /v1/users/:login/logtime      →  { login, sessions: [[startMs, endMs|null], …], syncedAt }: all-time logtime (logtime.ts)
-//   GET /v1/users/:login/events       →  { campusId, events: [{ id, name, kind, location, begin, end, subscribers, max }] }: every event at their campus (events.ts)
+//   GET /v1/users/:login/logtime      →  { login, sessions: [[startMs, endMs|null], …], syncedAt }: all-time logtime (logtime.ts),
+//                                     for extensions up to 1.0.4
+//   GET /v1/users/:login/logtime/days →  { login, timeZone, today, days: { "2026-12-21": seconds, … }, syncedAt }: the same per day,
+//                                     in their campus's time zone; days without logtime are left out
+//   GET /v1/users/:login/events       →  { campusId, events: [{ id, name, kind, location, begin, end, subscribers, max }] }: every event at your campus;
+//                                     for someone else, only the ones they subscribed to (events.ts)
 //   GET /v1/events/search?q=<words>   →  { campusId, total, events: [{ …as above, nameHits: [[start, end], …], snippet: { text, hits } | null }] }:
 //                                     the viewer's campus's events, past ones too, by name then description, best 50 first
 //                                     (lib/event-search.ts); 202 { pending: true } while a campus's first load runs
@@ -78,6 +82,7 @@ import { PiscineService } from './services/piscines.ts';
 import { FamilyService } from './services/family.ts';
 import { OutstandingService } from './services/outstanding.ts';
 import { CampusMembers } from './services/campus.ts';
+import { CampusZones } from './services/campus-zones.ts';
 import { UserCards } from './services/cards.ts';
 import { CampusTitles } from './services/campus-titles.ts';
 import { TitleHolders, UserTitles } from './services/titles.ts';
@@ -150,6 +155,7 @@ const ctx: Ctx = {
   outstanding: new OutstandingService(api, db),
   family: new FamilyService(api, db),
   campusMembers: new CampusMembers(api, db),
+  campusZones: new CampusZones(api, db),
   userCards: new UserCards(api),
   userTitles,
   titleHolders,

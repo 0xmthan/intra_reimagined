@@ -154,7 +154,14 @@ export function openFramePopup(o: FramePopup) {
 
   const bg = root.querySelector<HTMLElement>('.bg')!;
   disposeWindow = setupWindow(root);
-  frame.addEventListener('load', () => root.querySelector('.loading')?.remove(), { once: true });
+  // Until the page in it is ready to look at (embedReady), or has loaded, whatever happened.
+  const loaded = () => {
+    root.querySelector('.loading')?.remove();
+    window.removeEventListener('message', onReady);
+  };
+  const onReady = (e: MessageEvent) => e.source === frame.contentWindow && e.data === EMBED_READY && loaded();
+  window.addEventListener('message', onReady);
+  frame.addEventListener('load', loaded, { once: true });
   // Pages navigate with script (clicking a seat on the map sets location), not plain links, so the
   // embed-side click handler can't catch it. Catch it here: whenever the frame lands on a page it
   // shouldn't stay on, close the window and open that page in the whole tab. (Same-origin pages
@@ -195,6 +202,10 @@ export const openClusters = (seat?: string) => {
     hash: s ? `#clusters/${s}` : '#clusters',
   });
 };
+
+const EMBED_READY = 'ir-embed-ready';
+/** Inside a framed page: tells the window around it that it can be seen now. */
+export const embedReady = () => window.parent.postMessage(EMBED_READY, '*'); // says nothing about the page
 
 /** Inside the framed clusters page: just the map, and real links navigate the whole tab. */
 export function initEmbed() {

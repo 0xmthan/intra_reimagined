@@ -13,6 +13,7 @@ import type { FriendStatsService } from '../services/friend-stats.ts';
 import type { OutstandingService } from '../services/outstanding.ts';
 import type { FamilyService } from '../services/family.ts';
 import type { CampusMembers } from '../services/campus.ts';
+import type { CampusZones } from '../services/campus-zones.ts';
 import type { UserCards } from '../services/cards.ts';
 import type { TitleHolders, UserTitles } from '../services/titles.ts';
 import type { CampusMilestones } from '../services/milestones.ts';
@@ -53,6 +54,7 @@ export interface Ctx {
   outstanding: OutstandingService;
   family: FamilyService;
   campusMembers: CampusMembers;
+  campusZones: CampusZones;
   userCards: UserCards;
   userTitles: UserTitles;
   titleHolders: TitleHolders;

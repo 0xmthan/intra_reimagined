@@ -1,0 +1,154 @@
+/* ---------- home Agenda (profile/cards/agenda.ts): intra's list, restyled ---------- */
+.ir-agenda :is(#events-list, .ir-agenda-rows) { display: flex; flex-direction: column; gap: 6px; padding: 0 !important; }
+.ir-agenda .ir-agenda-day {
+  margin: 10px 2px 2px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ir-faint);
+}
+.ir-agenda .ir-agenda-day:first-child { margin-top: 0; }
+.ir-agenda .event-item {
+  --accent: var(--ir-accent);
+  position: relative;
+  display: flex !important;
+  align-items: stretch;
+  gap: 12px;
+  min-height: 0 !important;
+  height: auto !important;
+  margin: 0 !important;
+  padding: 10px 12px 10px 14px !important;
+  border: 1px solid rgba(var(--ir-ink), 0.07) !important;
+  border-radius: 12px !important;
+  background: rgba(var(--ir-ink), 0.03) !important;
+  box-shadow: none !important;
+  overflow: hidden;
+  transition: background-color 140ms ease, border-color 140ms ease;
+}
+.ir-agenda .event-item::before {
+  content: '';
+  position: absolute;
+  left: 0; top: 0; bottom: 0;
+  width: 3px;
+  background: var(--accent);
+}
+.ir-agenda .event-item.ir-agenda-link { cursor: pointer; }
+.ir-agenda .event-item.ir-agenda-link:hover { background: rgba(var(--ir-ink), 0.06) !important; border-color: rgba(var(--ir-ink), 0.12) !important; }
+.ir-agenda .event-item[data-event-kind='exam'] { --accent: #ff6b6b; }
+.ir-agenda .event-item[data-event-category='rush'] { --accent: #ff9a5c; }
+.ir-agenda .event-item[data-event-category='association'] { --accent: #8f9cff; }
+.ir-agenda .event-item[data-event-category='pedago'], .ir-agenda .event-item[data-event-category='piscine'] { --accent: #f5c451; }
+.ir-agenda .event-item:is([data-event-category='extern'], [data-event-category='partnership'], [data-event-category='conference']) { --accent: #9aa3b2; }
+.ir-agenda .event-item:is([data-event-category='hackathon'], [data-event-category='challenge']) { --accent: #c77dff; }
+.ir-agenda .event-item:is([data-event-category='workshop'], [data-event-category='meet'], [data-event-category='meet_up']) { --accent: #3ddc84; }
+
+/* Date: a small block, not intra's colored slab. */
+.ir-agenda .event-left {
+  flex: none;
+  width: 44px !important;
+  min-height: 0 !important;
+  height: auto !important;
+  display: flex !important;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  padding: 0 !important;
+  background: none !important;
+  border: 0 !important;
+}
+.ir-agenda .date-day { font-size: 22px !important; line-height: 1 !important; font-weight: 600; color: var(--ir-text) !important; }
+.ir-agenda .date-month { font-size: 11px !important; line-height: 1.4 !important; text-transform: uppercase; letter-spacing: 0.06em; color: var(--accent-ink, var(--accent)) !important; }
+
+.ir-agenda .event-main { flex: 1; min-width: 0; padding: 0 !important; display: flex; flex-direction: column; justify-content: center; gap: 3px; }
+.ir-agenda .event-top { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 8px; margin: 0 !important; line-height: 1.3; }
+.ir-agenda .event-name { font-size: 14.5px !important; font-weight: 600 !important; color: var(--ir-text) !important; text-transform: none !important; }
+.ir-agenda .event-name.ir-agenda-kind {
+  order: -1;
+  font-size: 10.5px !important;
+  font-weight: 600 !important;
+  letter-spacing: 0.06em;
+  text-transform: uppercase !important;
+  color: var(--accent-ink, var(--accent)) !important;
+}
+.ir-agenda .event-subname { font-size: 14.5px !important; font-weight: 500; color: var(--ir-text) !important; flex-basis: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ir-agenda .event-bottom { gap: 2px 14px; margin: 0 !important; font-size: 12.5px !important; color: var(--ir-muted) !important; }
+.ir-agenda .event-bottom > div { display: inline-flex !important; align-items: center; gap: 4px; margin: 0 !important; padding: 0 !important; color: inherit !important; }
+.ir-agenda .event-bottom [class^='icon-'], .ir-agenda .event-bottom [class*=' icon-'] { font-size: 12px; opacity: 0.7; color: inherit !important; }
+.ir-agenda .event-theme { display: none; }
+
+/* "See more" is the row itself now; keep "copy link" as a small icon on hover. */
+.ir-agenda .event-metadata { position: absolute !important; top: 8px; right: 10px; left: auto !important; bottom: auto !important; width: auto !important; height: auto !important; margin: 0 !important; padding: 0 !important; display: flex; }
+.ir-agenda .event-metadata .copy { position: static !important; width: 24px !important; height: 24px !important; display: grid !important; place-items: center; border-radius: 7px !important; font-size: 13px !important; line-height: 1 !important; }
+.ir-agenda .event-metadata .copy .icon-link { width: auto !important; height: auto !important; font-size: 13px !important; line-height: 1 !important; }
+.ir-agenda .event-item .event-metadata, .ir-agenda .event-item:hover .event-metadata { background: none !important; box-shadow: none !important; }
+.ir-agenda .event-item .event-metadata .event-button.copy:not(:focus-visible) { outline: none !important; }
+.ir-agenda .event-item .event-metadata .event-button.copy:hover { background: rgba(var(--ir-ink), 0.1) !important; color: var(--ir-text) !important; }
+.ir-agenda .event-metadata .event-button:not(.copy) { display: none !important; }
+.ir-agenda .event-metadata .copy { opacity: 0; transition: opacity 140ms ease; color: var(--ir-muted) !important; background: none !important; border: 0 !important; padding: 2px !important; }
+.ir-agenda .event-item:hover .event-metadata .copy { opacity: 1; }
+
+/* Registered / Full: pills. */
+.ir-agenda .event-overflow { position: absolute; bottom: 8px; right: 10px; margin: 0 !important; padding: 0 !important; background: none !important; }
+.ir-agenda .event-overflow:empty { display: none; }
+.ir-agenda .event-overflow > span {
+  display: inline-block;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 10.5px !important;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  background: rgba(var(--ir-ink), 0.08) !important;
+  color: var(--ir-muted) !important;
+}
+.ir-agenda .event-overflow > .event-registered { background: rgba(61, 220, 132, 0.14) !important; color: #3ddc84 !important; }
+.ir-agenda .event-overflow > .event-full { background: rgba(255, 107, 107, 0.14) !important; color: #ff7a7a !important; }
+
+/* Search (profile/cards/agenda-search.ts): the field under the title; results replace intra's list. */
+.ir-home-grid > [data-ir-card='agenda'] > .ir-agenda > .ir-agenda-search {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  height: 36px;
+  margin: 0 0 12px;
+  padding: 0 6px 0 12px;
+  overflow: hidden;
+  border: 1px solid rgba(var(--ir-ink), 0.09);
+  border-radius: 10px;
+  background: rgba(var(--ir-ink), 0.04);
+  color: var(--ir-faint);
+  transition: border-color 140ms ease, background-color 140ms ease;
+}
+.ir-home-grid > [data-ir-card='agenda'] > .ir-agenda > .ir-agenda-search:focus-within { border-color: rgba(var(--ir-accent-rgb), 0.6); background: rgba(var(--ir-ink), 0.06); }
+.ir-agenda-search svg { flex: none; width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+/* (Specific enough to win over the themes' input backgrounds, dark.css.) */
+html body .ir-home-grid > [data-ir-card='agenda'] > .ir-agenda > .ir-agenda-search input[type='text'] {
+  flex: 1;
+  min-width: 0;
+  height: 100% !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  outline: 0 !important;
+  background: none !important;
+  box-shadow: none !important;
+  font-size: 14px !important;
+  color: var(--ir-text) !important;
+}
+.ir-agenda-search input::placeholder { color: var(--ir-faint); opacity: 1; }
+.ir-agenda-search button { flex: none; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 7px; background: none; font-size: 11px; line-height: 1; color: var(--ir-muted); cursor: pointer; }
+.ir-agenda-search button:hover { background: rgba(var(--ir-ink), 0.1); color: var(--ir-text); }
+.ir-agenda :is(.ir-agenda-search button, .ir-agenda-results)[hidden] { display: none !important; }
+.ir-agenda-searching > :not(h4, .ir-agenda-search, .ir-agenda-results) { display: none !important; }
+.ir-agenda-results > .ir-agenda-day { margin-bottom: 8px; }
+.ir-agenda .event-item.ir-past { --accent: var(--ir-faint); }
+.ir-agenda .event-item.ir-past > * { opacity: 0.72; }
+.ir-agenda .event-item.ir-past:is(:hover, :focus-visible) > * { opacity: 1; }
+.ir-agenda .ir-agenda-results .event-item:focus-visible { outline: 2px solid var(--ir-accent); outline-offset: -2px; }
+.ir-agenda .ir-date-year { font-size: 10.5px; line-height: 1.3; color: var(--ir-faint); }
+.ir-agenda .ir-agenda-results .event-bottom { display: flex; flex-wrap: wrap; }
+.ir-agenda .ir-agenda-snippet { font-size: 12.5px; line-height: 1.4; color: var(--ir-muted); overflow-wrap: anywhere; }
+.ir-agenda-results mark { padding: 0 1px; border-radius: 3px; background: rgba(var(--ir-accent-rgb), 0.24); color: inherit; }
+

@@ -1,5 +1,5 @@
 // Home page Agenda, reworked in place: intra's list stays (its Filters reload it, its "See more"
-// opens the event popup), restyled in styles.css (.ir-agenda), plus:
+// opens the event popup), restyled in agenda.css (.ir-agenda), plus:
 //   - headers grouping the events: This week, Next week, Later in November, December, ...
 //   - short months ("Nov") and the event's kind as a tag in front of its title
 //   - the whole row (or "See more") opens the event in the same panel as the Logtime calendar's,

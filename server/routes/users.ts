@@ -1,5 +1,5 @@
 // One student's data, and piscine lists:
-//   GET /v1/users/:login/(piscine|card|titles|evaluations|family|outstanding|logtime|events)
+//   GET /v1/users/:login/(piscine|card|titles|evaluations|family|outstanding|logtime|logtime/days|events)
 //   GET /v1/piscines/:campusId/:year/:month
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { guard, type Ctx } from '../http/context.ts';
@@ -10,7 +10,7 @@ import { MONTHS } from '../services/piscines.ts';
 
 export async function userRoutes(ctx: Ctx, req: IncomingMessage, res: ServerResponse, url: URL): Promise<boolean> {
   const pm = url.pathname.match(/^\/v1\/piscines\/(\d{1,6})\/(\d{4})\/([a-z]+)$/);
-  const m = url.pathname.match(/^\/v1\/users\/([a-z0-9-]{1,32})\/(piscine|card|titles|evaluations|family|outstanding|logtime|events)$/i);
+  const m = url.pathname.match(/^\/v1\/users\/([a-z0-9-]{1,32})\/(piscine|card|titles|evaluations|family|outstanding|logtime|logtime\/days|events)$/i);
   // 42's first piscines were in 2013; nothing can be after next year (so made-up lists aren't fetched or stored).
   const validPiscine = pm && MONTHS.includes(pm[3]) && Number(pm[2]) >= 2013 && Number(pm[2]) <= new Date().getFullYear() + 1;
   if (!m && !validPiscine) return false;
@@ -18,7 +18,7 @@ export async function userRoutes(ctx: Ctx, req: IncomingMessage, res: ServerResp
   const me = guard(ctx, req, res);
   if (!me) return true;
   if (pm) await piscineList(ctx, res, pm);
-  else if (m) await user(ctx, res, me, m[1].toLowerCase(), m[2]);
+  else if (m) await user(ctx, res, me, m[1].toLowerCase(), m[2].toLowerCase());
   return true;
 }
 
@@ -34,18 +34,24 @@ async function piscineList({ piscines }: Ctx, res: ServerResponse, pm: RegExpMat
 
 /** `me`: the signed-in viewer (their evaluations with `login` come along; never anyone else's). */
 async function user(ctx: Ctx, res: ServerResponse, me: string, login: string, what: string) {
-  const { family, logtime, userPiscines, campusEvents, outstanding, userCards, userTitles, evals } = ctx;
+  const { family, logtime, campusZones, userPiscines, campusEvents, outstanding, userCards, userTitles, evals } = ctx;
   try {
     if (what === 'family') return send(res, 200, await family.get(login), { 'Cache-Control': 'private, max-age=600' });
-    if (what === 'logtime') {
-      const l = await logtime.get(login);
+    if (what === 'logtime' || what === 'logtime/days') {
+      let l;
+      if (what === 'logtime') l = await logtime.get(login);
+      else {
+        const student = await userPiscines.get(login);
+        if (!student) return send(res, 404, { error: 'unknown login' });
+        l = await logtime.days(login, await campusZones.get(student.campusId));
+      }
       // An outdated copy is being refreshed right now: the next load must ask again, not reuse it.
       return send(res, 200, l, { 'Cache-Control': isStale(l.syncedAt) ? 'private, no-cache' : 'private, max-age=300' });
     }
     if (what === 'events') {
       const campusId = (await userPiscines.get(login))?.campusId;
       if (!campusId) return send(res, 404, { error: 'unknown campus' });
-      return send(res, 200, { campusId, events: await campusEvents.get(campusId) }, { 'Cache-Control': 'private, max-age=600' });
+      return send(res, 200, { campusId, events: await (login === me.toLowerCase() ? campusEvents.get(campusId) : campusEvents.subscribed(login)) }, { 'Cache-Control': 'private, max-age=600' });
     }
     if (what === 'outstanding') return send(res, 200, await outstanding.get(login), { 'Cache-Control': 'private, max-age=600' });
     if (what === 'card') {

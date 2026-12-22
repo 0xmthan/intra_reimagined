@@ -1,0 +1,17 @@
+/* Light mode: the header fades into intra's light page, like it fades into the dark one
+   (dark.css), with the box around it see-through so the fade meets the page itself. */
+html[data-ir-mode='light'] #ir-hero {
+  --ir-fade: #fafafa; /* intra's body background */
+}
+html[data-ir-mode='light'].ir-hero-on .container-item.profile-item {
+  background: transparent !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+}
+
+/* Light mode: event colors as text (month, category) get darker so yellow/green stay readable
+   on white; the stripes and fills keep the bright --accent. */
+html[data-ir-mode='light'] :is(.ir-agenda .event-item, #smartModal) {
+  --accent-ink: color-mix(in srgb, var(--accent) 62%, #000);
+}
+

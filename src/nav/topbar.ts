@@ -3,7 +3,7 @@
 // menu. The account dropdown is intra's own element, moved (not copied), so intra's scripts keep
 // driving it. Intra's bell stays behind in the hidden top bar: notifications are in the
 // announcements drawer on your profile (news.ts), which reads the bell's unread count.
-// On phones the sidebar becomes a bottom tab bar (styles.css), so the tools stay in it there too;
+// On phones the sidebar becomes a bottom tab bar (phones.css), so the tools stay in it there too;
 // everything goes back where it came from when the setting is switched off.
 import { setHTML } from '../core/html';
 import { openSearch } from './search';

@@ -1,0 +1,202 @@
+/* ---------- event / exam popup (intra's #smartModal), in the cards' style ---------- */
+#smartModal:is(.event-modal, .exam-modal) {
+  --accent: var(--ir-accent);
+}
+#smartModal:is(.event-modal, .exam-modal):has(.head[data-event-category='association']) { --accent: #8f9cff; }
+#smartModal:is(.event-modal, .exam-modal):has(.head:is([data-event-category='pedago'], [data-event-category='piscine'])) { --accent: #f5c451; }
+#smartModal:is(.event-modal, .exam-modal):has(.head[data-event-category='rush']) { --accent: #ff9a5c; }
+#smartModal:is(.event-modal, .exam-modal):has(.head:is([data-event-category='extern'], [data-event-category='partnership'], [data-event-category='conference'])) { --accent: #9aa3b2; }
+#smartModal:is(.event-modal, .exam-modal):has(.head:is([data-event-category='hackathon'], [data-event-category='challenge'])) { --accent: #c77dff; }
+#smartModal:is(.event-modal, .exam-modal):has(.head:is([data-event-category='workshop'], [data-event-category='meet'], [data-event-category='meet_up'])) { --accent: #3ddc84; }
+/* Exams: intra tags them "pedago" and leaves modal classes behind; their links say /exams/. */
+#smartModal:has(.modal-footer a[href*='/exams/']) { --accent: #ff6b6b !important; }
+
+#smartModal:is(.event-modal, .exam-modal) .modal-dialog { width: min(640px, calc(100vw - 32px)); margin: 8vh auto; }
+#smartModal:is(.event-modal, .exam-modal) .modal-content {
+  overflow: hidden;
+  border: 1px solid rgba(var(--ir-ink), 0.09) !important;
+  border-radius: 18px !important;
+  background: var(--ir-surface) !important;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5) !important;
+}
+#smartModal:is(.event-modal, .exam-modal) .modal-header {
+  padding: 0 !important;
+  border: 0 !important;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 16%, transparent), transparent) !important;
+  border-top: 4px solid var(--accent) !important;
+}
+/* An announcement's poster, tucked behind the panel (event-poster.ts places and moves it). */
+#smartModal .modal-dialog:has(> .ir-event-poster) { position: relative; isolation: isolate; }
+#smartModal .modal-dialog:has(> .ir-event-poster) > .modal-content { position: relative; z-index: 1; }
+#smartModal .ir-event-poster {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: block;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 16px;
+  background: none;
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.5);
+  transform-origin: 0 0;
+  cursor: pointer;
+}
+#smartModal .ir-event-poster img { display: block; width: 100%; height: auto; border-radius: inherit; transition: filter 0.15s; }
+#smartModal .ir-event-poster[aria-pressed='false']:hover img { filter: brightness(1.12); }
+#smartModal .ir-event-poster:focus-visible { outline: 3px solid var(--ir-accent); outline-offset: 3px; }
+/* "Copy link" (logtime-events.ts): a small pill in the header's top-right corner. */
+#smartModal:is(.event-modal, .exam-modal) .modal-header { position: relative; }
+#smartModal:is(.event-modal, .exam-modal) .modal-header .ir-event-copy {
+  position: absolute;
+  top: 16px;
+  right: 18px;
+  padding: 5px 12px;
+  border: 1px solid rgba(var(--ir-ink), 0.1);
+  border-radius: 999px;
+  background: rgba(var(--ir-ink), 0.06);
+  color: var(--ir-muted);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.3;
+  cursor: pointer;
+  transition: background 0.12s, color 0.12s;
+}
+#smartModal:is(.event-modal, .exam-modal) .modal-header .ir-event-copy:hover { background: rgba(var(--ir-ink), 0.12); color: var(--ir-text); }
+#smartModal:is(.event-modal, .exam-modal) .modal-header .ir-event-copy.done { color: #3ddc84; border-color: rgba(61, 220, 132, 0.4); }
+#smartModal:is(.event-modal, .exam-modal) .head {
+  padding: 22px 26px 12px !important;
+  text-align: left !important;
+  background: none !important;
+  color: var(--ir-text) !important;
+}
+#smartModal:is(.event-modal, .exam-modal) .head .kind {
+  font-size: 11.5px !important;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--accent-ink, var(--accent)) !important;
+  opacity: 1 !important;
+}
+#smartModal:is(.event-modal, .exam-modal) .head h4 {
+  margin: 4px 0 2px !important;
+  text-align: left !important;
+  font-size: 22px !important;
+  font-weight: 600 !important;
+  line-height: 1.25;
+  text-transform: none !important;
+  color: var(--ir-text) !important;
+}
+#smartModal:is(.event-modal, .exam-modal) .head small { font-size: 13px !important; color: var(--ir-muted) !important; }
+#smartModal:is(.event-modal, .exam-modal) .details {
+  justify-content: flex-start !important;
+  gap: 8px;
+  padding: 4px 26px 18px !important;
+  background: none !important;
+  color: var(--ir-text) !important;
+}
+#smartModal:is(.event-modal, .exam-modal) .details .event-meta-item {
+  display: inline-flex !important;
+  align-items: center;
+  gap: 6px;
+  margin: 0 !important;
+  padding: 5px 12px !important;
+  border-radius: 999px;
+  background: rgba(var(--ir-ink), 0.06) !important;
+  border: 1px solid rgba(var(--ir-ink), 0.07);
+  font-size: 13px !important;
+  color: var(--ir-text) !important;
+}
+#smartModal:is(.event-modal, .exam-modal) .details .event-meta-item [class^='icon-'] { color: var(--accent-ink, var(--accent)) !important; font-size: 13px; }
+#smartModal:is(.event-modal, .exam-modal) .details .event-difficulty:has(span:last-child:empty) { display: none !important; }
+/* Intra's notices under the details ("Subscriptions can no longer be cancelled after …"): a full-width
+   orange band of its own; here a soft callout in the header, like the details above it. */
+#smartModal:is(.event-modal, .exam-modal) .modal-header aside.warning {
+  display: flex !important;
+  align-items: flex-start;
+  gap: 9px;
+  margin: -4px 26px 18px !important;
+  padding: 9px 14px !important;
+  border: 1px solid rgba(255, 154, 92, 0.32) !important;
+  border-radius: 12px;
+  background: rgba(255, 154, 92, 0.1) !important;
+  color: #ffb07a !important;
+  font-size: 13px !important;
+  line-height: 1.45;
+  text-align: left !important;
+}
+#smartModal:is(.event-modal, .exam-modal) .modal-header aside.warning::before {
+  content: '!';
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 17px;
+  height: 17px;
+  margin-top: 1px;
+  border-radius: 50%;
+  background: #ff9a5c;
+  color: var(--ir-surface);
+  font-size: 11.5px;
+  font-weight: 700;
+  line-height: 1;
+}
+html[data-ir-mode='light'] #smartModal:is(.event-modal, .exam-modal) .modal-header aside.warning { color: #a4501c !important; }
+#smartModal:is(.event-modal, .exam-modal) .modal-body {
+  padding: 18px 26px !important;
+  border-top: 1px solid rgba(var(--ir-ink), 0.07);
+  font-size: 15px;
+  line-height: 1.55;
+  color: var(--ir-text) !important;
+}
+#smartModal:is(.event-modal, .exam-modal) .modal-body .notification-text { margin: 0 0 10px; color: inherit !important; }
+#smartModal:is(.event-modal, .exam-modal) .modal-body .event-themes:empty { display: none; }
+#smartModal:is(.event-modal, .exam-modal) .modal-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 14px 26px 18px !important;
+  border-top: 1px solid rgba(var(--ir-ink), 0.07) !important;
+  background: none !important;
+}
+#smartModal:is(.event-modal, .exam-modal) .modal-footer::before,
+#smartModal:is(.event-modal, .exam-modal) .modal-footer::after { display: none; }
+/* Your own feedback, which intra squeezes into the footer beside the buttons (stretching them to
+   its height): hidden. Opened from the Logtime calendar, it's first in the Feedback list instead. */
+#smartModal:is(.event-modal, .exam-modal) .modal-footer .feedback-comment-item { display: none; }
+#smartModal:is(.event-modal, .exam-modal) .modal-footer .btn {
+  margin: 0 !important;
+  padding: 8px 18px !important;
+  border-radius: 10px !important;
+  font-size: 14px !important;
+  font-weight: 600 !important;
+  text-transform: none !important;
+  box-shadow: none !important;
+}
+#smartModal:is(.event-modal, .exam-modal) .modal-footer .btn-default {
+  border: 1px solid rgba(var(--ir-ink), 0.1) !important;
+  background: rgba(var(--ir-ink), 0.06) !important;
+  color: var(--ir-text) !important;
+}
+#smartModal:is(.event-modal, .exam-modal) .modal-footer .btn-default:hover { background: rgba(var(--ir-ink), 0.12) !important; }
+/* Unsubscribe: quiet red; Subscribe: the accent. */
+#smartModal:is(.event-modal, .exam-modal) .modal-footer .btn-warning,
+#smartModal:is(.event-modal, .exam-modal) .modal-footer .btn-danger {
+  border: 1px solid rgba(255, 107, 107, 0.4) !important;
+  background: rgba(255, 107, 107, 0.12) !important;
+  color: #ff8a8a !important;
+}
+#smartModal:is(.event-modal, .exam-modal) .modal-footer :is(.btn-warning, .btn-danger):hover { background: rgba(255, 107, 107, 0.22) !important; }
+#smartModal:is(.event-modal, .exam-modal) .modal-footer :is(.btn-primary, .btn-success) {
+  border: 0 !important;
+  background: var(--ir-accent) !important;
+  color: #fff !important;
+}
+#smartModal:is(.event-modal, .exam-modal) .modal-footer :is(.btn.disabled, .btn[disabled]) {
+  border: 1px solid rgba(var(--ir-ink), 0.07) !important;
+  background: rgba(var(--ir-ink), 0.03) !important;
+  color: var(--ir-faint) !important;
+  opacity: 1 !important;
+  cursor: default;
+}
+

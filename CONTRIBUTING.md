@@ -51,7 +51,7 @@ Set `PUBLIC_URL` to `http://127.0.0.1:8787`, and give your 42 app the redirect U
 | `src/theme/` | Dark and light mode, accents |
 | `src/ui/` | Shared popups, tooltips and windows |
 | `src/core/` | Login, updates and small helpers |
-| `src/styles.css` | Styles for intra's own pages |
+| `src/styles.ts` | Our styles for intra's pages, from a `.css` file next to each feature, in the order they're joined |
 | `server/routes/` | The API's endpoints |
 | `server/services/` | Data from 42, and how it's cached |
 | `server/db/` | Postgres tables and queries |

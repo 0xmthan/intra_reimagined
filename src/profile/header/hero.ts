@@ -5,7 +5,7 @@
 // Built in layers so animated backgrounds can drop in later without touching the rest:
 //   .bg (cover image today; canvas/video later) → .scrim (keeps text readable) → .inner (content)
 import css from './hero.css?inline';
-import { DEFAULT_BANNER_POSITION, checkBannerPosition, checkBannerUrl, fetchAvatar, fetchBanner, fetchStatus, fetchTitles, fetchCoalition, fetchEvalStats, fetchGoals, fetchIrUser, fetchLogtimeSessions, fetchLogtimeWeeks, fetchPiscine, fetchPiscineFromProfile, fetchProfile, readHero, shortTitle, type ApiPiscine, type Badge, type CustomBanner, type EvalStats, type Goals, type HeroData, type IrUser, type ProfilePart, type ProfileStatus, type ServerTitle, type Week, weeksFromSessions } from '../data';
+import { DEFAULT_BANNER_POSITION, checkBannerPosition, checkBannerUrl, fetchAvatar, fetchBanner, fetchStatus, fetchTitles, fetchCoalition, fetchEvalStats, fetchGoals, fetchIrUser, fetchLogtimeDays, fetchLogtimeWeeks, fetchPiscine, fetchPiscineFromProfile, fetchProfile, readHero, shortTitle, type ApiPiscine, type Badge, type CustomBanner, type EvalStats, type Goals, type HeroData, type IrUser, type ProfilePart, type ProfileStatus, type ServerTitle, type Week, lastWeeks } from '../data';
 import { PACES } from '../../pace/types';
 import { rememberCoalitionColor, syncOwnTheme, showVisitedTheme } from '../../theme/theme';
 import { bindPaceTooltips, fmtIsoDate, loadPace, paceSegments, paceTrackHtml } from '../../pace/timeline';
@@ -166,10 +166,10 @@ export function mountHero() {
       paint();
     }
   };
-  // Attendance from our server (every session, all time), when it has them.
-  const serverWeeks = fetchLogtimeSessions(data.login).then((sessions) => {
-    if (!sessions) return false;
-    state.serverWeeks = weeksFromSessions(sessions);
+  // Attendance from our server (all time), when it has them.
+  const serverWeeks = fetchLogtimeDays(data.login).then((logtime) => {
+    if (!logtime) return false;
+    state.serverWeeks = lastWeeks(logtime.today, (day) => logtime.days.get(day) ?? 0);
     paint();
     return true;
   }, () => false);

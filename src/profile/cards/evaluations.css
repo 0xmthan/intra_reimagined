@@ -1,0 +1,69 @@
+/* ---------- home Evaluations card: patronage reviews folded away (profile/cards/evaluations.ts) ---------- */
+.ir-eval-empty { padding: 6px 10px; color: var(--ir-muted); font-size: 14px; }
+#ir-patronage-reviews { margin-top: 6px; }
+#ir-patronage-reviews > summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  list-style: none;
+  user-select: none;
+}
+#ir-patronage-reviews > summary::-webkit-details-marker { display: none; }
+#ir-patronage-reviews > summary::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: rotate(-45deg);
+  transition: transform 140ms ease;
+}
+#ir-patronage-reviews[open] > summary::before { transform: rotate(45deg); }
+#ir-patronage-reviews > summary:hover { color: var(--ir-text); }
+
+/* Open evaluation slots (evaluations.ts): plain text with a green dot, the card gets a green edge. */
+.ir-slots { display: flex; flex-wrap: wrap; align-items: center; column-gap: 14px; row-gap: 2px; padding: 0 10px; }
+.ir-slots:empty { display: none; }
+.ir-slot-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: #86efac;
+  font-size: 13px;
+  line-height: 28px;
+  white-space: nowrap;
+}
+.ir-slot > b { margin-right: 4px; font-weight: 400; color: var(--ir-muted); }
+.ir-slots > .ir-slot.same-day { margin-left: -4px; }
+.ir-slots > .ir-slot-label { margin-right: 2px; }
+.ir-slot-label > i { width: 7px; height: 7px; border-radius: 50%; background: #4ade80; box-shadow: 0 0 0 3px rgba(74, 222, 128, 0.2); }
+.ir-slot {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  color: var(--ir-text);
+  font-size: 13px;
+  line-height: 28px;
+  white-space: nowrap;
+}
+.ir-home-grid > [data-ir-card] > .container-inner-item.ir-slot-on { border-color: rgba(74, 222, 128, 0.45) !important; }
+.ir-slot > button {
+  width: 16px;
+  height: 16px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: inherit;
+  font-size: 14px;
+  line-height: 1;
+  opacity: 0.7;
+  cursor: pointer;
+}
+.ir-slot > button:hover { opacity: 1; background: rgba(var(--ir-ink), 0.1); }
+.ir-slot > button:disabled { opacity: 0.3; cursor: default; }
+.ir-slot-error { color: #ff8a8a; font-size: 12px; }
+

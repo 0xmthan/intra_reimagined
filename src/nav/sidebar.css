@@ -1,0 +1,65 @@
+/* ---------- main sidebar: themed in place (same items, same spots) ---------- */
+html.ir-dark .main-left-navbar { background: linear-gradient(180deg, #13161c, #0e1015) !important; }
+html.ir-dark #ir-logo { background: #13161c !important; }
+html.ir-dark .main-left-navbar { box-shadow: inset -1px 0 0 rgba(var(--ir-ink), 0.06) !important; }
+html.ir-dark #ir-logo { box-shadow: inset -1px 0 0 rgba(var(--ir-ink), 0.06) !important; }
+/* Each item: the icon on a soft rounded tile, like the tools at the bottom. */
+html.ir-dark .main-left-navbar > ._ > li > a {
+  position: relative;
+  color: var(--ir-muted) !important;
+  background: none !important;
+  border: 0 !important;
+  transition: color 0.15s;
+}
+html.ir-dark .main-left-navbar > ._ > li > a::before {
+  content: '';
+  position: absolute;
+  inset: 14px 14px;
+  border-radius: 14px;
+  background: transparent;
+  transition: background 0.15s, box-shadow 0.15s;
+  z-index: -1;
+}
+html.ir-dark .main-left-navbar > ._ > li > a > :not(.visible-overlay) { position: relative; z-index: 1; }
+/* intra's icon font draws its glyphs ~4px (at 25px) above the middle of their line box: back onto the tile's center. */
+html.ir-dark .main-left-navbar > ._ > li > a > span[class^='icon-'] { transform: translateY(0.16em); }
+html.ir-dark .main-left-navbar > ._ > li > a:hover { color: #fff !important; text-decoration: none; }
+html.ir-dark .main-left-navbar > ._ > li > a:hover::before { background: rgba(var(--ir-ink), 0.07); }
+/* The page you're on: teal icon on a teal-tinted tile, with a small bar at the edge. */
+html.ir-dark .main-left-navbar > ._ > li > a.active { color: var(--ir-accent) !important; }
+html.ir-dark .main-left-navbar > ._ > li > a.active::before {
+  background: rgba(var(--ir-accent-rgb), 0.12);
+  box-shadow: inset 0 0 0 1px rgba(var(--ir-accent-rgb), 0.22);
+}
+html.ir-dark .main-left-navbar > ._ > li > a.active::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 28px;
+  bottom: 28px;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: var(--ir-accent);
+}
+/* Hover labels, like the tools' (intra hides its own). */
+html.ir-dark .main-left-navbar > ._ > li > a > .visible-overlay {
+  position: absolute;
+  top: 50%;
+  left: 76px;
+  transform: translateY(-50%);
+  display: none !important;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: var(--ir-surface-2);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+  color: #fff;
+  font-size: 13px;
+  line-height: 1;
+  white-space: nowrap;
+  pointer-events: none;
+  z-index: 50;
+}
+html.ir-dark .main-left-navbar > ._ > li > a:hover > .visible-overlay { display: block !important; }
+/* The pinned logo sits over the sidebar's top (which is now lifted to 1000). */
+html.ir-no-topbar #ir-logo { z-index: 1001 !important; }
+
