@@ -6,8 +6,8 @@
   "type": "module",
   "packageManager": "pnpm@12.8.1",
   "scripts": {
-    "dev": "IR_ENTRY=background vite build --mode development && vite build --watch --mode development",
-    "build": "tsc --noEmit && rm -rf dist && vite build && IR_ENTRY=background vite build",
+    "dev": "IR_ENTRY=background vite build --mode development && IR_ENTRY=page vite build --mode development && vite build --watch --mode development",
+    "build": "tsc --noEmit && rm -rf dist && vite build && IR_ENTRY=background vite build && IR_ENTRY=page vite build",
     "typecheck": "tsc --noEmit && tsc --noEmit -p server",
     "run:desktop": "web-ext run",
     "run:android": "web-ext run -t firefox-android",

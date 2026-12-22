@@ -7,7 +7,7 @@
 // on (team-size.ts).
 // The graph is one canvas (paper.js): we wrap intra's own draw_label (window.Graph) and add one more
 // text next to the name, which then moves and zooms with the rest. The card finds the project under the
-// pointer by the positions noted while drawing.
+// pointer by the positions noted while drawing. All of this runs in the page's own world (page.ts).
 
 import { projectInfo } from './holy-graph-info';
 import { askTeamSize, knownTeamSize } from './team-size';
@@ -61,11 +61,6 @@ interface Spot {
   label?: GraphText;
 }
 
-// Firefox: our script sees the page's objects through a filter (Xrays). wrappedJSObject is the page's
-// own window, exportFunction makes a function of ours callable from it.
-declare const exportFunction: (<F>(fn: F, target: object) => F) | undefined;
-declare const XPCNativeWrapper: { unwrap<T>(o: T): T } | undefined;
-
 /** How long the pointer stays on a project before we ask intra for its team's size. */
 const ASK_DELAY = 300;
 
@@ -84,20 +79,18 @@ let view: GraphView | undefined;
 export function addHolyGraphInfo() {
   const canvas = document.querySelector<HTMLCanvasElement>('canvas.graph-canvas');
   if (location.hostname !== 'projects.intra.42.fr' || !canvas) return;
-  const page = (window as unknown as { wrappedJSObject?: { Graph?: PageGraph } }).wrappedJSObject;
-  const graph = page?.Graph;
+  const graph = (window as unknown as { Graph?: PageGraph }).Graph;
   if (!graph) return;
-  labelProjects(page, graph);
+  labelProjects(graph);
   describeProjects(graph);
   showCards(canvas);
 }
 
 /** The text under each name, whenever intra draws the graph (first load, another cursus). */
-function labelProjects(page: object, graph: PageGraph) {
+function labelProjects(graph: PageGraph) {
   const draw = graph.project?.draw_label;
-  if (!draw || typeof exportFunction !== 'function' || typeof XPCNativeWrapper === 'undefined') return;
-  graph.project!.draw_label = exportFunction((arg: GraphProject) => {
-    const project = XPCNativeWrapper!.unwrap(arg);
+  if (!draw) return;
+  graph.project!.draw_label = (project) => {
     draw.call(graph.project, project);
     try {
       const spot = noteSpot(project, graph);
@@ -105,7 +98,7 @@ function labelProjects(page: object, graph: PageGraph) {
     } catch (e) {
       console.warn('Intra Reimagined: holy graph', e); // the graph itself is drawn either way
     }
-  }, page);
+  };
   // Drawn before we got here: have intra draw it again.
   if (graph.data?.projects) document.querySelector('#graph_cursus')?.dispatchEvent(new Event('change'));
 }
@@ -229,7 +222,6 @@ function describeProjects(graph: PageGraph) {
     const header = box.querySelector('.header');
     if (!header || box.querySelector('.ir-graph-info')) return;
     const slug = slugIn(box);
-    // A plain loop: the page's own array methods can't call a function of ours.
     for (const project of graph.data?.projects ?? []) {
       if (project.slug !== slug) continue;
       const block = infoBlock(project);

@@ -19,6 +19,16 @@
   "content_scripts": [
     {
       "matches": [
+        "https://projects.intra.42.fr/projects/graph*"
+      ],
+      "js": [
+        "page.js"
+      ],
+      "run_at": "document_start",
+      "world": "MAIN"
+    },
+    {
+      "matches": [
         "https://*.intra.42.fr/*"
       ],
       "exclude_matches": [

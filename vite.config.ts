@@ -66,21 +66,23 @@ function changelog(): Plugin {
   };
 }
 
-// Two self-contained IIFE scripts, built one at a time (lib mode can't make several IIFEs at
-// once): the content script (default) and the background script (IR_ENTRY=background).
-const entry = process.env.IR_ENTRY === 'background' ? 'background' : 'content';
+// Three self-contained IIFE scripts, built one at a time (lib mode can't make several IIFEs at
+// once): the content script (default), the background script (IR_ENTRY=background) and the one that
+// runs in the page's own world (IR_ENTRY=page).
+const NAMES = { content: 'IntraReimagined', background: 'IntraReimaginedBackground', page: 'IntraReimaginedPage' };
+const entry = (process.env.IR_ENTRY || 'content') as keyof typeof NAMES;
 
 export default defineConfig(({ mode }) => ({
   plugins: [manifest(), emojiData(), changelog()],
   build: {
     outDir: 'dist',
-    emptyOutDir: false, // the two builds share dist/; `pnpm build` clears it first
+    emptyOutDir: false, // the builds share dist/; `pnpm build` clears it first
     sourcemap: mode === 'development' ? 'inline' : false,
     minify: mode !== 'development',
     lib: {
       entry: `src/${entry}.ts`,
       formats: ['iife'],
-      name: entry === 'content' ? 'IntraReimagined' : 'IntraReimaginedBackground',
+      name: NAMES[entry],
       fileName: () => `${entry}.js`,
     },
   },

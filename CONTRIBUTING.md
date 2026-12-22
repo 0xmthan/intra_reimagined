@@ -23,7 +23,7 @@ pnpm dev            # builds to dist/ and rebuilds when you save
 pnpm run:desktop    # in a second terminal: opens Firefox with the extension loaded
 ```
 
-`pnpm dev` only watches the content script. If you change `src/background.ts`, start it again.
+`pnpm dev` only watches the content script. If you change `src/background.ts`, or `src/page.ts` and what it uses (the Holy Graph), start it again.
 
 > **Your local build uses the live server.** The address is in `.env`, so comments, statuses, banners and photos you post while testing are real, and other students can see them. Clean up after yourself.
 

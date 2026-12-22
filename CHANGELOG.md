@@ -2,9 +2,13 @@
 
 What changed in each version of Intra Reimagined.
 
-## 1.0.5 - 2026-12-..
+## 1.0.5 - 2026-12-22
 
 [All commits](https://github.com/0xmthan/intra_reimagined/compare/v1.0.4...v1.0.5)
+
+### Added
+
+- **Holy Graph details**: each project's XP and team size are written on the graph. Point at a project, or click it, for its language, a short summary and its XP with and without the bonus.
 
 ### Changed
 
@@ -27,6 +31,8 @@ What changed in each version of Intra Reimagined.
 - `GET /v1/users/:login/events` answers with every event at your campus for yourself, and someone else's subscribed events (`/v2/users/:login/events`) for others.
 - A page in one of our windows tells the window when it can be shown (`embedReady`, `src/clusters/clusters.ts`).
 - `src/styles.css` (2,587 lines) is split into 30 CSS files, one per feature, joined in order by `src/styles.ts`.
+- The Holy Graph's languages, summaries and known team sizes are a list in `src/projects/holy-graph-info.ts`. A team size that isn't in it is read from the project's page when you stop on the project, and kept in `localStorage` for a month (`src/projects/team-size.ts`).
+- New `page.js` (`src/page.ts`), which runs in the page's own world on `/projects/graph`: the Holy Graph's objects are out of the content script's reach in Chrome.
 
 ## 1.0.4 - 2026-12-21
 
