@@ -4,7 +4,7 @@
 import type { GraphProject } from './holy-graph-data';
 
 /** The outer circle's. */
-export const RADIUS = 1000;
+const RADIUS = 1000;
 /** From the middle of the group to each of its modules. */
 const PLANET = 75;
 
@@ -90,6 +90,9 @@ export function corePlaces(version: string) {
   });
 }
 
+/** Every version's projects. */
+const CORE = new Set(Object.keys(VERSIONS).flatMap((v) => corePlaces(v).flatMap((ring) => ring.slots.flat().map((p) => p.slug))));
+
 /**
  * The projects as they show on the graph: the common core in its circles, and the others where they
  * were. Copies; those of the other version of the common core are left out.
@@ -100,7 +103,7 @@ export function placeCore(all: GraphProject[], version: string, center: { x: num
   const projects: GraphProject[] = [];
   const circles: Circle[] = [];
   for (const { radius, slots } of corePlaces(version)) {
-    const states = slots.map((slot) => {
+    const states = slots.flatMap((slot) => {
       const here: GraphProject[] = [];
       for (const { slug, kind, x, y } of slot) {
         let project = bySlug.get(slug);
@@ -110,22 +113,20 @@ export function placeCore(all: GraphProject[], version: string, center: { x: num
         used.add(project);
         here.push({ ...project, kind, x: center.x + x, y: center.y + y, by: [] });
       }
+      if (!here.length) return []; // 42 has removed it since (ft_server): the circle can do without
       // Of those you do one of, once one is done the others aren't for you any more.
       const linked = slot[0].kind === 'inner_linked';
       if (linked && here.some((p) => p.state === 'done')) for (const p of here) if (p.state !== 'done') p.state = 'unavailable';
       projects.push(...here);
       const has = (state: string) => here.some((p) => p.state === state);
       if (linked) return ['done', 'in_progress', 'available', 'fail'].find(has) ?? 'unavailable';
-      if (here.length && here.every((p) => p.state === here[0].state)) return here[0].state;
+      if (here.every((p) => p.state === here[0].state)) return here[0].state;
       return has('done') || has('in_progress') ? 'in_progress' : 'unavailable';
     });
     if (!radius) continue;
-    const all = ['done', 'fail', 'available'].find((s) => states.every((state) => state === s));
+    const all = ['done', 'fail', 'available'].find((s) => states.length && states.every((state) => state === s));
     circles.push({ radius, state: all ?? (states.some((s) => s === 'done' || s === 'in_progress') ? 'in_progress' : 'unavailable') });
   }
-  for (const project of all) {
-    const inside = Math.hypot(project.x - center.x, project.y - center.y) <= RADIUS + 1;
-    if (!inside && !used.has(project)) projects.push({ ...project });
-  }
+  for (const project of all) if (!used.has(project) && !CORE.has(project.slug)) projects.push({ ...project });
   return { projects, circles };
 }
