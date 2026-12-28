@@ -4,11 +4,14 @@
 //    can't make it check sooner: runtime.requestUpdateCheck isn't in Firefox). Opening the new .xpi
 //    installs it over this one, so the card's button does that.
 // Checked at most every 30 minutes (the server caches the answer for 5); "Later" hides it for a day.
-import { PLANET } from './gate';
+// A version the server doesn't allow anymore (REQUIRED in server/web/releases.ts) gets a popup
+// instead, which only leaves updating or the original intra (mustUpdate).
+import { PLANET, ask } from './gate';
 import { setHTML } from './html';
+import { setOff } from './switches';
 
 const IR_API = (import.meta.env.VITE_IR_API as string | undefined)?.replace(/\/+$/, '');
-const CHECK_KEY = 'updateCheck'; // { at, latest }
+const CHECK_KEY = 'updateCheck'; // { at, latest, required }
 const SNOOZE_KEY = 'updateSnooze'; // { version, until }
 const CHECK_EVERY = 30 * 60_000;
 const SNOOZE_FOR = 24 * 3_600_000;
@@ -28,44 +31,73 @@ const num = (v: string) => v.split('.').map(Number).reduce((acc, n) => acc * 100
 /** Firefox copies carry Firefox's settings in their manifest; the Chrome zip doesn't. */
 const isFirefox = () => !!ext?.runtime.getManifest().browser_specific_settings;
 
-/** The newest version the server offers for this browser, or undefined. */
-async function fetchLatest(): Promise<string | undefined> {
-  if (isFirefox()) {
-    const res = await fetch(`${IR_API}/updates.json`, { credentials: 'omit' });
-    if (!res.ok) return undefined;
-    const j = (await res.json()) as { addons?: Record<string, { updates?: { version?: unknown }[] }> };
-    const versions = Object.values(j.addons ?? {})
-      .flatMap((a) => a.updates ?? [])
-      .map((u) => u.version)
-      .filter((v): v is string => typeof v === 'string' && /^\d+\.\d+\.\d+$/.test(v));
-    return versions.sort((a, b) => num(b) - num(a))[0];
-  }
-  const res = await fetch(`${IR_API}/chrome/latest.json`, { credentials: 'omit' });
-  const v = res.ok ? ((await res.json()) as { version?: unknown }).version : undefined;
-  return typeof v === 'string' && /^\d+\.\d+\.\d+$/.test(v) ? v : undefined;
+interface Versions {
+  latest?: string;
+  /** The oldest version still allowed. */
+  required?: string;
+}
+const version = (v: unknown) => (typeof v === 'string' && /^\d+\.\d+\.\d+$/.test(v) ? v : undefined);
+
+/** What the server says about versions for this browser. */
+async function fetchVersions(): Promise<Versions> {
+  const res = await fetch(`${IR_API}/versions.json`, { credentials: 'omit', signal: AbortSignal.timeout(8000) });
+  if (!res.ok) return {};
+  const j = ((await res.json()) as Record<string, { latest?: unknown; required?: unknown } | undefined>)[isFirefox() ? 'firefox' : 'chrome'];
+  return { latest: version(j?.latest), required: version(j?.required) };
 }
 
-/** The installed version and, if the server has a newer build for this browser, its version. */
-export async function updateInfo(): Promise<{ current: string; latest?: string } | undefined> {
+/** The installed version, a newer one if the server has it for this browser, and whether this one is too old to use. The server not answering never makes it too old. */
+export async function updateInfo(): Promise<{ current: string; latest?: string; tooOld?: boolean } | undefined> {
   const manifest = ext?.runtime.getManifest();
   if (!ext || !IR_API || !manifest) return undefined;
   const current = manifest.version;
-  let latest: string | undefined;
+  let found: Versions;
   try {
-    const cached = (await ext.storage.local.get(CHECK_KEY))[CHECK_KEY] as { at: number; latest?: string } | undefined;
-    if (cached && Date.now() - cached.at < CHECK_EVERY) latest = cached.latest;
+    const cached = (await ext.storage.local.get(CHECK_KEY))[CHECK_KEY] as ({ at: number } & Versions) | undefined;
+    if (cached && Date.now() - cached.at < CHECK_EVERY) found = cached;
     else {
-      latest = await fetchLatest();
-      await ext.storage.local.set({ [CHECK_KEY]: { at: Date.now(), latest } });
+      found = await fetchVersions();
+      await ext.storage.local.set({ [CHECK_KEY]: { at: Date.now(), ...found } });
     }
   } catch {
     return { current };
   }
-  return { current, latest: latest && num(latest) > num(current) ? latest : undefined };
+  const newer = (v?: string) => (v && num(v) > num(current) ? v : undefined);
+  return { current, latest: newer(found.latest), tooOld: !!newer(found.required) };
 }
 
 /** Firefox: the newest .xpi (opening it installs it over this one). Chrome: our GitHub page for now (/install leads there), at its update steps. */
 export const installUrl = () => (isFirefox() ? `${IR_API}/firefox/latest.xpi` : `${IR_API}/install#update`);
+
+/** Is this version too old to use? Then the popup about it stays until they update or go back to the original intra. */
+export async function mustUpdate(): Promise<boolean> {
+  const info = await updateInfo();
+  if (!info?.tooOld) return false;
+  void askToUpdate(info.current, info.latest);
+  return true;
+}
+
+async function askToUpdate(current: string, latest = '') {
+  const secondary = 'Use the original intra';
+  const update = await ask({
+    title: 'Please update Intra Reimagined',
+    body: `Your version (${current}) is too old to keep working. Update to ${latest} to keep using it. You stay logged in, with your settings.`,
+    primary: 'Update',
+    secondary,
+    mustAnswer: true,
+  });
+  if (!update) return void setOff(true);
+  window.open(installUrl(), '_blank', 'noopener');
+  const reload = await ask({
+    title: 'Almost done',
+    body: isFirefox() ? "Click Add when Firefox asks to install it, then reload this page." : 'Follow the update steps on the page that just opened, then reload this page.',
+    primary: 'Reload',
+    secondary,
+    mustAnswer: true,
+  });
+  if (reload) location.reload();
+  else void setOff(true);
+}
 
 /** Corner card on intra pages when a newer version is out (unless snoozed for it). */
 export async function notifyUpdate() {

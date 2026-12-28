@@ -23,7 +23,7 @@ import { eventOfPath, initEventHash } from './profile/cards/logtime-events';
 import { initFamiliesHash } from './profile/windows/families';
 import { renderFamilyTree } from './profile/cards/family';
 import { layoutUserPage } from './profile/user-page';
-import { notifyUpdate } from './core/update';
+import { mustUpdate, notifyUpdate } from './core/update';
 import { showWhatsNew } from './news/whats-new';
 import { initSearchShortcut, setSidebarTools } from './nav/topbar';
 import { tidySidebar } from './nav/sidebar-links';
@@ -76,7 +76,7 @@ async function main() {
     if (window !== window.top) runPaceBridge();
     else {
       consumeAuthRedirect(); // logged in with V3 still on: intra sends the way back here
-      if (!(await checkOff()) && (await acceptFirst())) void setUpClassic();
+      if (!(await checkOff()) && !(await mustUpdate()) && (await acceptFirst())) void setUpClassic();
     }
     return;
   }
@@ -130,6 +130,7 @@ async function main() {
     clearTimeout(failsafe);
     if (!leaving) requestAnimationFrame(reveal); // after the layout above has been applied
   }
+  if (await mustUpdate()) return;
   notifyUpdate();
   // One popup at a time: our terms if they changed, what's new, then important announcements.
   if (leaving || !(await askTerms())) return;
@@ -224,7 +225,7 @@ async function loggedIn(): Promise<boolean> {
     if (!(await acceptFirst())) return false;
     return setLoginHint(true), true;
   }
-  if (onSignIn()) return false;
+  if (onSignIn() || (await mustUpdate())) return false;
   void setUpLogin();
   return false;
 }

@@ -4,7 +4,8 @@
 //   /install       → the browser's store page (STORE), or our GitHub page until there is one
 //   /firefox/latest.xpi  → the newest .xpi (opening it installs it: the extension's update card)
 //   /chrome/latest.zip, /chrome/intra-reimagined-<v>-chrome.zip
-//   /chrome/latest.json  → { version }: Chrome copies check it to tell the user about updates
+//   /versions.json → { firefox, chrome }, each { latest, required }: what the extension checks for updates
+//   /chrome/latest.json  → { version }: the same for Chrome copies up to 1.0.5
 import { createReadStream } from 'node:fs';
 import { readFile, readdir, stat } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -16,6 +17,12 @@ const CHROME_ZIP = /^intra-reimagined-(\d+\.\d+\.\d+)-chrome\.zip$/;
 export const REPO = 'https://github.com/0xmthan/intra_reimagined';
 /** Where /install leads, once the extension is in the stores. Empty: to GitHub, whose README says how to install it. */
 const STORE = { firefox: '', chrome: '' };
+/**
+ * The oldest version that may still be used: older ones get a popup that only leaves updating or the
+ * original intra (src/core/update.ts). Raise it when an old version would break or is unsafe, and
+ * only once people can get the newer one. A browser without a build that new here is left alone.
+ */
+const REQUIRED = '0.0.0';
 const num = (v: string) => v.split('.').map(Number).reduce((acc, n) => acc * 1000 + n, 0);
 
 async function sendFile(res: ServerResponse, file: string, type: string, cache: string) {
@@ -73,7 +80,14 @@ async function latestChrome(): Promise<{ file: string; version: string } | undef
 // Firefox and its forks (Zen, Floorp, LibreWolf, Firefox for Android) say "Firefox/" in their UA.
 const isFirefox = (req: IncomingMessage) => /\bFirefox\//.test(String(req.headers['user-agent'] ?? ''));
 
-/** Handles /install, /updates.json, /xpi/<file> and /chrome/<file>; returns false for any other path. */
+/** The newest version for each browser and the oldest one still allowed (null: none, or nothing new enough to update to). */
+async function versions() {
+  const [firefox, chrome] = await Promise.all([latestFirefox(), latestChrome()]);
+  const of = (latest?: string) => ({ latest: latest ?? null, required: latest && num(REQUIRED) > 0 && num(latest) >= num(REQUIRED) ? REQUIRED : null });
+  return { firefox: of(firefox?.version), chrome: of(chrome?.version) };
+}
+
+/** Handles /install, /versions.json, /updates.json, /xpi/<file> and /chrome/<file>; returns false for any other path. */
 export function serveRelease(pathname: string, req: IncomingMessage, res: ServerResponse): boolean {
   if (pathname === '/install') {
     redirect(res, (isFirefox(req) ? STORE.firefox : STORE.chrome) || REPO);
@@ -81,6 +95,14 @@ export function serveRelease(pathname: string, req: IncomingMessage, res: Server
   }
   if (pathname === '/firefox/latest.xpi') {
     void sendLatest(res);
+    return true;
+  }
+  if (pathname === '/versions.json') {
+    void versions().then((v) => {
+      // Public, and read by the extension from intra pages: any origin may ask.
+      res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'public, max-age=300', 'Access-Control-Allow-Origin': '*' });
+      res.end(JSON.stringify(v));
+    });
     return true;
   }
   if (pathname === '/chrome/latest.json') {
