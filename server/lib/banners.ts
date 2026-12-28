@@ -216,6 +216,8 @@ export async function serveBanner(
   res: ServerResponse,
   load: (hash: string) => Promise<{ type: ImageType; data: Buffer } | undefined>,
   dir = 'banners',
+  /** How long browsers and Cloudflare may keep a copy (the name is the content's hash, so it never changes; but it can be deleted). */
+  maxAge = 31_536_000,
 ): Promise<boolean> {
   const m = pathname.startsWith(`/${dir}/`) ? pathname.slice(dir.length + 1).match(/^\/([a-f0-9]{64})\.(png|jpg|gif|webp)$/) : null;
   if (!m) return false;
@@ -228,7 +230,7 @@ export async function serveBanner(
   res.writeHead(200, {
     'Content-Type': MIME[found.type],
     'Content-Length': String(found.data.length),
-    'Cache-Control': 'public, max-age=31536000, immutable', // the name is the content's hash
+    'Cache-Control': `public, max-age=${maxAge}, immutable`,
     'X-Content-Type-Options': 'nosniff',
     'Content-Security-Policy': "default-src 'none'; sandbox",
     'Content-Disposition': 'inline',

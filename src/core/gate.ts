@@ -6,6 +6,8 @@
 import { setHTML } from './html';
 import { MASCOT } from './mascot';
 
+const IR_API = (import.meta.env.VITE_IR_API as string | undefined)?.replace(/\/+$/, '');
+
 interface StorageArea {
   get(keys: string[]): Promise<Record<string, unknown>>;
   set(items: Record<string, unknown>): Promise<void>;
@@ -53,6 +55,7 @@ interface Step {
 
 interface Prompt {
   title: string;
+  /** `{terms}` and `{privacy}` become links; line breaks are kept. */
   body: string;
   /** The main button; steps have their own instead. */
   primary?: string;
@@ -61,6 +64,8 @@ interface Prompt {
   steps?: Step[];
   /** Small print under the buttons. */
   note?: string;
+  /** Escape doesn't count as the secondary button. */
+  mustAnswer?: boolean;
 }
 
 const CSS = `
@@ -103,6 +108,9 @@ b { display: block; font-size: 16px; font-weight: 600; line-height: 28px; }
 .now .mark { background: #00babc; color: #04282a; }
 .done .mark { background: none; color: #00babc; }
 .mark svg { width: 22px; height: 22px; }
+#d { white-space: pre-line; }
+#d a { color: var(--text); text-underline-offset: 2px; }
+#d a:focus-visible { outline: 2px solid #00babc; outline-offset: 2px; }
 .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 30px; }
 button {
   font: inherit; font-weight: 600; cursor: pointer; text-align: center; text-decoration: none;
@@ -145,6 +153,9 @@ export const LOGIN = 'Log in with 42';
 const LOGO_42 = '<svg class="logo" viewBox="0 0 137.6 96.6" fill="currentColor" role="img" aria-label="42"><g transform="translate(-229.2 -372.7)"><path d="M229.2 443.9h50.7v25.4h25.3v-45.9h-50.6l50.6-50.7h-25.3l-50.7 50.7zM316.1 398.1l25.3-25.4h-25.3z"/><path d="m341.4 398.1-25.3 25.3v25.3h25.3v-25.3l25.4-25.3v-25.4h-25.4zM366.8 423.4l-25.4 25.3h25.4z"/></g></svg>';
 const labelHTML = (label: string) => (label === LOGIN ? `Log in with ${LOGO_42}` : esc(label));
 
+const legalLink = (path: string, label: string) => `<a href="${esc(`${IR_API}/${path}`)}" target="_blank" rel="noopener">${label}</a>`;
+const bodyHTML = (text: string) => esc(text).replace('{terms}', legalLink('terms', 'Terms')).replace('{privacy}', legalLink('privacy', 'Privacy Policy'));
+
 const stepHTML = (s: Step, i: number, now: boolean) =>
   `<li class="${s.done ? 'done' : now ? 'now' : ''}"${now ? ' aria-current="step"' : ''}><span class="mark">${s.done ? DONE : i + 1}</span><div><b>${esc(s.title)}</b><p>${esc(s.text)}</p>${s.done ? '' : `<button class="${now ? 'primary' : 'secondary'}" data-step="${i}">${labelHTML(s.button)}</button>`}</div></li>`;
 
@@ -177,7 +188,7 @@ export function ask(p: Prompt): Promise<boolean> {
           <div class="art">${MASCOT}</div>
           <div class="main">
           <h2 id="t">${esc(p.title)}</h2>
-          <p id="d">${esc(p.body)}</p>
+          <p id="d">${bodyHTML(p.body)}</p>
           ${p.steps ? `<ol>${p.steps.map((s, i, all) => stepHTML(s, i, all.findIndex((x) => !x.done) === i)).join('')}</ol>` : ''}
           <div class="actions${p.steps ? ' apart' : ''}">
             ${p.primary ? `<button class="primary" data-v="1">${labelHTML(p.primary)}</button>` : ''}
@@ -195,7 +206,7 @@ export function ask(p: Prompt): Promise<boolean> {
       resolve(v);
     };
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') done(false);
+      if (e.key === 'Escape' && !p.mustAnswer) done(false);
     };
     root.addEventListener('click', (e) => {
       const { v, step } = (e.target as Element).closest<HTMLElement>('button')?.dataset ?? {};

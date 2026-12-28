@@ -56,7 +56,11 @@
 //     GET /comment-images/<hash>.<ext>  →  student comments under project pages (comments.ts)
 //   GET /v1/announcements, GET /v1/admin, POST /v1/admin/(images|announcements), DELETE /v1/admin/announcements/:id,
 //     GET /announcement-images/<hash>.<ext>  →  our own announcements and the admin panel (announcements.ts)
-//   GET /install, /updates.json, /xpi/<file>, /chrome/<file>  →  extension installs and updates (releases.ts)
+//   GET any other page                →  our GitHub page
+//   GET /install                      →  the browser's store page, or GitHub until there is one (releases.ts)
+//   GET /updates.json, /xpi/<file>, /chrome/<file>  →  extension installs and updates (releases.ts)
+//   GET, PUT /v1/me/terms              →  whether you agreed to the current terms, and agreeing (terms.ts)
+//   GET /privacy, /terms              →  the legal pages (legal.ts)
 //   GET /friends                      →  your friends list on the web, for phones (friends-page.ts)
 //
 // Piscines never change: memory → Postgres (DATABASE_URL, optional) → 42 API, saved on the way back.
@@ -125,6 +129,11 @@ const auth = new Auth(FT_UID, FT_SECRET, AUTH_SECRET, PUBLIC_URL, extensions);
 const db = process.env.DATABASE_URL ? new Db(process.env.DATABASE_URL) : undefined;
 if (db) await db.init();
 else console.warn('No DATABASE_URL: data is only cached in memory.');
+if (db) {
+  const sweep = () => db.dropForgottenCommentImages().catch((e) => console.error('comment images not cleaned up', e));
+  void sweep();
+  setInterval(sweep, 86_400_000).unref();
+}
 const evals = new EvalService(api, db);
 const campusShops = new CampusShops(api, db);
 campusShops.start();

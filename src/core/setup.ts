@@ -1,6 +1,6 @@
 // The one popup for whoever isn't all set, over the intra page they're on: use the classic profile,
 // then log in with 42. Each page shows where they are, so it carries on after V3 is switched off.
-// "Not now" holds until the browser restarts (gate.ts); a corner button brings it back.
+// Accepting the terms comes after the login (terms.ts). "Not now" holds until the browser restarts (gate.ts); a corner button brings it back.
 import { connect, getToken, wasLoggedIn } from './auth';
 import { LOGIN, ask, dismiss, dismissed, loginPill, setupPill } from './gate';
 import { justVisitingV3, leaveV3, openClassic } from './leave-v3';

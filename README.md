@@ -15,13 +15,13 @@
 <p align="center">
   <a href="https://github.com/0xmthan/intra_reimagined/actions/workflows/ci.yml"><img src="https://github.com/0xmthan/intra_reimagined/actions/workflows/ci.yml/badge.svg?branch=master" alt="CI status" /></a>
   <a href="CHANGELOG.md"><img src="https://img.shields.io/github/package-json/v/0xmthan/intra_reimagined?label=version&amp;color=00babc" alt="Version" /></a>
-  <a href="https://intra.mthan.dev/install"><img src="https://img.shields.io/badge/Chrome-install-00babc?logo=googlechrome&amp;logoColor=white" alt="Install for Chrome" /></a>
-  <a href="https://intra.mthan.dev/install"><img src="https://img.shields.io/badge/Firefox-install-00babc?logo=firefoxbrowser&amp;logoColor=white" alt="Install for Firefox" /></a>
+  <a href="#chrome"><img src="https://img.shields.io/badge/Chrome-install-00babc?logo=googlechrome&amp;logoColor=white" alt="Install for Chrome" /></a>
+  <a href="#firefox"><img src="https://img.shields.io/badge/Firefox-install-00babc?logo=firefoxbrowser&amp;logoColor=white" alt="Install for Firefox" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/github/license/0xmthan/intra_reimagined?color=00babc" alt="MIT license" /></a>
 </p>
 
 <p align="center">
-  <a href="https://intra.mthan.dev/install">Install</a>
+  <a href="#install">Install</a>
   &nbsp;·&nbsp;
   <a href="CHANGELOG.md">What's new</a>
   &nbsp;·&nbsp;
@@ -82,12 +82,31 @@ Miss the original intra? Turn the extension off in its settings, and back on wit
 
 ## Install
 
-Open **[intra.mthan.dev/install](https://intra.mthan.dev/install)** in the browser you want to use it in, then log in with 42 on the intra.
+### Firefox
 
-| Browser | How it installs | Updates |
-| --- | --- | --- |
-| **Firefox**, Zen, Floorp, LibreWolf | One click | By itself |
-| **Chrome**, Brave, Edge, Arc, Vivaldi | Download a zip and load it; the page shows you how | By hand; the extension tells you when there's a new version |
+Also for Zen, Floorp, LibreWolf and Firefox for Android.
+
+1. **[Install for Firefox](https://intra.mthan.dev/firefox/latest.xpi)**: open this link in Firefox, allow the installation, then click **Add**.
+2. Open the [intra](https://profile.intra.42.fr) and log in with 42.
+
+### Chrome
+
+Also for Brave, Edge, Arc, Vivaldi and other Chromium browsers.
+
+1. **[Download for Chrome](https://intra.mthan.dev/chrome/latest.zip)** and unzip it into a folder you'll keep. The browser loads it from there, so don't delete it.
+2. Open `chrome://extensions` and turn on **Developer mode** (top right).
+3. Click **Load unpacked** and choose the unzipped folder.
+4. Open the [intra](https://profile.intra.42.fr) and log in with 42.
+
+### Update
+
+**Firefox** updates it by itself, about once a day. To get a new version right away, click **Update** on the "Update available" card.
+
+**Chrome** doesn't, so the extension shows that card when there's a new version. Then:
+
+1. [Download it](https://intra.mthan.dev/chrome/latest.zip) and unzip it.
+2. Delete the files in your **old folder** and move the new ones in. Keeping the same folder keeps you logged in, with your settings.
+3. In `chrome://extensions`, click **↻** on Intra Reimagined, then reload your intra tabs.
 
 It works on the classic intra (`profile.intra.42.fr`), not on the new profile v3.
 
@@ -97,6 +116,8 @@ It works on the classic intra (`profile.intra.42.fr`), not on the new profile v3
 - Our server keeps what you add, like your friends list, comments, status, photo, banner, theme and settings. Some 42 data is cached to keep things fast.
 - Only you can see your friends list, and adding someone doesn't notify them.
 - All the code is in this repo, including the server.
+
+The [Privacy Policy](https://intra.mthan.dev/privacy) has the details, and the [Terms of Service](https://intra.mthan.dev/terms) the rules.
 
 ## Development
 

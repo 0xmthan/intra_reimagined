@@ -74,7 +74,8 @@ export function signedInWith(auth: Auth, db: Db | undefined) {
   const seen = new TtlCache<true>(10_000);
   return (req: IncomingMessage): string | undefined => {
     const me = auth.verify(req);
-    if (me && db && !seen.get(me)) {
+    // Asking about the terms isn't using the extension yet: nothing is kept until they're accepted.
+    if (me && db && !req.url?.startsWith('/v1/me/terms') && !seen.get(me)) {
       seen.set(me, true, DAY / 24);
       db.touchIrUser(me).catch((e) => console.error(e));
     }

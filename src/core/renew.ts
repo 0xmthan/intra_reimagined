@@ -35,6 +35,8 @@ async function renew(every: number): Promise<boolean> {
   const got = new URLSearchParams(back?.split('#')[1]);
   const token = got.get('ir-auth');
   if (!token || got.get('ir-state') !== state || token.match(TOKEN)?.[1] !== who) return false;
+  const now = await ext.storage.local.get(['apiToken', 'loginEnded']);
+  if (!now.apiToken && !now.loginEnded) return false; // logged out meanwhile
   await ext.storage.local.set({ apiToken: token });
   await ext.storage.local.remove('loginEnded');
   return true;

@@ -64,7 +64,7 @@ export async function updateInfo(): Promise<{ current: string; latest?: string }
   return { current, latest: latest && num(latest) > num(current) ? latest : undefined };
 }
 
-/** Firefox: the newest .xpi (opening it installs it over this one). Chrome: the install page, at its update steps. */
+/** Firefox: the newest .xpi (opening it installs it over this one). Chrome: our GitHub page for now (/install leads there), at its update steps. */
 export const installUrl = () => (isFirefox() ? `${IR_API}/firefox/latest.xpi` : `${IR_API}/install#update`);
 
 /** Corner card on intra pages when a newer version is out (unless snoozed for it). */

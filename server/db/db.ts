@@ -233,6 +233,18 @@ export class Db {
       on conflict (login) do update set last_seen = now()`;
   }
 
+  /** The version of the terms they last agreed to. */
+  async getTermsVersion(login: string): Promise<string | null> {
+    const [row] = await this.#sql<{ version: string | null }[]>`select terms_version as version from ir_users where login = ${login}`;
+    return row?.version ?? null;
+  }
+
+  async agreeToTerms(login: string, version: string) {
+    await this.#sql`
+      insert into ir_users (login, terms_version, terms_at) values (${login}, ${version}, now())
+      on conflict (login) do update set terms_version = excluded.terms_version, terms_at = excluded.terms_at, last_seen = now()`;
+  }
+
   /** undefined if they never signed in to the extension. */
   async getIrUser(login: string): Promise<IrUser | undefined> {
     const [row] = await this.#sql<IrUser[]>`
@@ -462,13 +474,38 @@ export class Db {
   }
 
   async editComment(id: number, body: string) {
+    const before = await this.#imagesIn(id);
     await this.#sql`update project_comments set body = ${body}, edited_at = now() where id = ${id} and deleted_at is null`;
+    await this.#dropUnusedImages(before);
   }
 
-  /** Kept as a "deleted" placeholder (its replies stay under it); the text is gone for good. */
+  /** Kept as a "deleted" placeholder (its replies stay under it); the text and its images are gone for good. */
   async deleteComment(id: number) {
+    const before = await this.#imagesIn(id);
     await this.#sql`update project_comments set body = '', deleted_at = now() where id = ${id}`;
     await this.#sql`delete from comment_votes where comment_id = ${id}`;
+    await this.#dropUnusedImages(before);
+  }
+
+  /** The hashes of our images in a comment. */
+  async #imagesIn(id: number): Promise<string[]> {
+    const [row] = await this.#sql<{ body: string }[]>`select body from project_comments where id = ${id}`;
+    return [...(row?.body ?? '').matchAll(/\/comment-images\/([a-f0-9]{64})/g)].map((m) => m[1]);
+  }
+
+  /** Deletes those of `hashes` that no comment shows anymore. */
+  async #dropUnusedImages(hashes: string[]) {
+    if (!hashes.length) return;
+    await this.#sql`
+      delete from comment_images i where i.hash = any(${hashes})
+        and not exists (select 1 from project_comments c where c.deleted_at is null and strpos(c.body, i.hash) > 0)`;
+  }
+
+  /** Deletes images no comment shows: uploaded but never posted. A day's grace for comments still being written. */
+  async dropForgottenCommentImages() {
+    await this.#sql`
+      delete from comment_images i where i.created_at < now() - interval '1 day'
+        and not exists (select 1 from project_comments c where c.deleted_at is null and strpos(c.body, i.hash) > 0)`;
   }
 
   async voteComment(id: number, login: string, on: boolean) {
@@ -477,7 +514,7 @@ export class Db {
   }
 
   async saveCommentImage(hash: string, login: string, type: string, data: Buffer) {
-    await this.#sql`insert into comment_images (hash, login, type, data) values (${hash}, ${login}, ${type}, ${data}) on conflict (hash) do nothing`;
+    await this.#sql`insert into comment_images (hash, login, type, data) values (${hash}, ${login}, ${type}, ${data}) on conflict (hash) do update set created_at = now()`;
   }
 
   async getCommentImage(hash: string): Promise<{ type: string; data: Buffer } | undefined> {

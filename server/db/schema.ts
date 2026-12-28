@@ -180,6 +180,9 @@ export async function createSchema(sql: postgres.Sql) {
   await sql`alter table ir_users add column if not exists announcement_popups boolean not null default true`;
   // Whether they see every profile in their own theme, whatever its owner shares.
   await sql`alter table ir_users add column if not exists own_theme_only boolean not null default false`;
+  // The version of the Terms and Privacy Policy they last agreed to (its date), and when.
+  await sql`alter table ir_users add column if not exists terms_version text`;
+  await sql`alter table ir_users add column if not exists terms_at timestamptz`;
   // Every patronage on 42 (family.ts keeps it in sync and in memory).
   await sql`
     create table if not exists patronages (

@@ -165,6 +165,7 @@ export class CommentService {
         return row && row.type in MIME ? { type: row.type as ImageType, data: row.data } : undefined;
       },
       IMAGE_DIR,
+      86_400, // a day: a deleted comment's images shouldn't live on in caches
     );
   }
 

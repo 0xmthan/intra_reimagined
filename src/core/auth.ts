@@ -30,17 +30,25 @@ export function getToken(): Promise<string | undefined> {
 
 /**
  * The server rejected our token (expired): forget it, but remember whose it was, so the background
- * can renew it (renew.ts). Not for logging out on purpose: that has to forget `loginEnded` too.
+ * can renew it (renew.ts). Logging out on purpose is `logOut`.
  */
 export async function dropToken() {
   const old = await token;
+  if (!old) return; // another request already did
   const stored = await getStored();
   if (stored && stored !== old) return void (token = Promise.resolve(stored)); // renewed meanwhile
   token = Promise.resolve(undefined);
   setLoginHint(false);
-  if (!old) return;
+  if (!stored) return; // logged out in another tab
   await storage?.remove(TOKEN_KEY).catch(() => {});
   await storage?.set({ [ENDED_KEY]: old.split('.')[0] }).catch(() => {});
+}
+
+/** Logs out on purpose: nothing is left to renew, so only the popup's button logs in again. */
+export async function logOut() {
+  token = Promise.resolve(undefined);
+  setLoginHint(false);
+  await Promise.all([TOKEN_KEY, ENDED_KEY].map((key) => storage?.remove(key).catch(() => {})));
 }
 
 // Extension storage is async, so on its own the page would show intra's old design for a moment
@@ -67,6 +75,9 @@ export function setLoginHint(on: boolean) {
 
 /** Logged in before, until the login ran out: no need for the whole setup again. */
 export const wasLoggedIn = (): Promise<boolean> => (storage ? storage.get(ENDED_KEY).then((r) => !!r[ENDED_KEY], () => false) : Promise.resolve(false));
+
+/** 42's own sign-in and OAuth pages: that's where "Log in" leads, so never cover them. */
+export const onSignIn = () => /^(api|auth|signin)\.intra\.42\.fr$/.test(location.hostname);
 
 /** Leave this page for 42's login, coming back here afterwards. */
 export async function connect() {

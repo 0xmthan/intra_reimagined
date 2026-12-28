@@ -47,7 +47,8 @@ import { initSideMenu } from './nav/side-menu';
 import { initNews, popupImportantNews } from './news/news';
 import { addAdminButton } from './news/admin';
 import { initFriends } from './pages/friends';
-import { NEEDS_LOGIN, consumeAuthRedirect, getToken, loginHint, setLoginHint } from './core/auth';
+import { acceptFirst, askTerms } from './core/terms';
+import { NEEDS_LOGIN, consumeAuthRedirect, getToken, loginHint, onSignIn, setLoginHint } from './core/auth';
 import { turnOnPill } from './core/gate';
 import { finishLeavingV3 } from './core/leave-v3';
 import { setUpClassic, setUpLogin } from './core/setup';
@@ -75,7 +76,7 @@ async function main() {
     if (window !== window.top) runPaceBridge();
     else {
       consumeAuthRedirect(); // logged in with V3 still on: intra sends the way back here
-      if (!(await checkOff())) void setUpClassic();
+      if (!(await checkOff()) && (await acceptFirst())) void setUpClassic();
     }
     return;
   }
@@ -83,7 +84,7 @@ async function main() {
   const off = checkOff();
   if (off && (await off)) {
     // Not on 42's own sign-in pages, like the login button (loggedIn).
-    if (window === window.top && !/^(api|auth|signin)\.intra\.42\.fr$/.test(location.hostname)) turnOnPill(() => void setOff(false));
+    if (window === window.top && !onSignIn()) turnOnPill(() => void setOff(false));
     return;
   }
   if (window !== window.top || document.getElementById(STYLE_ID)) return;
@@ -130,8 +131,9 @@ async function main() {
     if (!leaving) requestAnimationFrame(reveal); // after the layout above has been applied
   }
   notifyUpdate();
-  // One popup at a time: what's new first, then important announcements.
-  if (!leaving) void showWhatsNew().then(() => (NEEDS_LOGIN && location.origin === V2_ORIGIN ? popupImportantNews() : undefined));
+  // One popup at a time: our terms if they changed, what's new, then important announcements.
+  if (leaving || !(await askTerms())) return;
+  void showWhatsNew().then(() => (NEEDS_LOGIN && location.origin === V2_ORIGIN ? popupImportantNews() : undefined));
 }
 
 /** Shows the page, hidden until our layout is in place. */
@@ -215,12 +217,14 @@ function sendOwnProfileLinksHome() {
   for (const type of ['mousedown', 'click', 'auxclick', 'keydown'] as const) document.addEventListener(type, retarget, true);
 }
 
-/** Logged in with 42; if not, a popup helps with that (setup.ts) and intra stays as it is. */
+/** Logged in with 42 and our terms accepted; without a login, a popup helps with that (setup.ts) and intra stays as it is. */
 async function loggedIn(): Promise<boolean> {
   if (!NEEDS_LOGIN) return true;
-  if (await getToken()) return setLoginHint(true), true;
-  // 42's own sign-in and OAuth pages: that's where "Log in" leads, so never cover them.
-  if (/^(api|auth|signin)\.intra\.42\.fr$/.test(location.hostname)) return false;
+  if (await getToken()) {
+    if (!(await acceptFirst())) return false;
+    return setLoginHint(true), true;
+  }
+  if (onSignIn()) return false;
   void setUpLogin();
   return false;
 }

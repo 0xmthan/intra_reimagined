@@ -20,7 +20,7 @@ export const MASCOT = `<svg class="mascot" viewBox="0 0 300 420" preserveAspectR
     <path d="M78 92q2 12 14 14q-12 2-14 14q-2-12-14-14q12-2 14-14Z" opacity=".9"/>
     <path d="M214 318q1.5 9 10.5 10.5q-9 1.5-10.5 10.5q-1.5-9-10.5-10.5q9-1.5 10.5-10.5Z" opacity=".8"/>
   </g>
-  <g class="float">
+  <g transform="translate(150 210) scale(.88) translate(-150 -210)"><g class="float">
     <circle cx="236" cy="128" r="13" fill="#d5dae4"/><circle cx="232" cy="125" r="3" fill="#aab2c2"/><circle cx="240" cy="132" r="2" fill="#aab2c2"/>
     <g transform="rotate(-16 150 210)" fill="none" stroke="#fff" stroke-width="11" stroke-linecap="round">
       <path d="M36 214A114 28 0 0 1 264 214"/>
@@ -33,5 +33,5 @@ export const MASCOT = `<svg class="mascot" viewBox="0 0 300 420" preserveAspectR
       <g fill="#ffc4b8" opacity=".6"><ellipse cx="114" cy="201" rx="7" ry="4.5"/><ellipse cx="184" cy="201" rx="7" ry="4.5"/></g>
       <path d="M140 199q9 9 18 0" fill="none" stroke="#2b1512" stroke-width="4" stroke-linecap="round"/>
     </g>
-  </g>
+  </g></g>
 </svg>`;

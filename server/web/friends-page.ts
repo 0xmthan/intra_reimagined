@@ -8,6 +8,7 @@
 //   GET /friends             the page
 //   GET /friends/app.css, /friends/app.js
 import type { ServerResponse } from 'node:http';
+import { TERMS_VERSION } from './legal.ts';
 
 const CSP = [
   "default-src 'none'",
@@ -46,6 +47,7 @@ const HTML = `<!doctype html>
     <h1>Your friends, anywhere</h1>
     <p>Log in with 42 to see your Intra Reimagined friends list: who's on campus, their seat, level and logtime.</p>
     <button id="login" class="primary">Log in with 42</button>
+    <p>By logging in, you agree to the <a href="/terms">Terms</a> and the <a href="/privacy">Privacy Policy</a>.</p>
     <p class="error" id="login-error" hidden></p>
   </section>
   <section id="list" hidden>
@@ -179,11 +181,12 @@ const JS = `'use strict';
 
   // ---------- coming back from 42 ----------
   const frag = new URLSearchParams(location.hash.slice(1));
+  let justLoggedIn = false;
   if (frag.has('ir-state')) {
     const nonce = store.get('ir-nonce', sessionStorage);
     store.del('ir-nonce', sessionStorage);
     const tok = frag.get('ir-auth');
-    if (tok && nonce && frag.get('ir-state') === nonce) store.set(KEY, tok);
+    if (tok && nonce && frag.get('ir-state') === nonce) { store.set(KEY, tok); justLoggedIn = true; }
     else if (frag.get('ir-auth-error')) setTimeout(() => showError('login-error', 'Login was cancelled or failed. Try again.'));
     history.replaceState(null, '', location.pathname);
   }
@@ -227,6 +230,13 @@ const JS = `'use strict';
     }
     return res.json();
   }
+
+  // Logging in here agrees to the terms, as the page says.
+  if (justLoggedIn) fetch('/v1/me/terms', {
+    method: 'PUT',
+    headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ version: '${TERMS_VERSION}' }),
+  }).catch(() => {});
 
   // ---------- adding and removing ----------
   function setEditing(on) {

@@ -6,9 +6,9 @@
 //   pnpm release … --no-publish                sign and write updates.json to release/, but don't
 //                                              copy anything to the server (CI publishes it from digi)
 //
-// Users install https://intra.mthan.dev/install once; after that Firefox updates them from
+// Users install it once, from the links in the README; after that Firefox updates them from
 // https://intra.mthan.dev/updates.json (manifest update_url), checked hourly by background.ts.
-// Chromium browsers get a page there instead, with this version's Chrome zip to load unpacked
+// Chromium browsers get this version's Chrome zip instead (/chrome/latest.zip), to load unpacked
 // (no auto-updates: Chrome only allows those from its Web Store).
 //
 // .env.release (gitignored):
