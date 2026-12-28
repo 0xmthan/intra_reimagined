@@ -1,11 +1,10 @@
-// First-contact popups, shown before the extension changes anything on the page:
-//  - on profile-v3: "Intra Reimagined only works on profile.intra.42.fr" → Continue / Switch
-//  - on v2 without a login: "Log in with 42" → Log in / Skip (skip = leave intra untouched)
-// Either dismissal holds until the browser restarts: background.ts writes a new `browserSession`
-// id at every browser start, and a dismissal is stored with the id it was made in. (Content
-// scripts can't count on reading storage.session in Firefox, so this uses storage.local.)
-// The popup lives in a shadow root so intra's CSS (and ours) can't reach it.
+// Popups and corner buttons that work before the extension changes anything on the page, and what
+// was dismissed. A dismissal holds until the browser restarts: background.ts writes a new
+// `browserSession` id at every browser start, and a dismissal is stored with the id it was made in.
+// (Content scripts can't count on reading storage.session in Firefox, so this uses storage.local.)
+// They live in a shadow root so intra's CSS (and ours) can't reach them.
 import { setHTML } from './html';
+import { MASCOT } from './mascot';
 
 interface StorageArea {
   get(keys: string[]): Promise<Record<string, unknown>>;
@@ -43,13 +42,23 @@ export const PLANET = `<svg viewBox="0 0 128 128" aria-hidden="true"><g transfor
   <path d="M116 64A52 14 0 0 1 12 64" stroke="#fff" stroke-width="7"/>
 </g></svg>`;
 
+interface Step {
+  title: string;
+  text: string;
+  done: boolean;
+  /** Its own button, until it's done. */
+  button: string;
+  run: () => void;
+}
+
 interface Prompt {
   title: string;
   body: string;
-  primary: string;
+  /** The main button; steps have their own instead. */
+  primary?: string;
   secondary: string;
-  /** An extra choice between the two buttons that just goes to a page. */
-  link?: { label: string; href: string };
+  /** What's done and what's left, each with its button. */
+  steps?: Step[];
   /** Small print under the buttons. */
   note?: string;
 }
@@ -73,40 +82,91 @@ const CSS = `
   }
 }
 .card {
-  width: min(400px, 100%); box-sizing: border-box;
-  padding: 28px 26px 22px; border-radius: 16px;
+  width: min(780px, 100%); max-height: 100%; box-sizing: border-box; overflow: auto; overscroll-behavior: contain;
+  display: grid; grid-template-columns: 300px 1fr; border-radius: 20px;
   background: var(--bg); color: var(--text); border: 1px solid var(--border);
   box-shadow: 0 24px 60px rgba(0, 0, 0, 0.3);
   animation: rise 200ms cubic-bezier(.2, .8, .2, 1);
 }
-.badge {
-  width: 44px; height: 44px; border-radius: 12px; margin-bottom: 16px;
-  display: grid; place-items: center;
-  background: #00babc;
-}
-.badge svg { width: 44px; height: 44px; }
-h2 { margin: 0 0 6px; font-size: 19px; font-weight: 600; line-height: 1.3; }
-p { margin: 0; color: var(--muted); }
-.actions { display: flex; flex-direction: column; gap: 8px; margin-top: 22px; }
-button, .actions a {
+.art { position: relative; min-height: 360px; }
+.mascot { position: absolute; inset: 0; width: 100%; height: 100%; }
+.float { animation: float 6s ease-in-out infinite; }
+.main { display: flex; flex-direction: column; justify-content: center; min-width: 0; padding: 40px 40px 36px; }
+.main:has(.apart) { padding-bottom: 16px; }
+h2 { margin: 0 0 6px; font-size: 25px; font-weight: 600; line-height: 1.25; }
+p { margin: 0; color: var(--muted); font-size: 16px; }
+ol { list-style: none; margin: 26px 0 0; padding: 0; display: grid; gap: 18px; }
+li { display: grid; grid-template-columns: 28px 1fr; gap: 14px; }
+li p { font-size: 15px; }
+b { display: block; font-size: 16px; font-weight: 600; line-height: 28px; }
+.mark { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: rgba(127, 137, 155, 0.2); color: var(--muted); font-size: 14px; font-weight: 600; }
+.now .mark { background: #00babc; color: #04282a; }
+.done .mark { background: none; color: #00babc; }
+.mark svg { width: 22px; height: 22px; }
+.actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 30px; }
+button {
   font: inherit; font-weight: 600; cursor: pointer; text-align: center; text-decoration: none;
-  padding: 11px 16px; border-radius: 10px; border: 0;
+  padding: 12px 22px; border-radius: 10px; border: 0;
   transition: background 120ms, filter 120ms;
 }
-button:focus-visible, .actions a:focus-visible { outline: 2px solid #00babc; outline-offset: 2px; }
-.primary { background: #00babc; color: #fff; }
+button:focus-visible { outline: 2px solid #00babc; outline-offset: 2px; }
+.primary { background: #00babc; color: #04282a; }
 .primary:hover { filter: brightness(1.08); }
 .secondary { background: var(--ghost); color: var(--text); }
 .secondary:hover { background: var(--ghost-hover); }
-.note { margin-top: 14px; font-size: 12.5px; text-align: center; color: var(--muted); }
+li button { margin-top: 12px; padding: 10px 18px; }
+.logo { height: 15px; margin-left: 4px; vertical-align: -2px; }
+.apart { justify-content: flex-end; margin-top: 26px; padding-top: 14px; border-top: 1px solid var(--border); }
+.apart button { padding: 9px 14px; margin-right: -14px; background: none; color: var(--muted); }
+.apart button:hover { background: var(--ghost); color: var(--text); }
+.note { margin-top: 14px; font-size: 13px; color: var(--muted); }
 @keyframes fade { from { opacity: 0; } }
 @keyframes rise { from { opacity: 0; transform: translateY(8px) scale(0.98); } }
-@media (prefers-reduced-motion: reduce) { .backdrop, .card { animation: none; } }
+.spinner { width: 28px; height: 28px; margin-bottom: 18px; box-sizing: border-box; border: 3px solid var(--ghost-hover); border-top-color: #00babc; border-radius: 50%; animation: spin 900ms linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@keyframes float { 50% { transform: translateY(-9px); } }
+@media (max-width: 700px) {
+  .card { grid-template-columns: 1fr; width: min(440px, 100%); }
+  .art { min-height: 170px; }
+  .main { padding: 26px 24px 24px; }
+  h2 { font-size: 22px; }
+  .main:has(.apart) { padding-bottom: 12px; }
+  .actions:not(.apart) { margin-top: 24px; }
+  .actions:not(.apart) button { flex: 1 1 auto; }
+}
+@media (prefers-reduced-motion: reduce) { .backdrop, .card, .float { animation: none; } }
 `;
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 
-/** Shows the popup; resolves true for the primary button, false for the secondary one (or Escape). */
+const DONE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Done"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>';
+/** The label of every button that starts the login: in the popup, 42's logo stands for the number. */
+export const LOGIN = 'Log in with 42';
+const LOGO_42 = '<svg class="logo" viewBox="0 0 137.6 96.6" fill="currentColor" role="img" aria-label="42"><g transform="translate(-229.2 -372.7)"><path d="M229.2 443.9h50.7v25.4h25.3v-45.9h-50.6l50.6-50.7h-25.3l-50.7 50.7zM316.1 398.1l25.3-25.4h-25.3z"/><path d="m341.4 398.1-25.3 25.3v25.3h25.3v-25.3l25.4-25.3v-25.4h-25.4zM366.8 423.4l-25.4 25.3h25.4z"/></g></svg>';
+const labelHTML = (label: string) => (label === LOGIN ? `Log in with ${LOGO_42}` : esc(label));
+
+const stepHTML = (s: Step, i: number, now: boolean) =>
+  `<li class="${s.done ? 'done' : now ? 'now' : ''}"${now ? ' aria-current="step"' : ''}><span class="mark">${s.done ? DONE : i + 1}</span><div><b>${esc(s.title)}</b><p>${esc(s.text)}</p>${s.done ? '' : `<button class="${now ? 'primary' : 'secondary'}" data-step="${i}">${labelHTML(s.button)}</button>`}</div></li>`;
+
+/** Keeps the page behind the popup from scrolling, until the returned function is called. The popup itself still scrolls when it's taller than the window. */
+function lockScroll(backdrop: HTMLElement, card: HTMLElement): () => void {
+  const html = document.documentElement;
+  const props = ['overflow', 'scrollbar-gutter'];
+  const before = props.map((p) => [p, html.style.getPropertyValue(p), html.style.getPropertyPriority(p)]);
+  // The scrollbar's room stays, so the page doesn't shift sideways.
+  if (innerWidth > html.clientWidth) html.style.setProperty('scrollbar-gutter', 'stable', 'important');
+  html.style.setProperty('overflow', 'hidden', 'important');
+  // V3 scrolls a box inside the page, which the above doesn't stop.
+  const stop = (e: Event) => {
+    if (!card.contains(e.target as Node) || card.scrollHeight <= card.clientHeight) e.preventDefault();
+  };
+  for (const type of ['wheel', 'touchmove']) backdrop.addEventListener(type, stop, { passive: false });
+  return () => {
+    for (const [p, value, priority] of before) html.style.setProperty(p, value, priority);
+  };
+}
+
+/** Shows the popup; resolves true for the primary button or a step's own, false for the secondary one (or Escape). */
 export function ask(p: Prompt): Promise<boolean> {
   return new Promise((resolve) => {
     const host = document.createElement('intra-reimagined-popup');
@@ -114,19 +174,23 @@ export function ask(p: Prompt): Promise<boolean> {
     setHTML(root, `<style>${CSS}</style>
       <div class="backdrop">
         <div class="card" role="dialog" aria-modal="true" aria-labelledby="t" aria-describedby="d">
-          <div class="badge">${PLANET}</div>
+          <div class="art">${MASCOT}</div>
+          <div class="main">
           <h2 id="t">${esc(p.title)}</h2>
           <p id="d">${esc(p.body)}</p>
-          <div class="actions">
-            <button class="primary" data-v="1">${esc(p.primary)}</button>
-            ${p.link ? `<a class="secondary" href="${esc(p.link.href)}">${esc(p.link.label)}</a>` : ''}
+          ${p.steps ? `<ol>${p.steps.map((s, i, all) => stepHTML(s, i, all.findIndex((x) => !x.done) === i)).join('')}</ol>` : ''}
+          <div class="actions${p.steps ? ' apart' : ''}">
+            ${p.primary ? `<button class="primary" data-v="1">${labelHTML(p.primary)}</button>` : ''}
             <button class="secondary" data-v="0">${esc(p.secondary)}</button>
           </div>
           ${p.note ? `<div class="note">${esc(p.note)}</div>` : ''}
+          </div>
         </div>
       </div>`);
+    const unlock = lockScroll(root.querySelector<HTMLElement>('.backdrop')!, root.querySelector<HTMLElement>('.card')!);
     const done = (v: boolean) => {
       document.removeEventListener('keydown', onKey, true);
+      unlock();
       host.remove();
       resolve(v);
     };
@@ -134,14 +198,37 @@ export function ask(p: Prompt): Promise<boolean> {
       if (e.key === 'Escape') done(false);
     };
     root.addEventListener('click', (e) => {
-      const v = (e.target as Element).closest<HTMLElement>('button')?.dataset.v;
+      const { v, step } = (e.target as Element).closest<HTMLElement>('button')?.dataset ?? {};
       if (v) done(v === '1');
+      if (step) {
+        done(true);
+        p.steps![Number(step)].run();
+      }
     });
     document.addEventListener('keydown', onKey, true);
     // At document_start there's no <body> yet; the root element is always there.
     document.documentElement.appendChild(host);
     root.querySelector<HTMLButtonElement>('.primary')?.focus();
   });
+}
+
+/** The same card while something is being done, without buttons; returns what closes it. */
+export function busy(title: string, body: string): () => void {
+  const host = document.createElement('intra-reimagined-popup');
+  const root = host.attachShadow({ mode: 'closed' });
+  setHTML(root, `<style>${CSS}</style>
+    <div class="backdrop">
+      <div class="card" role="status">
+        <div class="art">${MASCOT}</div>
+        <div class="main"><div class="spinner"></div><h2>${esc(title)}</h2><p>${esc(body)}</p></div>
+      </div>
+    </div>`);
+  const unlock = lockScroll(root.querySelector<HTMLElement>('.backdrop')!, root.querySelector<HTMLElement>('.card')!);
+  document.documentElement.appendChild(host);
+  return () => {
+    unlock();
+    host.remove();
+  };
 }
 
 const PILL_CSS = `
@@ -162,8 +249,11 @@ button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) { button, span { transition: none; } }
 `;
 
-/** After "Skip": a small corner button (IR, expands to "Log in with 42" on hover) to log in later. */
-export const loginPill = (onClick: () => void) => pill('Log in to Intra Reimagined with 42', 'Log in with 42', onClick);
+/** After "Not now": a small corner button (IR, expands to "Log in with 42" on hover) to log in later. */
+export const loginPill = (onClick: () => void) => pill('Log in to Intra Reimagined with 42', LOGIN, onClick);
+
+/** The same on Profile V3, where the login isn't the next step. */
+export const setupPill = (onClick: () => void, label: string) => pill(`${label}: Intra Reimagined`, label, onClick);
 
 /** Turned off in settings: the same corner button, to turn it back on. */
 export const turnOnPill = (onClick: () => void) => pill('Turn on Intra Reimagined', 'Turn on', onClick);

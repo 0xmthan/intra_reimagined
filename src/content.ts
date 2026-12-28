@@ -47,8 +47,10 @@ import { initSideMenu } from './nav/side-menu';
 import { initNews, popupImportantNews } from './news/news';
 import { addAdminButton } from './news/admin';
 import { initFriends } from './pages/friends';
-import { NEEDS_LOGIN, connect, consumeAuthRedirect, getToken, loginHint, setLoginHint } from './core/auth';
-import { ask, dismiss, dismissed, loginPill, turnOnPill } from './core/gate';
+import { NEEDS_LOGIN, consumeAuthRedirect, getToken, loginHint, setLoginHint } from './core/auth';
+import { turnOnPill } from './core/gate';
+import { finishLeavingV3 } from './core/leave-v3';
+import { setUpClassic, setUpLogin } from './core/setup';
 import { checkOff, setOff } from './core/switches';
 
 const STYLE_ID = 'intra-reimagined-styles';
@@ -71,7 +73,10 @@ async function main() {
   // Inside the hidden profile-v3 frame we only act as the pace-data bridge.
   if (location.origin === V3_ORIGIN) {
     if (window !== window.top) runPaceBridge();
-    else if (!(await checkOff())) offerV2();
+    else {
+      consumeAuthRedirect(); // logged in with V3 still on: intra sends the way back here
+      if (!(await checkOff())) void setUpClassic();
+    }
     return;
   }
   // Turned off in settings: intra as it is, with a corner button to turn us back on.
@@ -83,6 +88,7 @@ async function main() {
   }
   if (window !== window.top || document.getElementById(STYLE_ID)) return;
   consumeAuthRedirect();
+  if (location.pathname === '/v3_early_access' && (await finishLeavingV3(domReady()))) return;
   if (NEEDS_LOGIN && loginHint()) {
     // Logged in last time on this site: style the page right away, confirm in the background.
     getToken().then((t) => {
@@ -209,45 +215,14 @@ function sendOwnProfileLinksHome() {
   for (const type of ['mousedown', 'click', 'auxclick', 'keydown'] as const) document.addEventListener(type, retarget, true);
 }
 
-/** Logged in with 42, or asks to (once per browser session; after Skip, a corner button offers it). */
+/** Logged in with 42; if not, a popup helps with that (setup.ts) and intra stays as it is. */
 async function loggedIn(): Promise<boolean> {
   if (!NEEDS_LOGIN) return true;
   if (await getToken()) return setLoginHint(true), true;
   // 42's own sign-in and OAuth pages: that's where "Log in" leads, so never cover them.
   if (/^(api|auth|signin)\.intra\.42\.fr$/.test(location.hostname)) return false;
-  if (await dismissed('skipLogin')) return loginPill(connect), false;
-  const login = await ask({
-    title: 'Log in to Intra Reimagined',
-    body: 'Connect your 42 account to turn on the redesigned intra: the new profile header, dark mode, evaluator stats and your piscine.',
-    primary: 'Log in with 42',
-    secondary: 'Skip for now',
-    note: 'Skip leaves intra untouched until you restart the browser.',
-  });
-  if (login) connect();
-  else {
-    dismiss('skipLogin');
-    loginPill(connect);
-  }
+  void setUpLogin();
   return false;
-}
-
-/**
- * On profile-v3: we only redesign the classic profile (v2), so offer to go back (once per browser
- * session). intra sends everyone with "Profile V3" switched on to v3 from every v2 page except its
- * settings, so a plain link to v2 bounces straight back for them: the main button goes to the switch
- * itself. "Switch to V2" is the plain link, for those who only landed here by chance.
- */
-async function offerV2() {
-  if (await dismissed('stayOnV3')) return;
-  const go = await ask({
-    title: 'Intra Reimagined is installed',
-    body: "It only works on the classic profile. If intra keeps bringing you to this new one, Profile V3 is switched on in your intra settings: turn it off there to use Intra Reimagined.",
-    primary: 'Open Profile V3 settings',
-    link: { label: 'Switch to V2', href: `${V2_ORIGIN}/` },
-    secondary: 'Stay on this page',
-  });
-  if (go) location.href = `${V2_ORIGIN}/v3_early_access`;
-  else dismiss('stayOnV3');
 }
 
 const HERO_PENDING = 'ir-hero-pending';

@@ -58,10 +58,22 @@ const running = (list: Announcement[]) => list.filter((a) => a.endsAt > Date.now
 /** Redraws the bar with what's seen by now; set once there is one. */
 let repaintBar: (() => void) | undefined;
 
+interface Ext {
+  storage: { local: { get(k: string): Promise<Record<string, unknown>> } };
+}
+const ext = ((globalThis as { browser?: Ext }).browser ?? (globalThis as { chrome?: Ext }).chrome) as Ext | undefined;
+
+/** Installed less than a day ago (background.ts notes it). */
+async function justInstalled(): Promise<boolean> {
+  const at = (await ext?.storage.local.get('installedAt').catch(() => undefined))?.installedAt;
+  return typeof at === 'number' && Date.now() - at < 86_400_000;
+}
+
 /** Our important announcements you haven't seen yet, one popup after the other. */
 export async function popupImportantNews() {
   const settings = settingsUrl();
   if (location.hash === new URL(settings).hash) return; // not over the switch that turns them off
+  if (await justInstalled()) return; // one thing at a time: they're in the drawer meanwhile
   const { popups, list } = await fetchAnnouncements();
   if (!popups) return; // switched off in the settings
   for (const a of list.filter((x) => x.important).reverse()) {

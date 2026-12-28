@@ -2,11 +2,11 @@
 // Only from a page on the same intra site: intra checks where the request comes from.
 
 // Firefox: the page's own fetch, so intra sees a same-origin request (its CSRF check wants that).
-const pageFetch: typeof fetch = (globalThis as { content?: { fetch?: typeof fetch } }).content?.fetch?.bind(
+export const pageFetch: typeof fetch = (globalThis as { content?: { fetch?: typeof fetch } }).content?.fetch?.bind(
   (globalThis as { content?: object }).content,
 ) ?? fetch;
 
-const csrf = () => document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content ?? '';
+export const csrf = () => document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content ?? '';
 
 export async function post(url: string, data: Record<string, string>) {
   const res = await pageFetch(url, {

@@ -362,11 +362,12 @@ export function mountHero() {
 }
 
 /** The extension's logo (public/icon.svg), for the "uses Intra Reimagined" badge. */
-export const IR_MARK = `<svg viewBox="0 0 128 128" aria-label="Intra Reimagined user"><rect width="128" height="128" rx="30" fill="#00babc"/><g transform="translate(64 64) scale(.88) rotate(-22) translate(-64 -64)" fill="none" stroke-linecap="round"><path d="M12 64A52 14 0 0 1 116 64" stroke="#fff" stroke-width="7"/><circle cx="64" cy="64" r="27" fill="#fff" stroke="none"/><path d="M116 64A52 14 0 0 1 12 64" stroke="#00babc" stroke-width="15"/><path d="M116 64A52 14 0 0 1 12 64" stroke="#fff" stroke-width="7"/></g></svg>`;
+export const IR_MARK = `<svg viewBox="0 0 128 128" aria-label="Intra Reimagined user"><rect width="128" height="128" rx="30" fill="#14171d"/><g transform="translate(64 64) scale(.88) rotate(-22) translate(-64 -64)" fill="none" stroke-linecap="round"><path d="M12 64A52 14 0 0 1 116 64" stroke="#fff" stroke-width="7"/><circle cx="64" cy="64" r="27" fill="#ff7a6b" stroke="none"/><path d="M98 74.6A52 14 0 0 1 30 74.6" stroke="#14171d" stroke-width="15" stroke-linecap="butt"/><path d="M116 64A52 14 0 0 1 12 64" stroke="#fff" stroke-width="7"/></g></svg>`;
 
 /** The same mark in gold, for people who helped build it: a dark planet on gold (white on gold washes out). */
 export const IR_MARK_GOLD = IR_MARK.replace('Intra Reimagined user', 'Intra Reimagined contributor')
-  .replaceAll('#00babc', '#e4a72c')
+  .replaceAll('#14171d', '#e4a72c')
+  .replaceAll('#ff7a6b', '#3a2604')
   .replaceAll('#fff', '#3a2604');
 
 /** The bubble above the photo: someone's status, or on your own profile (once we know you have

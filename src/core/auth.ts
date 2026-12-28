@@ -7,6 +7,7 @@ const IR_API = (import.meta.env.VITE_IR_API as string | undefined)?.replace(/\/+
 export const NEEDS_LOGIN = !!IR_API;
 const TOKEN_KEY = 'apiToken';
 const STATE_KEY = 'apiAuthState';
+const ENDED_KEY = 'loginEnded'; // whose login the server stopped accepting
 
 interface StorageArea {
   get(key: string): Promise<Record<string, unknown>>;
@@ -27,11 +28,19 @@ export function getToken(): Promise<string | undefined> {
   return (token ??= getStored());
 }
 
-/** The server rejected our token (expired or signed out): forget it so we offer "Connect" again. */
-export function dropToken() {
+/**
+ * The server rejected our token (expired): forget it, but remember whose it was, so the background
+ * can renew it (renew.ts). Not for logging out on purpose: that has to forget `loginEnded` too.
+ */
+export async function dropToken() {
+  const old = await token;
+  const stored = await getStored();
+  if (stored && stored !== old) return void (token = Promise.resolve(stored)); // renewed meanwhile
   token = Promise.resolve(undefined);
-  storage?.remove(TOKEN_KEY).catch(() => {});
   setLoginHint(false);
+  if (!old) return;
+  await storage?.remove(TOKEN_KEY).catch(() => {});
+  await storage?.set({ [ENDED_KEY]: old.split('.')[0] }).catch(() => {});
 }
 
 // Extension storage is async, so on its own the page would show intra's old design for a moment
@@ -56,6 +65,9 @@ export function setLoginHint(on: boolean) {
   }
 }
 
+/** Logged in before, until the login ran out: no need for the whole setup again. */
+export const wasLoggedIn = (): Promise<boolean> => (storage ? storage.get(ENDED_KEY).then((r) => !!r[ENDED_KEY], () => false) : Promise.resolve(false));
+
 /** Leave this page for 42's login, coming back here afterwards. */
 export async function connect() {
   if (!IR_API || !storage) return;
@@ -78,6 +90,7 @@ export function consumeAuthRedirect() {
     await storage.remove(STATE_KEY);
     if (!got || r[STATE_KEY] !== state) return getStored();
     await storage.set({ [TOKEN_KEY]: got });
+    await storage.remove(ENDED_KEY);
     return got;
   }, () => undefined);
 }

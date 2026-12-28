@@ -116,7 +116,11 @@ const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGINS || 'https://profile.intra.4
   .filter(Boolean);
 
 const api = new FtApi(FT_UID, FT_SECRET);
-const auth = new Auth(FT_UID, FT_SECRET, AUTH_SECRET, PUBLIC_URL);
+// Where our extension gets renewed logins (identity.getRedirectURL()): Firefox's comes from the add-on id
+// (its SHA-1), Chrome's from the id the Web Store gives it (CHROME_EXTENSION_ID, once there is one).
+const extensions = ['https://aaf12a65900c52fda77358dbf96853232fa6a9da.extensions.allizom.org/'];
+if (/^[a-p]{32}$/.test(process.env.CHROME_EXTENSION_ID ?? '')) extensions.push(`https://${process.env.CHROME_EXTENSION_ID}.chromiumapp.org/`);
+const auth = new Auth(FT_UID, FT_SECRET, AUTH_SECRET, PUBLIC_URL, extensions);
 
 const db = process.env.DATABASE_URL ? new Db(process.env.DATABASE_URL) : undefined;
 if (db) await db.init();

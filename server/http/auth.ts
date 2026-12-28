@@ -22,8 +22,11 @@ export class Auth {
   readonly #key: string;
   readonly #callback: string;
   readonly #origin: string;
+  readonly #extensions: string[];
 
-  constructor(uid: string, secret: string, key: string, publicUrl: string) {
+  /** `extensions`: the addresses browsers give our extension for logins; only it can read what's sent there. */
+  constructor(uid: string, secret: string, key: string, publicUrl: string, extensions: string[] = []) {
+    this.#extensions = extensions;
     this.#uid = uid;
     this.#secret = secret;
     this.#key = key;
@@ -92,10 +95,11 @@ export class Auth {
     return false;
   }
 
-  /** Where a login may return to: an intra page, or our own /friends page (never an open redirect). */
+  /** Where a login may return to: an intra page, our own extension (renewing a login, src/core/renew.ts), or our own /friends page (never an open redirect). */
   #backUrl(s: string | null): URL | undefined {
     const intra = intraUrl(s);
     if (intra) return intra;
+    if (s && this.#extensions.includes(s)) return new URL(s);
     try {
       const u = new URL(s ?? '');
       return u.origin === this.#origin && u.pathname === '/friends' ? u : undefined;
