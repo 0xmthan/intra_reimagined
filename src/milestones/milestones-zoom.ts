@@ -1,4 +1,4 @@
-// Zoom and pan for the Milestones rings, through the SVG's viewBox: wheel or pinch to zoom, drag to
+// Zoom and pan for the Milestones rings and the Holy Graph, through the SVG's viewBox: wheel or pinch to zoom, drag to
 // pan, double-click to zoom in. A drag doesn't count as a click on a student.
 type Box = { x: number; y: number; w: number; h: number };
 const MAX = 12;
@@ -10,7 +10,8 @@ const AROUND = 1.4;
 const HOLD_MS = 500;
 const OUT_MS = 1100;
 
-export function zoomPan(svg: SVGSVGElement, home: Box) {
+/** `text`: the size of what's written on it, in SVG units; under `readable` pixels on screen it's hidden. */
+export function zoomPan(svg: SVGSVGElement, home: Box, { text = LOGIN_PX, readable = MIN_PX } = {}) {
   const vb = { ...home };
   let frame = 0;
   // Wheel and pointer events come faster than frames, and redrawing the whole campus is costly: the
@@ -19,8 +20,8 @@ export function zoomPan(svg: SVGSVGElement, home: Box) {
     frame ||= requestAnimationFrame(() => {
       frame = 0;
       svg.setAttribute('viewBox', `${vb.x} ${vb.y} ${vb.w} ${vb.h}`);
-      // Logins too small to read aren't drawn at all.
-      svg.classList.toggle('far', scale() * LOGIN_PX < MIN_PX);
+      // Names too small to read aren't drawn at all.
+      svg.classList.toggle('far', scale() * text < readable);
     });
   };
   // From `vb`, not the drawn viewBox, which can be a frame behind (preserveAspectRatio: meet).
@@ -135,10 +136,10 @@ export function zoomPan(svg: SVGSVGElement, home: Box) {
       };
       step();
     },
-    /** Centres the view on (x, y), zoomed in enough to read logins. */
-    focus(x: number, y: number) {
+    /** Centres the view on (x, y), zoomed in enough to read names: `width` units across. */
+    focus(x: number, y: number, width = 500) {
       stop();
-      const w = Math.min(vb.w, Math.max(home.w / MAX, 500));
+      const w = Math.min(vb.w, Math.max(home.w / MAX, width));
       vb.h *= w / vb.w;
       vb.w = w;
       vb.x = x - w / 2;

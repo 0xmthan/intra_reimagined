@@ -5,7 +5,7 @@ type Runtime = { runtime: { sendMessage(msg: unknown): Promise<unknown> } };
 const runtime = ((globalThis as { browser?: Runtime }).browser ?? (globalThis as { chrome?: Runtime }).chrome)?.runtime;
 
 /** Said outright: some pages (clusters) answer with something else than HTML when it isn't. */
-export const accept = (url: string) => (url.endsWith('.json') ? 'application/json' : url.endsWith('.svg') ? 'image/svg+xml' : 'text/html');
+export const accept = (url: string) => (/\.json(\?|$)/.test(url) ? 'application/json' : url.endsWith('.svg') ? 'image/svg+xml' : 'text/html');
 
 export async function readIntra(url: string): Promise<string> {
   if (new URL(url).origin === location.origin) {

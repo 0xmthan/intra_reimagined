@@ -1,6 +1,6 @@
 // Where the projects after the common core go on the Holy Graph (holy-graph.ts): on five branches of
 // straight and 45° lines, with the internships under the circles. Intra puts them all around the outer
-// circle, one line each. The common core, inside the circles, stays as intra has it.
+// circle, one line each. The common core, inside the circles, is in holy-graph-core.ts.
 // Everything here is measured from the middle of the graph: x to the right, y down.
 
 type Point = [x: number, y: number];
@@ -238,11 +238,6 @@ const PLACES: Record<string, [...Point, ...From[]]> = {
 /** Drawn a bit bigger: intra has a way to (draw_big_project). */
 const BIG = new Set(['open-project', 'part_time-i', 'part_time-ii', 'work-experience-i', 'work-experience-ii', 'startup-experience']);
 
-/** How far from the middle it goes, to each side. */
-export const HALF_WIDTH = 2300;
-/** Its middle, from the circles': there's more above them than under. */
-export const MIDDLE = -160;
-
 export interface PlacedProject {
   slug: string;
   kind: string;
@@ -275,14 +270,12 @@ export interface Choice {
   to: number;
 }
 
-/** Moves the projects around the circles to their place, with their links, before intra draws them. */
+/** Moves the projects around the circles to their place, with their links. */
 export function placeProjects(projects: PlacedProject[], center: { x: number; y: number }): Choice[] {
   const at = ([x, y]: Point): Point => [center.x + x, center.y + y];
   let unknown = 0;
   for (const project of projects) {
-    const far = Math.hypot(project.x - center.x, project.y - center.y);
-    // Not the common core's, nor those of another version of it, which intra puts far away.
-    if (project.kind.startsWith('inner_') || far > 4000) continue;
+    if (project.kind.startsWith('inner_')) continue; // the common core's (holy-graph-core.ts)
     const place = PLACES[project.slug];
     if (!place) {
       // Newer than this list: in rows at the bottom, without a link.

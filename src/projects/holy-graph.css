@@ -1,24 +1,78 @@
-/* ---------- the Holy Graph: a project's card, and the same in its box (holy-graph.ts) ---------- */
-/* Shaped like a student's hover card (user-tooltip.ts). */
-.ir-graph-panel, #graph_description.ir-graph-panel {
-  border: 0; border-radius: 16px; background: var(--ir-surface); color: var(--ir-text);
+/* ---------- the Holy Graph (holy-graph.ts), on its page and in the Milestones window ---------- */
+.ir-graph { position: relative; width: 100%; height: 100%; overflow: hidden; }
+.ir-graph-msg { position: absolute; inset: 0; display: grid; place-items: center; padding: 24px; color: #a1a7b5; font: 15px/1.4 futura-pt, Futura, 'Trebuchet MS', system-ui, sans-serif; text-align: center; }
+.ir-graph-svg { display: block; width: 100%; height: 100%; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
+.ir-graph-svg.drag { cursor: grabbing; }
+/* Intra's own colours, whatever the theme. By state: its colour, its links', what's inside, what's
+   written inside, and what's written on its colour. */
+.ir-graph { background: radial-gradient(at 50% 100%, #002534 0%, #090a0f 100%); }
+.ir-graph-svg { --c: #6f7278; --link: #666; --in: #46484c; --name: #b9bcc3; --on: #fff; }
+.ir-graph-svg .s-available { --c: #fff; --link: #fff; --in: #46464c; --name: #fff; --on: #04181c; }
+.ir-graph-svg .s-not_recommended { --c: #e6b291; --link: #fff; --in: #46464c; --name: #e6b291; --on: #04181c; }
+.ir-graph-svg .s-in_progress { --c: #00babc; --link: #00babc; --in: #46464c; --name: #00babc; --on: #04181c; }
+.ir-graph-svg .s-done { --c: #00babc; --link: #00babc; --in: #00babc; --name: #fff; --on: #04181c; }
+.ir-graph-svg .s-fail { --c: #cc6256; --link: #cc6256; --in: #cc6256; --name: #fff; --on: #04181c; }
+.ir-graph-svg .ring { fill: none; stroke: var(--c); stroke-width: 3; }
+.ir-graph-svg .ring:is(.s-done, .s-available) { stroke-width: 10; }
+.ir-graph-svg .link { fill: none; stroke: var(--link); stroke-width: 10; stroke-linejoin: round; }
+.ir-graph-svg .box { fill: var(--in); stroke: var(--c); stroke-width: 3; }
+.ir-graph-svg :is(.s-done, .s-available, .s-not_recommended) > .box { stroke-width: 10; }
+.ir-graph-svg text { fill: var(--name); font-family: futura-pt, Futura, 'Trebuchet MS', system-ui, sans-serif; font-weight: 600; text-anchor: middle; }
+.ir-graph-svg .own { fill: var(--c); }
+.ir-graph-svg .on { fill: var(--on); }
+.ir-graph-svg .back { fill: #0a1218; }
+.ir-graph-svg .ink { fill: #fff; }
+.ir-graph-svg .behind { opacity: 0.6; }
+.ir-graph-svg .pick path:is(.edge, .in) { fill: none; stroke: var(--c); stroke-linecap: round; }
+.ir-graph-svg .pick path.in { stroke: #0b2831; }
+.ir-graph-svg .pr { cursor: pointer; outline: none; text-decoration: none; }
+.ir-graph-svg .pr:is(:hover, :focus-visible) > .box { stroke: #fff; stroke-width: 10; }
+.ir-graph-svg .pr.open > .box { stroke: #fff000; stroke-width: 10; }
+.ir-graph-svg.far :is(text, .tags, .pick path:not(.edge, .in)) { display: none; }
+/* Searching, or a subject: the others step back. */
+.ir-graph-svg.some :is(.pr:not(.hit) > :is(text, .tags), .link, .ring, .pick) { opacity: 0.18; }
+.ir-graph-svg.some .pr:not(.hit) > .box { fill: #07141c; stroke-opacity: 0.2; } /* solid, over the lines */
+.ir-graph-svg.some .hit > .box { stroke: #fff000; stroke-width: 10; }
+
+/* Its search and filters. */
+.ir-graph-tools { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 8px; min-width: 0; }
+.ir-graph-tools :is(select, input) {
+  box-sizing: border-box; width: auto; max-width: 180px; height: 30px; margin: 0; padding: 0 10px; border: 1px solid rgba(var(--ir-ink), 0.14); border-radius: 8px;
+  background: var(--ir-surface-2); color: var(--ir-text); box-shadow: none; outline: none; font: 14px futura-pt, Futura, 'Trebuchet MS', system-ui, sans-serif;
+}
+.ir-graph-tools select[hidden] { display: none; }
+.ir-graph-tools input { width: 160px; }
+.ir-graph-tools :is(select, input):focus { border-color: var(--ir-accent); }
+@media (max-width: 767px) {
+  .ir-graph-tools { flex-wrap: nowrap; }
+  .ir-graph-tools select { flex: 0 1 auto; min-width: 0; }
+  .ir-graph-tools input { flex: 1 1 110px; min-width: 90px; }
+}
+
+/* A project's card, shaped like a student's hover card (user-tooltip.ts). */
+.ir-graph-panel {
+  box-sizing: border-box; border-radius: 16px; background: var(--ir-surface); color: var(--ir-text);
   box-shadow: 0 18px 48px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(var(--ir-ink), 0.1);
   font: 14px/1.45 futura-pt, Futura, 'Trebuchet MS', system-ui, sans-serif;
 }
-#ir-graph-card {
-  position: fixed; z-index: 50; width: 320px; padding: 14px 16px 16px; pointer-events: none;
+.ir-graph-card {
+  position: absolute; z-index: 1; width: 320px; max-width: calc(100% - 16px); max-height: calc(100% - 16px); overflow: auto; padding: 14px 16px 16px; pointer-events: none;
   opacity: 0; transform: translateY(4px) scale(0.98); transition: opacity 120ms ease, transform 120ms ease;
 }
-#ir-graph-card.below { transform: translateY(-4px) scale(0.98); }
-#ir-graph-card.on { opacity: 1; transform: none; }
+.ir-graph-card.below { transform: translateY(-4px) scale(0.98); }
+.ir-graph-card.on { opacity: 1; transform: none; }
+.ir-graph-card.kept { pointer-events: auto; }
+.ir-graph-top a { font-size: 17px; font-weight: 600; line-height: 1.2; overflow-wrap: anywhere; color: var(--ir-text); text-decoration: underline; text-decoration-color: rgba(var(--ir-ink), 0.3); text-underline-offset: 3px; }
+.ir-graph-top a:hover { color: var(--ir-accent-hi); text-decoration-color: currentColor; }
+.ir-graph-said { margin: 14px 0 0; padding-top: 12px; border-top: 1px solid var(--ir-border); font-size: 13px; color: var(--ir-muted); }
 .ir-graph-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .ir-graph-top strong { font-size: 17px; font-weight: 600; line-height: 1.2; overflow-wrap: anywhere; }
-.ir-graph-state, .ir-graph-chips span, #graph_description.ir-graph-panel .header span[class] {
+.ir-graph-state, .ir-graph-chips span {
   flex: none; padding: 2px 9px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap;
   color: var(--ir-muted); background: rgba(var(--ir-ink), 0.07);
 }
-.ir-graph-state.done, #graph_description.ir-graph-panel .header span.done { color: var(--ir-ok-text); background: rgba(74, 222, 128, 0.14); }
-.ir-graph-state.fail, #graph_description.ir-graph-panel .header span.fail { color: #e5606c; background: rgba(229, 96, 108, 0.14); }
+.ir-graph-state.done { color: var(--ir-ok-text); background: rgba(74, 222, 128, 0.14); }
+.ir-graph-state.fail { color: #e5606c; background: rgba(229, 96, 108, 0.14); }
 .ir-graph-state.in_progress, .ir-graph-state.available, .ir-graph-chips .team { color: var(--ir-accent-hi); background: rgba(var(--ir-accent-rgb), 0.14); }
 .ir-graph-info { margin-top: 10px; font-size: 13.5px; }
 .ir-graph-chips { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -42,7 +96,6 @@
 .ir-graph-why li.done::before { content: '✓'; color: var(--ir-ok-text); }
 .ir-graph-why strong { font-weight: 600; color: var(--ir-text); }
 .ir-graph-why li.done strong { color: inherit; }
-#graph_description .ir-graph-said { display: none !important; }
 /* The same on a project's page (project-rules.ts), with intra's lines on hover. */
 .ir-project-rules { position: relative; }
 .ir-project-rules .ir-graph-why { margin: 0; padding: 0; border: 0; font-size: 14px; }
@@ -52,25 +105,16 @@
   font-size: 13px; line-height: 1.45; opacity: 0; visibility: hidden; transition: opacity 120ms ease, visibility 120ms;
 }
 .ir-project-rules:is(:hover, :focus-within, :focus) .ir-project-rules-original { opacity: 1; visibility: visible; }
-/* Its state is ours (stateChip), without the word intra's styles add to some. */
-#graph_description.ir-graph-panel .header { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-#graph_description.ir-graph-panel .header .ir-graph-state::before, #graph_description.ir-graph-panel .header .ir-graph-state::after { content: none; }
-/* The box itself is intra's: what it says after ours is kept, quieter. */
-#graph_description.ir-graph-panel { max-width: 320px; padding: 16px; }
-#graph_description.ir-graph-panel .header a { font-size: 17px; font-weight: 600; color: var(--ir-text); }
-#graph_description.ir-graph-panel .header a:hover { color: var(--ir-accent); }
-#graph_description.ir-graph-panel .content { margin: 10px 0 0; font-size: 13px; color: var(--ir-muted); }
-#graph_description.ir-graph-panel .ir-graph-info + .content:not(:empty), #graph_description.ir-graph-panel .ir-graph-info + .ir-graph-said + .content { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--ir-border); }
-@media (prefers-reduced-motion: reduce) { #ir-graph-card { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .ir-graph-card { transition: none; } }
 
-/* The graph fills the window: no legal links under it, nor the 60px intra keeps free for its top bar
+/* Intra's page for it: the graph fills it, with no legal links under it
    (on phones, room for the tab bar: nav/phones.css). */
-.page-content:has(canvas.graph-canvas) footer.legal-mentions { display: none !important; }
-html.ir-no-topbar .view_ctn:has(> canvas.graph-canvas) { height: 100vh !important; }
+.ir-graph-page { position: relative; height: 100vh; }
+.ir-graph-page .ir-graph-tools { position: absolute; top: 16px; left: 16px; right: 16px; justify-content: flex-start; pointer-events: none; }
+.ir-graph-page .ir-graph-tools > * { pointer-events: auto; }
+.page-content:has(.ir-graph-page) footer.legal-mentions { display: none !important; }
 /* Intra's row is 15px wider than the page on each side, which made it scroll sideways. */
-.page-content .row:has(> .view_ctn > canvas.graph-canvas) { margin-left: 0 !important; margin-right: 0 !important; }
+.page-content .row:has(> .ir-graph-page) { margin-left: 0 !important; margin-right: 0 !important; }
 @media (max-width: 768px) {
-  html.ir-no-topbar .view_ctn:has(> canvas.graph-canvas) { height: calc(100dvh - 72px - env(safe-area-inset-bottom)) !important; }
+  .ir-graph-page { height: calc(100dvh - 72px - env(safe-area-inset-bottom)); }
 }
-/* Nor intra's "?" and the list of colours and keys it opens (h and ? open it too; the other keys still work). */
-#graph_help_icon, #graph_help { display: none !important; }

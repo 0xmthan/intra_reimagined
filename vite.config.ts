@@ -66,10 +66,9 @@ function changelog(): Plugin {
   };
 }
 
-// Three self-contained IIFE scripts, built one at a time (lib mode can't make several IIFEs at
-// once): the content script (default), the background script (IR_ENTRY=background) and the one that
-// runs in the page's own world (IR_ENTRY=page).
-const NAMES = { content: 'IntraReimagined', background: 'IntraReimaginedBackground', page: 'IntraReimaginedPage' };
+// Two self-contained IIFE scripts, built one at a time (lib mode can't make several IIFEs at
+// once): the content script (default) and the background script (IR_ENTRY=background).
+const NAMES = { content: 'IntraReimagined', background: 'IntraReimaginedBackground' };
 const entry = (process.env.IR_ENTRY || 'content') as keyof typeof NAMES;
 
 export default defineConfig(({ mode }) => ({

@@ -39,7 +39,7 @@ import { reworkCorrectionHistory } from './profile/correction-history';
 import { initClusterZoom } from './clusters/clusters-zoom';
 import { addProjectComments } from './projects/project-comments';
 import { foldProjectCharts } from './projects/project-charts';
-import { PAGE_READY } from './core/page-script';
+import { reworkGraphPage } from './projects/holy-graph';
 import { explainProjectRules } from './projects/project-rules';
 import { addProjectOutstanding } from './projects/project-outstanding';
 import { addScaleTeam } from './projects/scale-team';
@@ -147,6 +147,7 @@ function reveal() {
 /** Everything we do to the page once it has parsed; 'leaving' when it redirects instead. */
 async function build(): Promise<'leaving' | void> {
   await domReady();
+  reworkGraphPage(); // /projects/graph: our Holy Graph; first, before intra's script draws its own
   // First visit (login not remembered yet): now the page shows who you are.
   if (location.origin === V2_ORIGIN && isOwnProfilePath(rememberLogin())) {
     location.replace('/');
@@ -190,7 +191,6 @@ async function build(): Promise<'leaving' | void> {
   initClusterZoom();
   explainProjectRules(); // a project page's conditions, in plain words
   foldProjectCharts(); // a project page's stats charts, folded away
-  document.dispatchEvent(new Event(PAGE_READY)); // /projects/graph: each project's XP, team, language and summary (page.ts)
   void addProjectOutstanding(); // ★ for outstanding flags on a student's project page
   addProjectComments(); // student comments on projects.intra.42.fr/projects/<slug>
   addScaleTeam(); // the evaluation form: team links, repo box, "OK all"

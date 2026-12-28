@@ -29,7 +29,7 @@ import clustersSeat from './clusters/seat.css?inline'; // the seat a Clusters wi
 import themeLight from './theme/light.css?inline'; // light mode fixes for the header and event colours
 import newsEventPeople from './news/event-people.css?inline'; // who's subscribed to an event, and their feedback
 import projectsProjectCharts from './projects/project-charts.css?inline'; // project pages' folded stats charts
-import projectsHolyGraph from './projects/holy-graph.css?inline'; // the Holy Graph's project card and box
+import projectsHolyGraph from './projects/holy-graph.css?inline'; // the Holy Graph
 import navSideMenu from './nav/side-menu.css?inline'; // the Projects panel
 import projectsScaleTeam from './projects/scale-team.css?inline'; // the evaluation form
 import pagesShop from './pages/shop.css?inline'; // the shop in its window

@@ -1,22 +1,39 @@
-// Milestones: a sidebar icon that opens a window with the campus's active students on nested rings,
-// milestone 0 innermost, transcenders outside the last ring, alumni around their label above it (newest nearest). Data from our server (/v1/milestones).
+// Milestones and the Holy Graph: one window, with buttons at the top to go from one to the other.
+// The Holy Graph is drawn in projects/holy-graph.ts. Milestones, which has a sidebar icon, is the campus's
+// active students on nested rings, milestone 0 innermost, transcenders outside the last ring, alumni around their label above it (newest nearest). Data from our server (/v1/milestones).
 import winCss from '../clusters/clusters.css?inline';
 import css from './milestones.css?inline';
+import graphCss from '../projects/holy-graph.css?inline';
 import anonImage from '../core/anon.webp?inline';
 import { setHTML } from '../core/html';
 import { connect } from '../core/auth';
 import { fetchFriends, fetchMilestones, type MilestoneStudent } from '../profile/data';
 import { myLogin, rememberedLogin } from '../core/me';
-import { IR_MARK } from '../profile/header/hero';
+import { GRAPH_ICON, IR_MARK } from '../profile/header/hero';
 import { funnel, layout, scatter, DOT } from './milestones-layout';
 import { zoomPan } from './milestones-zoom';
+import { graphUrl, onGraphPage, otherLogin, showGraph } from '../projects/holy-graph';
+import { GRAPH_PAGE } from '../projects/holy-graph-data';
 import { MAXIMIZE_BUTTON, setupWindow } from '../ui/window-frame';
 
 const BUTTON_ID = 'ir-milestones-button';
 const HOST_ID = 'ir-milestones';
-const HASH = '#milestones'; // in the address while the window is open: a refresh or a shared link reopens it
 const ICON =
   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4"><circle cx="12" cy="17" r="3"/><circle cx="12" cy="14" r="6"/><circle cx="12" cy="11.5" r="8.5"/></svg>';
+const PAGE_ICON =
+  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>';
+
+/** What the window shows; `login`: whose Holy Graph, if it isn't yours. */
+type View = { name: 'milestones' } | { name: 'graph'; login?: string };
+const MILESTONES: View = { name: 'milestones' };
+// In the address while the window is open: a refresh or a shared link reopens it.
+const hashOf = (v: View) => (v.name === 'milestones' ? '#milestones' : `#holy-graph${v.login ? `/${v.login}` : ''}`);
+function viewOf(hash: string): View | undefined {
+  if (hash === '#milestones') return MILESTONES;
+  const m = /^#holy-graph(?:\/([a-z0-9-]{1,32}))?$/i.exec(hash);
+  return m ? { name: 'graph', login: otherLogin(m[1]) } : undefined;
+}
+
 const NAMES = ['Milestone 0', 'Milestone 1', 'Milestone 2', 'Milestone 3', 'Milestone 4', 'Milestone 5', 'Milestone 6', 'Transcended', 'Alumni'];
 const TRANS = 7; // the transcenders' band, outside milestone 6
 const COL_PAD = 30; // the funnel's edge, past its widest row
@@ -47,13 +64,33 @@ export function addMilestonesButton() {
     e.preventDefault();
     openMilestones();
   });
+  // Links to the Holy Graph open the window, except on its own page.
+  document.addEventListener('click', (e) => {
+    if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return; // a new tab: let it be
+    const a = e.composedPath().find((n): n is HTMLAnchorElement => n instanceof HTMLAnchorElement);
+    if (a && !a.classList.contains('open') && openGraphLink(a.href)) e.preventDefault();
+  });
   // Back closes it, Forward reopens it.
-  const sync = () => (location.hash === HASH ? openMilestones() : host && close());
+  const sync = () => {
+    const view = viewOf(location.hash);
+    if (view) openWindow(view);
+    else if (host) close();
+  };
   window.addEventListener('hashchange', sync);
   sync();
 }
 
+/** Opens the window if `href` is the Holy Graph's page, and we aren't on it. */
+export function openGraphLink(href: string): boolean {
+  const url = URL.parse(href);
+  if (!url || url.origin + url.pathname.replace(/\/$/, '') !== GRAPH_PAGE || onGraphPage()) return false;
+  openWindow({ name: 'graph', login: otherLogin(url.searchParams.get('login')) });
+  return true;
+}
+
 let host: HTMLElement | undefined;
+let shown: View | undefined;
+let turn = 0; // of the views shown: an answer for an earlier one is dropped
 let onKey: ((e: KeyboardEvent) => void) | undefined;
 let retry: ReturnType<typeof setTimeout> | undefined;
 let began: number | undefined; // when this window first showed the rings (the opening zoom)
@@ -64,49 +101,47 @@ let hashBefore = ''; // put back on closing
 const address = (hash: string) => location.pathname + location.search + hash;
 
 function close() {
-  if (location.hash === HASH) history.replaceState(history.state, '', address(hashBefore));
+  if (shown && location.hash === hashOf(shown)) history.replaceState(history.state, '', address(hashBefore));
   disposeWindow?.();
   disposeWindow = undefined;
   host?.remove();
   host = undefined;
+  shown = undefined;
+  turn++;
   began = undefined;
   clearTimeout(retry);
   if (onKey) document.removeEventListener('keydown', onKey, true);
   document.documentElement.classList.remove('ir-scroll-lock');
 }
 
-export function openMilestones() {
-  if (host) return;
-  hashBefore = location.hash === HASH ? '' : location.hash;
-  if (location.hash !== HASH) history.pushState(history.state, '', address(HASH));
+export const openMilestones = () => openWindow(MILESTONES);
+
+function openWindow(view: View) {
+  if (host) return show(view);
+  hashBefore = viewOf(location.hash) ? '' : location.hash;
+  if (location.hash !== hashOf(view)) history.pushState(history.state, '', address(hashOf(view)));
   host = document.createElement('div');
   host.id = HOST_ID;
   const root = host.attachShadow({ mode: 'open' });
   setHTML(
     root,
-    `<style>${winCss}${css}</style>
+    `<style>${winCss}${css}${graphCss}</style>
      <div class="bg">
        <div class="window-frame">
-         <section class="win" role="dialog" aria-label="Milestones">
+         <section class="win" role="dialog">
            <header>
-             <h2>${ICON} <span>Milestones</span></h2>
-             <div class="tools">
-               <span class="count"></span>
-               <div class="seg">
-                 <button data-c="all" aria-pressed="true">All</button>
-                 <button data-c="new" aria-pressed="false">Python</button>
-                 <button data-c="old" aria-pressed="false">C/C++</button>
-                 <button data-c="friends" aria-pressed="false">Friends</button>
-                 <button data-c="ir" class="ir" aria-pressed="false" title="Intra Reimagined users" aria-label="Intra Reimagined users" hidden>${IR_MARK}</button>
-               </div>
-               <input type="search" placeholder="Find a login" spellcheck="false" autocomplete="off">
+             <div class="seg views">
+               <button type="button" data-v="milestones">${ICON}<span>Milestones</span></button>
+               <button type="button" data-v="graph">${GRAPH_ICON}<span>Holy graph</span></button>
              </div>
+             <div class="tools"></div>
              <div class="btns">
+               <a class="btn open" title="Open as a page" aria-label="Open as a page">${PAGE_ICON}</a>
                ${MAXIMIZE_BUTTON}
                <button class="btn x" type="button" title="Close (Esc)" aria-label="Close">✕</button>
              </div>
            </header>
-           <div class="body"><div class="msg">Loading milestones…</div></div>
+           <div class="body"></div>
          </section>
        </div>
      </div>`,
@@ -115,6 +150,10 @@ export function openMilestones() {
   document.documentElement.classList.add('ir-scroll-lock');
   const bg = root.querySelector<HTMLElement>('.bg')!;
   disposeWindow = setupWindow(root);
+  root.querySelector('.views')!.addEventListener('click', (e) => {
+    const name = (e.target as Element).closest<HTMLElement>('[data-v]')?.dataset.v;
+    if (name && name !== shown?.name) show(name === 'graph' ? { name } : MILESTONES);
+  });
   root.querySelector('.x')!.addEventListener('click', close);
   bg.addEventListener('mousedown', (e) => e.target === bg && close());
   onKey = (e) => {
@@ -125,10 +164,55 @@ export function openMilestones() {
     close();
   };
   document.addEventListener('keydown', onKey, true);
-  void open(root);
+  show(view);
 }
 
-function open(root: ShadowRoot) {
+/** Puts a view in the open window. */
+function show(view: View) {
+  if (shown && hashOf(shown) === hashOf(view)) return;
+  shown = view;
+  const mine = ++turn;
+  clearTimeout(retry);
+  began = undefined;
+  if (location.hash !== hashOf(view)) history.replaceState(history.state, '', address(hashOf(view)));
+  const root = host!.shadowRoot!;
+  const graph = view.name === 'graph';
+  const $ = <T extends HTMLElement>(sel: string) => root.querySelector<T>(sel)!;
+  $('.win').setAttribute('aria-label', graph ? 'Holy graph' : 'Milestones');
+  for (const b of root.querySelectorAll<HTMLElement>('.views button')) b.setAttribute('aria-pressed', String(b.dataset.v === view.name));
+  $('.views [data-v="graph"] span').textContent = graph && view.login ? `Holy graph · ${view.login}` : 'Holy graph';
+  $('.open').hidden = !graph; // Milestones has no page of its own
+  // New ones: what's still on its way to the other view has nowhere to go.
+  const tools = document.createElement('div');
+  tools.className = graph ? 'tools ir-graph-tools' : 'tools';
+  $('.tools').replaceWith(tools);
+  const body = document.createElement('div');
+  body.className = 'body';
+  $('.body').replaceWith(body);
+  if (graph) {
+    $<HTMLAnchorElement>('.open').href = graphUrl(view.login);
+    message(root, 'Loading the Holy Graph…');
+    const into = document.createElement('div');
+    into.className = 'ir-graph';
+    showGraph(into, tools, view.login).then(
+      () => mine === turn && body.replaceChildren(into),
+      () => mine === turn && message(root, 'Couldn’t load the Holy Graph. Try again later.'),
+    );
+    return;
+  }
+  setHTML(
+    tools,
+    `<span class="count"></span>
+     <div class="seg curr">
+       <button data-c="all" aria-pressed="true">All</button>
+       <button data-c="new" aria-pressed="false">Python</button>
+       <button data-c="old" aria-pressed="false">C/C++</button>
+       <button data-c="friends" aria-pressed="false">Friends</button>
+       <button data-c="ir" class="ir" aria-pressed="false" title="Intra Reimagined users" aria-label="Intra Reimagined users" hidden>${IR_MARK}</button>
+     </div>
+     <input type="search" placeholder="Find a login" spellcheck="false" autocomplete="off">`,
+  );
+  message(root, 'Loading milestones…');
   if (last) mount(root, last);
   void load(root, Date.now(), last?.refreshedAt);
 }
@@ -143,8 +227,9 @@ const WAIT_MS = 5 * 60_000; // how long we keep asking while the server's first 
 
 /** Asks the server; `shown` is when the list already on screen (from memory) was made. */
 async function load(root: ShadowRoot, since: number, shown?: number) {
+  const mine = turn;
   const r = await fetchMilestones();
-  if (root.host !== host) return; // closed, or closed and reopened: this window is gone
+  if (mine !== turn) return; // closed, or showing something else
   if (r.state === 'ok') {
     const list: List = { refreshedAt: r.refreshedAt, students: r.students, anon: r.anon };
     // What's on screen is current (who uses the extension can change without a new list).
@@ -177,7 +262,7 @@ function spread(anon: MilestoneStudent[], shown: MilestoneStudent[]): MilestoneS
 
 function mount(root: ShadowRoot, { students, anon }: List) {
   const body = root.querySelector('.body')!;
-  const seg = root.querySelector<HTMLElement>('.seg')!;
+  const seg = root.querySelector<HTMLElement>('.curr')!;
   const input = root.querySelector('input')!;
   const count = root.querySelector('.count')!;
   // Python / C/C++ only once the server sends each student's curriculum; a remount keeps the choice.
@@ -191,7 +276,9 @@ function mount(root: ShadowRoot, { students, anon }: List) {
   if (!anon && curr === 'ir') curr = 'all';
   // Your friends (and you), for the Friends filter: asked for once per window.
   let friends: Set<string> | undefined;
+  const mine = turn;
   void fetchFriends().then((list) => {
+    if (mine !== turn) return;
     friends = new Set(Array.isArray(list) ? list : []);
     const me = myLogin() ?? rememberedLogin();
     if (me) friends.add(me);

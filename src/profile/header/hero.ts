@@ -579,6 +579,8 @@ const ICON = {
 };
 const icon = (name: keyof typeof ICON) =>
   `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICON[name]}</svg>`;
+/** The Holy Graph's, for its window too (milestones/milestones.ts). */
+export const GRAPH_ICON = icon('graph');
 
 /** dd.mm.yyyy → epoch ms */
 const parseDmy = (s?: string) => {

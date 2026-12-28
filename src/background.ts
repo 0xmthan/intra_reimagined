@@ -56,13 +56,16 @@ api.alarms.onAlarm.addListener((alarm) => {
 // A new version is downloaded: switch to it now. Open intra tabs pick it up on their next load.
 api.runtime.onUpdateAvailable.addListener(() => api.runtime.reload());
 
-// ---------- reading intra pages for our windows (core/intra-page.ts: Clusters, Shop, Achievements) ----------
+// ---------- reading intra pages for our windows (core/intra-page.ts: Clusters, Shop, Achievements, the Holy Graph) ----------
 // A page can't read another intra site, so it asks here. Read-only, and only these pages.
 const READABLE = [
   /^https:\/\/meta\.intra\.42\.fr\/clusters(\.json)?$/,
   /^https:\/\/cdn\.intra\.42\.fr\/cluster\/image\/\d+\/[^/?#]+\.svg$/,
   /^https:\/\/shop\.intra\.42\.fr\/$/,
   /^https:\/\/profile\.intra\.42\.fr\/users\/[a-z0-9-]{1,32}\/achievements$/,
+  /^https:\/\/projects\.intra\.42\.fr\/projects\/graph(\?login=[a-z0-9-]{1,32})?$/,
+  /^https:\/\/projects\.intra\.42\.fr\/project_data\.json\?cursus_id=\d+&campus_id=\d*(&login=[a-z0-9-]{1,32})?$/,
+  /^https:\/\/projects\.intra\.42\.fr\/projects\/[\w.-]{1,100}$/, // a team's size
 ];
 interface MessageApi {
   runtime: { onMessage: { addListener(cb: (msg: unknown, sender: unknown, reply: (answer: unknown) => void) => boolean): void } };

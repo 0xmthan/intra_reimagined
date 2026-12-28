@@ -64,6 +64,28 @@ header {
   background: var(--ir-accent-soft);
   color: var(--ir-text);
 }
+/* Which of the two it shows, at the top left. */
+.views button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 30px;
+  padding: 0 12px;
+  font-size: 15px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.views button[aria-pressed='true'] {
+  background: rgba(var(--ir-accent-rgb), 0.16);
+  color: var(--ir-accent-hi);
+}
+.views svg {
+  width: 18px;
+  height: 18px;
+}
+.btn.open[hidden] {
+  display: none;
+}
 .count {
   color: var(--ir-faint);
   font-size: 13px;

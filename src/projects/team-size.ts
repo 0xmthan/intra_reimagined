@@ -2,6 +2,8 @@
 // project's own page ("Your team must contain between 2 and 4 students"), so that page is read once,
 // for a project you stop on, and the answer kept for a month. Never for all of them at a time.
 
+import { parsePage, readIntra } from '../core/intra-page';
+
 const KEY = 'ir-team-sizes';
 const MONTH = 30 * 24 * 3600 * 1000;
 
@@ -34,9 +36,7 @@ export function askTeamSize(slug: string): Promise<string | undefined> {
 }
 
 async function fromPage(slug: string) {
-  const res = await fetch(`/projects/${encodeURIComponent(slug)}`, { credentials: 'include', headers: { Accept: 'text/html' } });
-  if (!res.ok) return undefined;
-  const text = new DOMParser().parseFromString(await res.text(), 'text/html').body.textContent ?? '';
+  const text = parsePage(await readIntra(`https://projects.intra.42.fr/projects/${encodeURIComponent(slug)}`)).body.textContent ?? '';
   const [, min, max] = text.match(/team\s+must\s+contain\s+between\s+(\d+)\s+and\s+(\d+)\s+students/i) ?? [];
   if (!min) return undefined;
   const size = min === max ? min : `${min}–${max}`;
