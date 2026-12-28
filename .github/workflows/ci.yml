@@ -64,6 +64,7 @@ jobs:
               - '.env'
             server:
               - 'server/**'
+              - 'public/icon.svg'
               - '.github/deploy-server.sh'
 
   check:
@@ -100,7 +101,7 @@ jobs:
 
       - name: Server starts and answers /health
         run: |
-          docker build -t ir-server-check server
+          docker build -t ir-server-check --build-context public=public server
           # Dummy credentials: it only has to boot (no database, no calls to 42).
           docker run -d --name ir-server-check -p 8787:8787 \
             -e FT_UID=ci -e FT_SECRET=ci -e AUTH_SECRET="$(openssl rand -hex 32)" -e PUBLIC_URL=http://127.0.0.1:8787 \
@@ -223,6 +224,7 @@ jobs:
       - uses: docker/build-push-action@v7
         with:
           context: server
+          build-contexts: public=public
           platforms: linux/amd64,linux/arm64
           push: true
           # :sha-<commit> is what gets deployed (and rolled back to); :latest follows it.

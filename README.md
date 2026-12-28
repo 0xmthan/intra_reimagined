@@ -1,5 +1,5 @@
 <h1 align="center">
-  <img src="public/icon.svg" alt="" width="64" height="64" align="center" />
+  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/icon-dark.svg" /><img src="public/icon.svg" alt="" width="64" height="64" align="center" /></picture>
   &nbsp;Intra Reimagined
 </h1>
 

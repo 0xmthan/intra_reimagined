@@ -5,7 +5,8 @@
 // so leave it alone for typos.
 import { readFileSync } from 'node:fs';
 import type { ServerResponse } from 'node:http';
-import { PLANET, REPO } from './releases.ts';
+import { LOGO } from './logo.ts';
+import { REPO } from './releases.ts';
 
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
@@ -45,7 +46,7 @@ const page = (title: string, description: string, other: string, file: string) =
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="description" content="${description}">
 <title>${title} · Intra Reimagined</title>
-<link rel="icon" href="data:image/svg+xml,${encodeURIComponent(PLANET.replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" '))}">
+<link rel="icon" href="data:image/svg+xml,${encodeURIComponent(LOGO)}">
 <style>
   :root { --bg: #f4f5f7; --card: #fff; --text: #1d2129; --muted: #5b6270; --line: rgba(0,0,0,.09); --link: #007a7c; --soft: rgba(0,186,188,.09); color-scheme: light dark; }
   @media (prefers-color-scheme: dark) { :root { --bg: #0b0d11; --card: #14171d; --text: #e2e4ea; --muted: #a1a7b5; --line: rgba(255,255,255,.1); --link: #2fd3d5; --soft: rgba(0,186,188,.1); } }
@@ -75,7 +76,7 @@ const page = (title: string, description: string, other: string, file: string) =
 </head>
 <body>
 <main>
-  ${PLANET.replace('<svg ', '<svg class="logo" ')}
+  ${LOGO.replace('<svg ', '<svg class="logo" aria-hidden="true" ')}
   ${render(readFileSync(new URL(`./legal/${file}`, import.meta.url), 'utf8'))}
   <footer>${other}<a href="/install">Install</a><a href="${REPO}">GitHub</a></footer>
 </main>

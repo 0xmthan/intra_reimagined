@@ -18,6 +18,8 @@ COPY lib ./lib
 COPY routes ./routes
 COPY services ./services
 COPY web ./web
+# The logo (web/logo.ts), from the extension's folder: docker build --build-context public=public server
+COPY --from=public icon.svg /public/icon.svg
 
 ENV NODE_ENV=production HOST=0.0.0.0 PORT=8787
 EXPOSE 8787

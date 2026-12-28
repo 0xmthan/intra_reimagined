@@ -6,8 +6,9 @@
 // Checked at most every 30 minutes (the server caches the answer for 5); "Later" hides it for a day.
 // A version the server doesn't allow anymore (REQUIRED in server/web/releases.ts) gets a popup
 // instead, which only leaves updating or the original intra (mustUpdate).
-import { PLANET, ask } from './gate';
+import { ask } from './gate';
 import { setHTML } from './html';
+import { LOGO } from './logo';
 import { setOff } from './switches';
 
 const IR_API = (import.meta.env.VITE_IR_API as string | undefined)?.replace(/\/+$/, '');
@@ -112,7 +113,7 @@ export async function notifyUpdate() {
     root,
     `<style>${CSS}</style>
     <div class="card" role="status">
-      <div class="logo">${PLANET}</div>
+      <div class="logo">${LOGO}</div>
       <div class="text">
         <b>Update available</b>
         <span>Intra Reimagined ${info.latest} is out (you have ${info.current}).${isFirefox() ? ' Firefox asks to install it, then you\'re on the new one.' : ''}</span>
@@ -143,7 +144,7 @@ const CSS = `
   font: 14px/1.45 futura-pt, Helvetica, Arial, sans-serif;
   animation: rise 220ms cubic-bezier(.2, .8, .2, 1);
 }
-.logo { flex: none; width: 36px; height: 36px; border-radius: 10px; background: #00babc; display: grid; place-items: center; }
+.logo { flex: none; width: 36px; height: 36px; border-radius: 10px; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.12); display: grid; place-items: center; }
 .logo svg { width: 36px; height: 36px; }
 .text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 b { font-size: 15px; font-weight: 600; }

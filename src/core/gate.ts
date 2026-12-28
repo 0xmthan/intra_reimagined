@@ -4,6 +4,7 @@
 // (Content scripts can't count on reading storage.session in Firefox, so this uses storage.local.)
 // They live in a shadow root so intra's CSS (and ours) can't reach them.
 import { setHTML } from './html';
+import { LOGO } from './logo';
 import { MASCOT } from './mascot';
 
 const IR_API = (import.meta.env.VITE_IR_API as string | undefined)?.replace(/\/+$/, '');
@@ -35,14 +36,6 @@ export async function dismiss(key: string) {
     // no storage: the popup simply comes back on the next page
   }
 }
-
-/** The extension's mark (public/icon.svg without its square): white planet, ring cut out in teal. */
-export const PLANET = `<svg viewBox="0 0 128 128" aria-hidden="true"><g transform="translate(64 64) scale(.88) rotate(-22) translate(-64 -64)" fill="none" stroke-linecap="round">
-  <path d="M12 64A52 14 0 0 1 116 64" stroke="#fff" stroke-width="7"/>
-  <circle cx="64" cy="64" r="27" fill="#fff" stroke="none"/>
-  <path d="M116 64A52 14 0 0 1 12 64" stroke="#00babc" stroke-width="15"/>
-  <path d="M116 64A52 14 0 0 1 12 64" stroke="#fff" stroke-width="7"/>
-</g></svg>`;
 
 interface Step {
   title: string;
@@ -248,11 +241,11 @@ button {
   position: fixed; right: 16px; bottom: 16px; z-index: 2147483646;
   display: flex; align-items: center; gap: 0; height: 36px; padding: 0 9px;
   border: 0; border-radius: 18px; cursor: pointer;
-  background: #00babc; color: #fff; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25);
+  background: #14171d; color: #fff; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.16), 0 6px 18px rgba(0, 0, 0, 0.25);
   font: 600 13px/1 futura-pt, Helvetica, Arial, sans-serif;
   opacity: 0.85; transition: opacity 150ms, gap 150ms;
 }
-svg { width: 20px; height: 20px; flex: none; }
+svg { width: 24px; height: 24px; margin: 0 -3px; flex: none; }
 span { max-width: 0; overflow: hidden; white-space: nowrap; transition: max-width 200ms ease; }
 button:hover, button:focus-visible { opacity: 1; gap: 8px; }
 button:hover span, button:focus-visible span { max-width: 140px; }
@@ -274,7 +267,7 @@ function pill(title: string, label: string, onClick: () => void) {
   const host = document.createElement('intra-reimagined-login');
   const root = host.attachShadow({ mode: 'closed' });
   setHTML(root, `<style>${PILL_CSS}</style>
-    <button aria-label="${esc(title)}" title="${esc(title)}">${PLANET}<span>${esc(label)}</span></button>`);
+    <button aria-label="${esc(title)}" title="${esc(title)}">${LOGO}<span>${esc(label)}</span></button>`);
   root.querySelector('button')!.addEventListener('click', onClick);
   document.documentElement.appendChild(host);
 }

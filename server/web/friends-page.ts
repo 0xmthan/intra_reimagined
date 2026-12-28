@@ -9,6 +9,7 @@
 //   GET /friends/app.css, /friends/app.js
 import type { ServerResponse } from 'node:http';
 import { TERMS_VERSION } from './legal.ts';
+import { LOGO } from './logo.ts';
 
 const CSP = [
   "default-src 'none'",
@@ -21,7 +22,6 @@ const CSP = [
   "frame-ancestors 'none'",
 ].join('; ');
 
-const ICON = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128"><rect width="128" height="128" rx="30" fill="#00babc"/><g transform="translate(64 64) scale(.88) rotate(-22) translate(-64 -64)" fill="none" stroke-linecap="round"><path d="M12 64A52 14 0 0 1 116 64" stroke="#fff" stroke-width="7"/><circle cx="64" cy="64" r="27" fill="#fff" stroke="none"/><path d="M116 64A52 14 0 0 1 12 64" stroke="#00babc" stroke-width="15"/><path d="M116 64A52 14 0 0 1 12 64" stroke="#fff" stroke-width="7"/></g></svg>`;
 
 const HTML = `<!doctype html>
 <html lang="en">
@@ -33,8 +33,8 @@ const HTML = `<!doctype html>
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="robots" content="noindex">
 <title>Friends · Intra Reimagined</title>
-<link rel="icon" href="data:image/svg+xml,${encodeURIComponent(ICON)}">
-<link rel="apple-touch-icon" href="data:image/svg+xml,${encodeURIComponent(ICON)}">
+<link rel="icon" href="data:image/svg+xml,${encodeURIComponent(LOGO)}">
+<link rel="apple-touch-icon" href="data:image/svg+xml,${encodeURIComponent(LOGO)}">
 <link rel="stylesheet" href="/friends/app.css">
 <script src="/friends/app.js" defer></script>
 </head>
@@ -43,7 +43,7 @@ const HTML = `<!doctype html>
 <div class="shade" aria-hidden="true"></div>
 <main class="panel" id="app">
   <section id="signin" hidden>
-    <div class="logo">${ICON}</div>
+    <div class="logo">${LOGO}</div>
     <h1>Your friends, anywhere</h1>
     <p>Log in with 42 to see your Intra Reimagined friends list: who's on campus, their seat, level and logtime.</p>
     <button id="login" class="primary">Log in with 42</button>

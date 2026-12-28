@@ -4,7 +4,7 @@
 // clears the note, so it shows until it's been closed once.
 // The settings page opens the same popup with every version (showChangelog).
 import changelog from 'virtual:ir-changelog';
-import { PLANET } from '../core/gate';
+import { LOGO } from '../core/logo';
 import { renderMarkdown } from '../core/markdown';
 import { showPopup } from '../ui/popup';
 
@@ -26,7 +26,7 @@ export async function showWhatsNew() {
   const notes = changelog.find((v) => v.version === version)?.notes;
   await showPopup({
     label: 'Intra Reimagined was updated',
-    head: `<div class="logo">${PLANET}</div><div><h2>Intra Reimagined was updated</h2><p>You're now on version ${version}.</p></div>`,
+    head: `<div class="logo">${LOGO}</div><div><h2>Intra Reimagined was updated</h2><p>You're now on version ${version}.</p></div>`,
     content: notes ? renderMarkdown(notes) : undefined, // none: released without a changelog entry
     css: CSS,
     button: 'Got it',
@@ -62,7 +62,7 @@ export function showChangelog() {
   }
   return showPopup({
     label: 'Changelog',
-    head: `<div class="logo">${PLANET}</div><div><h2>Changelog</h2><p>What changed in each version.</p></div>`,
+    head: `<div class="logo">${LOGO}</div><div><h2>Changelog</h2><p>What changed in each version.</p></div>`,
     content,
     css: CSS,
     button: 'Close',
@@ -72,7 +72,7 @@ export function showChangelog() {
 
 const CSS = `
 header { display: flex; align-items: center; gap: 14px; }
-.logo { flex: none; width: 44px; height: 44px; border-radius: 12px; background: #00babc; }
+.logo { flex: none; width: 44px; height: 44px; border-radius: 12px; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.12); }
 .logo svg { display: block; width: 44px; height: 44px; }
 h2 { margin: 0; font-size: 19px; font-weight: 600; line-height: 1.3; }
 header p { margin: 2px 0 0; color: var(--ir-muted); }

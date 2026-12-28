@@ -1,12 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
-  <mask id="gap" maskUnits="userSpaceOnUse" x="0" y="0" width="128" height="128">
-    <rect width="128" height="128" fill="#fff"/>
-    <path d="M116 64A52 14 0 0 1 12 64" fill="none" stroke="#000" stroke-width="15"/>
-  </mask>
   <rect width="128" height="128" rx="30" fill="#14171d"/>
   <g transform="translate(64 64) scale(.88) rotate(-22) translate(-64 -64)" fill="none" stroke-linecap="round">
     <path d="M12 64A52 14 0 0 1 116 64" stroke="#fff" stroke-width="7"/>
-    <circle cx="64" cy="64" r="27" fill="#ff7a6b" mask="url(#gap)"/>
+    <circle cx="64" cy="64" r="27" fill="#ff7a6b" stroke="none"/>
+    <path d="M98 74.6A52 14 0 0 1 30 74.6" stroke="#14171d" stroke-width="15" stroke-linecap="butt"/>
     <path d="M116 64A52 14 0 0 1 12 64" stroke="#fff" stroke-width="7"/>
   </g>
 </svg>

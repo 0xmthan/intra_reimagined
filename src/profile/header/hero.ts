@@ -12,6 +12,7 @@ import { bindPaceTooltips, fmtIsoDate, loadPace, paceSegments, paceTrackHtml } f
 import type { PaceProfile } from '../../pace/types';
 import { addTooltip } from '../../ui/tooltip';
 import { myLogin } from '../../core/me';
+import { LOGO } from '../../core/logo';
 import { openPiscineList } from '../windows/piscine-list';
 import { openTitleHolders } from '../windows/title-holders';
 import { NEEDS_LOGIN, connect } from '../../core/auth';
@@ -362,7 +363,7 @@ export function mountHero() {
 }
 
 /** The extension's logo (public/icon.svg), for the "uses Intra Reimagined" badge. */
-export const IR_MARK = `<svg viewBox="0 0 128 128" aria-label="Intra Reimagined user"><rect width="128" height="128" rx="30" fill="#14171d"/><g transform="translate(64 64) scale(.88) rotate(-22) translate(-64 -64)" fill="none" stroke-linecap="round"><path d="M12 64A52 14 0 0 1 116 64" stroke="#fff" stroke-width="7"/><circle cx="64" cy="64" r="27" fill="#ff7a6b" stroke="none"/><path d="M98 74.6A52 14 0 0 1 30 74.6" stroke="#14171d" stroke-width="15" stroke-linecap="butt"/><path d="M116 64A52 14 0 0 1 12 64" stroke="#fff" stroke-width="7"/></g></svg>`;
+export const IR_MARK = LOGO.replace('aria-hidden="true"', 'aria-label="Intra Reimagined user"');
 
 /** The same mark in gold, for people who helped build it: a dark planet on gold (white on gold washes out). */
 export const IR_MARK_GOLD = IR_MARK.replace('Intra Reimagined user', 'Intra Reimagined contributor')
