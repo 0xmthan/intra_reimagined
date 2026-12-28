@@ -1,4 +1,4 @@
-// The achievements page (/users/<login>/achievements, also inside our Achievements window), rebuilt
+// The achievements page (/users/<login>/achievements, also what our Achievements window shows), rebuilt
 // from what intra puts in it, after Minecraft's advancements screen (all drawn here, in the theme's colours):
 //   - an XP bar: earned of total, with tier counts as copper, iron, gold and diamond
 //   - a tab per category on a window's edge, Earned / Locked / All, and a search
@@ -149,6 +149,7 @@ function tooltip(root: HTMLElement, of: WeakMap<Element, Ach>) {
   return hide;
 }
 
+/** Intra's achievements page: ours in place of its list. */
 export function reworkAchievementsPage() {
   if (!/^\/users\/[a-z0-9-]+\/achievements\/?$/i.test(location.pathname)) return;
   const host = document.querySelector<HTMLElement>('.achievements-container');
@@ -157,6 +158,11 @@ export function reworkAchievementsPage() {
   if (!all.length) return;
   host.dataset.irDone = '1';
   document.documentElement.classList.add('ir-achp-page');
+  host.replaceChildren(buildAchievements(all));
+}
+
+/** The whole screen, for the page above and for our Achievements window (slots.ts). */
+export function buildAchievements(all: Ach[]): HTMLElement {
   const gs = groups(all);
   const earned = all.filter((a) => a.done);
   const kinds = [...KINDS];
@@ -284,5 +290,5 @@ export function reworkAchievementsPage() {
     empty.hidden = shown > 0;
   }
   update();
-  host.replaceChildren(root);
+  return root;
 }

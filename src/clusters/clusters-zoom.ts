@@ -1,4 +1,4 @@
-// Clusters map (meta.intra.42.fr/clusters, also inside our Clusters window): pinch to zoom, drag to
+// Clusters map (meta.intra.42.fr/clusters, and our Clusters window: clusters-map.ts): pinch to zoom, drag to
 // pan once zoomed, double-tap to zoom in / back out. A mouse wheel or a trackpad pinch (ctrl + wheel)
 // zooms, and once zoomed a drag or a two-finger scroll moves the map.
 // Each floor is an inline SVG, so zooming moves its viewBox: it stays sharp, and intra's seats
@@ -17,7 +17,7 @@ const parse = (vb: string | null): Box | undefined => {
   return n && n.length === 4 && n.every(Number.isFinite) ? { x: n[0], y: n[1], w: n[2], h: n[3] } : undefined;
 };
 
-function attach(container: HTMLElement) {
+export function attachZoom(container: HTMLElement) {
   const svg = container.querySelector<SVGSVGElement>(':scope > svg');
   if (!svg || svg.dataset.irZoom) return;
   const base = parse(svg.getAttribute('viewBox'));
@@ -234,16 +234,15 @@ function attach(container: HTMLElement) {
 }
 
 /**
- * ?ir-seat=k0m07s03 (our Clusters window opened from someone's seat): switch to that seat's floor,
- * ring the seat, start zoomed in on it, pull back to the whole floor, then name the floor.
+ * Our Clusters window opened from someone's seat: switch to that seat's floor, ring the seat, start
+ * zoomed in on it, pull back to the whole floor, then name the floor.
  */
-function showSeat(seat: string) {
-  const rect = document.querySelector<SVGGraphicsElement>(`.map-container svg rect[id="${CSS.escape(seat)}"]`);
+export function showSeat(root: HTMLElement, seat: string, showFloor: (pane: HTMLElement) => void) {
+  const rect = root.querySelector<SVGGraphicsElement>(`.map-container svg rect[id="${CSS.escape(seat)}"]`);
   const svg = rect?.ownerSVGElement;
   const pane = rect?.closest<HTMLElement>('.tab-pane');
-  if (!rect || !svg || !pane) return false;
-  // intra's floor tabs (Bootstrap): click the one for this pane.
-  if (!pane.classList.contains('active')) document.querySelector<HTMLElement>(`a[data-toggle="tab"][href="#${CSS.escape(pane.id)}"]`)?.click();
+  if (!rect || !svg || !pane) return;
+  showFloor(pane);
   const b = rect.getBBox();
   const cx = b.x + b.width / 2;
   const cy = b.y + b.height / 2;
@@ -283,7 +282,6 @@ function showSeat(seat: string) {
     svg.closest('.map-container')?.scrollIntoView({ block: 'nearest' });
   };
   go();
-  return true;
 }
 
 export function initClusterZoom() {
@@ -294,20 +292,10 @@ export function initClusterZoom() {
     queued = true;
     requestAnimationFrame(() => {
       queued = false;
-      document.querySelectorAll<HTMLElement>('.map-container').forEach(attach);
+      document.querySelectorAll<HTMLElement>('.map-container').forEach(attachZoom);
     });
   };
   run();
-  const seat = new URLSearchParams(location.search).get('ir-seat');
-  if (seat && /^[a-z0-9]{2,20}$/i.test(seat)) {
-    // The maps get their people a moment after load: try until the seat is there.
-    let tries = 0;
-    const find = () => {
-      if (showSeat(seat.toLowerCase()) || ++tries > 30) return;
-      setTimeout(find, 200);
-    };
-    requestAnimationFrame(() => requestAnimationFrame(find));
-  }
   // Floors' maps may be (re)drawn later by intra's script.
   new MutationObserver(run).observe(document.body, { childList: true, subtree: true });
 }

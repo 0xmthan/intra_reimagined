@@ -1,6 +1,9 @@
 // Manage slots (profile.intra.42.fr/slots) opens in a window over the page, like Clusters
 // (clusters.ts), instead of leaving it. Closing it tells the Evaluations card to refresh its slots.
-import { bindPopupHash, openFramePopup } from '../clusters/clusters';
+import { bindPopupHash, openPanel } from '../clusters/clusters';
+import { loadAchievements } from '../profile/cards/achievements';
+import { buildAchievements } from '../profile/achievements-page';
+import { renderSlotsCalendar } from './slots-calendar';
 
 export const SLOTS_URL = 'https://profile.intra.42.fr/slots';
 export const SLOTS_CHANGED = 'ir-slots-changed';
@@ -9,10 +12,11 @@ const ICON =
   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18M12 14v4M10 16h4"/></svg>';
 
 export function openSlots() {
-  openFramePopup({
+  openPanel({
     url: SLOTS_URL,
     title: 'Manage slots',
     icon: ICON,
+    render: renderSlotsCalendar,
     onClose: () => document.dispatchEvent(new Event(SLOTS_CHANGED)),
   });
 }
@@ -24,10 +28,15 @@ const ACHIEVEMENTS = /^https:\/\/profile\.intra\.42\.fr\/users\/([a-z0-9-]{1,32}
 /** Someone's achievements in the window; #achievements/<login> in the address while it's open. */
 function openAchievements(login: string) {
   login = login.toLowerCase();
-  openFramePopup({
+  openPanel({
     url: `https://profile.intra.42.fr/users/${login}/achievements`,
     title: 'Achievements',
     icon: TROPHY,
+    render: async (body) => {
+      const all = (await loadAchievements(login))?.all;
+      if (!all?.length) throw new Error('no achievements');
+      body.append(buildAchievements(all));
+    },
     hash: `#achievements/${login}`,
   });
 }
@@ -47,6 +56,7 @@ export function interceptSlotLinks() {
       const page = url.origin + url.pathname.replace(/\/$/, '');
       if (page === location.origin + location.pathname.replace(/\/$/, '')) return; // already on it
       if (page === SLOTS_URL) {
+        if (location.origin !== url.origin) return; // slots can only be changed from intra's profile site: go there
         e.preventDefault();
         openSlots();
       } else if (ACHIEVEMENTS.test(page)) {
@@ -58,7 +68,7 @@ export function interceptSlotLinks() {
   );
 }
 
-// ---------- the slots page itself (full page or in the window), reworked in place ----------
+// ---------- the slots page itself, reworked in place ----------
 // intra's FullCalendar stays (drag to open a slot, drag to move or resize, × to remove); this
 // restyles it (slots.css, html.ir-slots-page) and adds: a hint and legend bar, two-line day
 // headers ("THU" / "19"), short hour labels ("6 AM"), and a line at the current time.

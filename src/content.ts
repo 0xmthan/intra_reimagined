@@ -28,8 +28,8 @@ import { showWhatsNew } from './news/whats-new';
 import { initSearchShortcut, setSidebarTools } from './nav/topbar';
 import { tidySidebar } from './nav/sidebar-links';
 import { isOwnProfilePath, myLogin, rememberLogin, rememberedLogin } from './core/me';
-import { addClustersButton, embedReady, initEmbed, isEmbedFrame } from './clusters/clusters';
-import { addShopWindow, reworkShopPage } from './pages/shop';
+import { addClustersButton } from './clusters/clusters';
+import { addShopWindow, confirmPurchase, reworkShopPage } from './pages/shop';
 import { addMilestonesButton } from './milestones/milestones';
 import { interceptSlotLinks, reworkSlotsPage } from './pages/slots';
 import { initUserTooltips } from './ui/user-tooltip';
@@ -79,27 +79,6 @@ async function main() {
   if (off && (await off)) {
     // Not on 42's own sign-in pages, like the login button (loggedIn).
     if (window === window.top && !/^(api|auth|signin)\.intra\.42\.fr$/.test(location.hostname)) turnOnPill(() => void setOff(false));
-    return;
-  }
-  // The clusters map framed in our Clusters window: themed, but none of the page chrome.
-  if (isEmbedFrame()) {
-    if (document.getElementById(STYLE_ID)) return;
-    injectStyles();
-    initTheme();
-    // Intra's version never shows here either: the window says it's loading until ours is in place.
-    initEmbed();
-    document.documentElement.classList.add(PAGE_PENDING);
-    await domReady();
-    try {
-      reworkSlotsPage();
-      reworkAchievementsPage();
-      reworkShopPage();
-      initClusterZoom();
-      initUserTooltips(); // students on the clusters map
-    } finally {
-      reveal();
-      embedReady();
-    }
     return;
   }
   if (window !== window.top || document.getElementById(STYLE_ID)) return;
@@ -169,6 +148,8 @@ async function build(): Promise<'leaving' | void> {
   tidySidebar();
   addClustersButton();
   addShopWindow(); // the sidebar's Shop opens it in a window (#shop)
+  reworkShopPage(); // intra's shop page, in the same look as the window
+  confirmPurchase(); // the shop, opened from our Shop window's Buy
   interceptSlotLinks();
   initUserTooltips();
   addSettingsButton();

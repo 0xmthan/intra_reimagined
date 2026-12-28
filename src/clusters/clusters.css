@@ -106,10 +106,6 @@ header {
 .bg.maximized header {
   cursor: default;
 }
-/* Frames would swallow the pointer while the window is dragged over them. */
-.bg.interacting iframe {
-  pointer-events: none;
-}
 header {
   display: flex;
   align-items: center;
@@ -160,12 +156,12 @@ h2 svg {
   flex: 1;
   min-height: 0;
 }
-iframe {
-  width: 100%;
+/* What openPanel shows (clusters.ts). */
+::slotted(.ir-panel-body) {
+  box-sizing: border-box;
   height: 100%;
-  border: 0;
-  display: block;
-  background: transparent;
+  overflow: auto;
+  overscroll-behavior: contain;
 }
 .loading {
   position: absolute;

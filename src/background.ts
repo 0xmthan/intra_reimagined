@@ -1,6 +1,8 @@
 // Background (event page): get new versions to users fast. Firefox looks for add-on updates
 // about once a day; we also ask at startup and every hour, and apply an update as soon as
 // Firefox has downloaded it instead of waiting for the next browser restart.
+import { accept } from './core/intra-page';
+
 interface UpdateApi {
   runtime: {
     requestUpdateCheck(): Promise<unknown>;
@@ -47,49 +49,28 @@ api.alarms.onAlarm.addListener((alarm) => alarm.name === ALARM && check());
 // A new version is downloaded: switch to it now. Open intra tabs pick it up on their next load.
 api.runtime.onUpdateAvailable.addListener(() => api.runtime.reload());
 
-// ---------- framing intra pages in our windows (clusters.ts: Clusters, Manage slots, Shop) ----------
-// meta's clusters map, the slots page, achievements pages and the shop refuse to be framed by other pages (X-Frame-Options).
-// When a tab opens one of our windows it asks here, and that tab alone may frame them. (A static
-// rule keyed on the initiator doesn't work: the frame is made by our content script, so Firefox
-// sees the extension, not intra, as its initiator.)
-interface FrameApi {
-  runtime: { onMessage: { addListener(cb: (msg: unknown, sender: { tab?: { id?: number } }) => Promise<unknown> | undefined): void } };
-  tabs: { onRemoved: { addListener(cb: (tabId: number) => void): void } };
-  declarativeNetRequest: {
-    updateSessionRules(o: { removeRuleIds?: number[]; addRules?: unknown[] }): Promise<void>;
-  };
-}
-const frameApi = api as unknown as FrameApi;
-
-function allowFrames(tabId: number) {
-  return frameApi.declarativeNetRequest.updateSessionRules({
-    removeRuleIds: [tabId],
-    addRules: [
-      {
-        id: tabId,
-        priority: 1,
-        action: {
-          type: 'modifyHeaders',
-          responseHeaders: [
-            { header: 'x-frame-options', operation: 'remove' },
-            { header: 'content-security-policy', operation: 'remove' },
-          ],
-        },
-        condition: {
-          regexFilter: '^https://(meta\\.intra\\.42\\.fr/clusters|profile\\.intra\\.42\\.fr/(slots|users/[a-z0-9-]+/achievements)|shop\\.intra\\.42\\.fr/)',
-          resourceTypes: ['sub_frame'],
-          tabIds: [tabId],
-        },
-      },
-    ],
-  });
+// ---------- reading intra pages for our windows (core/intra-page.ts: Clusters, Shop, Achievements) ----------
+// A page can't read another intra site, so it asks here. Read-only, and only these pages.
+const READABLE = [
+  /^https:\/\/meta\.intra\.42\.fr\/clusters(\.json)?$/,
+  /^https:\/\/cdn\.intra\.42\.fr\/cluster\/image\/\d+\/[^/?#]+\.svg$/,
+  /^https:\/\/shop\.intra\.42\.fr\/$/,
+  /^https:\/\/profile\.intra\.42\.fr\/users\/[a-z0-9-]{1,32}\/achievements$/,
+];
+interface MessageApi {
+  runtime: { onMessage: { addListener(cb: (msg: unknown, sender: unknown, reply: (answer: unknown) => void) => boolean): void } };
 }
 
-frameApi.runtime.onMessage.addListener((msg, sender) => {
-  const tabId = sender.tab?.id;
-  if ((msg as { type?: string })?.type !== 'ir-allow-frames' || tabId == null || tabId < 1) return undefined;
-  return allowFrames(tabId).then(() => true, () => false);
-});
-frameApi.tabs.onRemoved.addListener((tabId) => {
-  if (tabId >= 1) frameApi.declarativeNetRequest.updateSessionRules({ removeRuleIds: [tabId] }).catch(() => {});
+async function readIntra(url: string) {
+  const res = await fetch(url, { credentials: 'include', headers: { Accept: accept(url) } });
+  if (!res.ok) throw new Error(`intra ${res.status}`);
+  if (res.redirected && res.url !== url) throw new Error('logged out of intra'); // sent to the sign-in page
+  return res.text();
+}
+
+(api as unknown as MessageApi).runtime.onMessage.addListener((msg, _sender, reply) => {
+  const { type, url } = (msg ?? {}) as { type?: string; url?: unknown };
+  if (type !== 'ir-read-intra' || typeof url !== 'string' || !READABLE.some((r) => r.test(url))) return false;
+  readIntra(url).then((text) => reply({ text }), (e) => reply({ error: String((e as Error).message ?? e) }));
+  return true; // answered later
 });

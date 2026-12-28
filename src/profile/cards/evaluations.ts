@@ -3,6 +3,7 @@
 // move into a collapsed "Patronage reviews (n)" section at the bottom. Intra's "Hide" toggle (it
 // only collapses the whole card) goes away. The header gets an "Open 1h slot" button, and your open
 // (not yet booked) slots show with a way to remove each.
+import { post } from '../../core/intra-post';
 import { SLOTS_CHANGED } from '../../pages/slots';
 
 const SECTION_ID = 'ir-patronage-reviews';
@@ -70,25 +71,6 @@ export function tidyEvaluations() {
 // ---------- evaluation slots (intra's /slots page API) ----------
 const MIN = 60_000;
 type Slot = { id: number | string; ids?: string; start: string; end: string; reserved: boolean };
-
-// Firefox: the page's own fetch, so intra sees a same-origin request (its CSRF check wants that).
-const pageFetch: typeof fetch = (globalThis as { content?: { fetch?: typeof fetch } }).content?.fetch?.bind(
-  (globalThis as { content?: object }).content,
-) ?? fetch;
-
-const csrf = () => document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content ?? '';
-
-async function post(url: string, data: Record<string, string>) {
-  const res = await pageFetch(url, {
-    method: 'POST',
-    credentials: 'include',
-    headers: { Accept: 'application/json', 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8', 'X-CSRF-Token': csrf(), 'X-Requested-With': 'XMLHttpRequest' },
-    body: new URLSearchParams(data),
-  });
-  const json = (await res.json().catch(() => ({}))) as { status?: number; message?: string };
-  if (!res.ok || (json.status && json.status !== 200)) throw new Error(json.message?.replace(/<[^>]+>/g, '') || `Error ${res.status}`);
-  return json;
-}
 
 /** Your slots from now to two weeks out, merged into runs. */
 async function fetchSlots(): Promise<Slot[]> {

@@ -10,7 +10,7 @@ import paceTimeline from './pace/timeline.css?inline'; // the pace milestone tim
 import corePage from './core/page.css?inline'; // what's hidden until our layout is in place
 import navTopbar from './nav/topbar.css?inline'; // the sidebar tools, in place of the top bar
 import navSidebarLinks from './nav/sidebar-links.css?inline'; // Meta's menu links; no scrolling under the search
-import clustersEmbed from './clusters/embed.css?inline'; // the Clusters button and pages framed in our windows
+import clustersEmbed from './clusters/embed.css?inline'; // the Clusters button
 import profileCardsCards from './profile/cards/cards.css?inline'; // the Projects, Skills and Patronages cards
 import profileCardsEvaluations from './profile/cards/evaluations.css?inline'; // the Evaluations card
 import profileHomeGrid from './profile/home-grid.css?inline'; // the card grid of the home page and profiles

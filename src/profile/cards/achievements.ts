@@ -5,6 +5,7 @@
 //   - every achievement earned, by rarity (each series stacked) or newest first, with its badge,
 //     description, date and wallet reward; on your own page each has a pin button
 // "See all achievements" opens that page in a window over this one (like Clusters; slots.ts wires it).
+import { parsePage, readIntra } from '../../core/intra-page';
 import { fetchPins, savePins } from '../data';
 import { myLogin } from '../../core/me';
 
@@ -56,18 +57,17 @@ export function parseAchievements(doc: Document | Element): Ach[] {
   });
 }
 
-const memo = new Map<string, Promise<{ done: Ach[]; total: number } | undefined>>();
+const memo = new Map<string, Promise<{ all: Ach[]; done: Ach[]; total: number } | undefined>>();
 
-function load(login: string) {
+/** Everyone's achievements page, read once per visit. */
+export function loadAchievements(login: string) {
   let p = memo.get(login);
   if (p) return p;
   p = (async () => {
-    const res = await fetch(`/users/${encodeURIComponent(login)}/achievements`, { credentials: 'include', headers: { Accept: 'text/html' } });
-    if (!res.ok) return undefined;
-    const doc = new DOMParser().parseFromString(await res.text(), 'text/html');
+    const doc = parsePage(await readIntra(`https://profile.intra.42.fr/users/${encodeURIComponent(login)}/achievements`));
     const items = parseAchievements(doc);
     const done = items.filter((a) => a.done).sort((a, b) => (b.date ?? 0) - (a.date ?? 0));
-    return { done, total: items.length };
+    return { all: items, done, total: items.length };
   })().catch(() => undefined);
   memo.set(login, p);
   return p;
@@ -313,7 +313,7 @@ export async function reworkAchievements(login: string | undefined) {
   const title = box.querySelector('h4.profile-title');
   if (title?.firstChild?.nodeType === Node.TEXT_NODE) title.firstChild.textContent = 'Achievements ';
   const mine = login === myLogin();
-  const [data, saved] = await Promise.all([load(login), fetchPins(login)]);
+  const [data, saved] = await Promise.all([loadAchievements(login), fetchPins(login)]);
   // Loaded (or not): intra's tiles, hidden while we fetched, go or come back.
   const ready = () => (box.dataset.irAch = 'ready');
   if (!data?.done.length) return ready();
