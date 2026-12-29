@@ -75,6 +75,21 @@ const files = execFileSync('git', ['ls-files', '--cached', '--others', '--exclud
   .filter((f) => f && existsSync(f));
 run('zip', ['-q', src, ...files]);
 
+// Zip for a public ("listed") version on addons.mozilla.org, uploaded there by hand: the same build
+// without our update URL, which Mozilla doesn't allow in those. AMO takes each version number once,
+// so one that was already signed for our server can't be uploaded.
+const amoZip = `release/intra-reimagined-${version}-firefox-store.zip`;
+const amoDir = '.release-firefox-store';
+rmSync(amoZip, { force: true });
+rmSync(amoDir, { recursive: true, force: true });
+cpSync('dist', amoDir, { recursive: true });
+const fm = JSON.parse(readFileSync(`${amoDir}/manifest.json`, 'utf8'));
+delete fm.browser_specific_settings.gecko.update_url;
+writeFileSync(`${amoDir}/manifest.json`, JSON.stringify(fm, null, 2) + '\n');
+run('pnpm', ['exec', 'web-ext', 'lint', '-s', amoDir, '--warnings-as-errors']);
+run('zip', ['-qr', resolve(amoZip), '.'], amoDir);
+rmSync(amoDir, { recursive: true, force: true });
+
 // Chrome zip: the same build, minus what only Firefox understands (its settings and update URL),
 // and with the background script as a service worker (Chrome's MV3 has no event pages; AMO
 // warns about service_worker, so only this zip gets it).
@@ -92,7 +107,7 @@ run('zip', ['-qr', resolve(chrome), '.'], chromeDir);
 rmSync(chromeDir, { recursive: true, force: true });
 
 if (manual) {
-  console.log(`\nReady:\n  extension: ${resolve(ext)}\n  chrome:    ${resolve(chrome)}\n  source:    ${resolve(src)}`);
+  console.log(`\nReady:\n  extension: ${resolve(ext)}\n  firefox store: ${resolve(amoZip)}\n  chrome:    ${resolve(chrome)}\n  source:    ${resolve(src)}`);
   process.exit(0);
 }
 

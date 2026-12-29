@@ -8,5 +8,6 @@ release/
 server/.env
 .release-signed/
 .release-chrome/
+.release-firefox-store/
 web-ext-config.mjs
 .DS_Store

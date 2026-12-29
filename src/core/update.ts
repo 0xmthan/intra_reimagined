@@ -3,6 +3,7 @@
 //  - Firefox updates itself from updates.json, but only checks about once a day (and an extension
 //    can't make it check sooner: runtime.requestUpdateCheck isn't in Firefox). Opening the new .xpi
 //    installs it over this one, so the card's button does that.
+//  - Copies from the browsers' stores are updated by the store: they never get the card.
 // Checked at most every 30 minutes (the server caches the answer for 5); "Later" hides it for a day.
 // A version the server doesn't allow anymore (REQUIRED in server/web/releases.ts) gets a popup
 // instead, which only leaves updating or the original intra (mustUpdate).
@@ -19,7 +20,8 @@ const SNOOZE_FOR = 24 * 3_600_000;
 
 interface Manifest {
   version: string;
-  browser_specific_settings?: unknown;
+  browser_specific_settings?: { gecko?: { update_url?: string } };
+  update_url?: string;
 }
 interface Ext {
   runtime: { getManifest(): Manifest };
@@ -31,6 +33,15 @@ const num = (v: string) => v.split('.').map(Number).reduce((acc, n) => acc * 100
 
 /** Firefox copies carry Firefox's settings in their manifest; the Chrome zip doesn't. */
 const isFirefox = () => !!ext?.runtime.getManifest().browser_specific_settings;
+
+/**
+ * From a browser's store? Then the store updates it. Our Firefox copies carry our update_url, the
+ * store's don't (scripts/release.mjs); Chrome adds its own update_url to what its Web Store installs.
+ */
+const fromStore = () => {
+  const m = ext?.runtime.getManifest();
+  return isFirefox() ? !m?.browser_specific_settings?.gecko?.update_url : !!m?.update_url;
+};
 
 interface Versions {
   latest?: string;
@@ -64,11 +75,11 @@ export async function updateInfo(): Promise<{ current: string; latest?: string; 
     return { current };
   }
   const newer = (v?: string) => (v && num(v) > num(current) ? v : undefined);
-  return { current, latest: newer(found.latest), tooOld: !!newer(found.required) };
+  return { current, latest: fromStore() ? undefined : newer(found.latest), tooOld: !!newer(found.required) };
 }
 
-/** Firefox: the newest .xpi (opening it installs it over this one). Chrome: our GitHub page for now (/install leads there), at its update steps. */
-export const installUrl = () => (isFirefox() ? `${IR_API}/firefox/latest.xpi` : `${IR_API}/install#update`);
+/** Store copies: the store's page. Firefox: the newest .xpi (opening it installs it over this one). Chrome: our GitHub page for now (/install leads there), at its update steps. */
+export const installUrl = () => (fromStore() ? `${IR_API}/install` : isFirefox() ? `${IR_API}/firefox/latest.xpi` : `${IR_API}/install#update`);
 
 /** Is this version too old to use? Then the popup about it stays until they update or go back to the original intra. */
 export async function mustUpdate(): Promise<boolean> {
@@ -78,11 +89,11 @@ export async function mustUpdate(): Promise<boolean> {
   return true;
 }
 
-async function askToUpdate(current: string, latest = '') {
+async function askToUpdate(current: string, latest?: string) {
   const secondary = 'Use the original intra';
   const update = await ask({
     title: 'Please update Intra Reimagined',
-    body: `Your version (${current}) is too old to keep working. Update to ${latest} to keep using it. You stay logged in, with your settings.`,
+    body: `Your version (${current}) is too old to keep working. Update${latest ? ` to ${latest}` : ''} to keep using it. You stay logged in, with your settings.`,
     primary: 'Update',
     secondary,
     mustAnswer: true,
@@ -91,7 +102,7 @@ async function askToUpdate(current: string, latest = '') {
   window.open(installUrl(), '_blank', 'noopener');
   const reload = await ask({
     title: 'Almost done',
-    body: isFirefox() ? "Click Add when Firefox asks to install it, then reload this page." : 'Follow the update steps on the page that just opened, then reload this page.',
+    body: fromStore() ? "Your browser updates it by itself. If it hasn't yet, look for updates on your browser's extensions page, then reload this page." : isFirefox() ? "Click Add when Firefox asks to install it, then reload this page." : 'Follow the update steps on the page that just opened, then reload this page.',
     primary: 'Reload',
     secondary,
     mustAnswer: true,
