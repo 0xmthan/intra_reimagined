@@ -8,7 +8,6 @@ import type { ServerResponse } from 'node:http';
 import { LOGO } from './logo.ts';
 import { REPO } from './releases.ts';
 
-
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 /** **bold** and [links](…); a link to the other file (terms.md) goes to its page (/terms). */
 const inline = (s: string) =>
@@ -39,6 +38,7 @@ function render(md: string): string {
     .join('\n');
 }
 
+// email_off: Cloudflare would hide our address behind a script, which these pages don't allow ("[email protected]").
 const page = (title: string, description: string, other: string, file: string) => `<!doctype html>
 <html lang="en">
 <head>
@@ -75,11 +75,13 @@ const page = (title: string, description: string, other: string, file: string) =
 </style>
 </head>
 <body>
+<!--email_off-->
 <main>
   ${LOGO.replace('<svg ', '<svg class="logo" aria-hidden="true" ')}
   ${render(readFileSync(new URL(`./legal/${file}`, import.meta.url), 'utf8'))}
   <footer>${other}<a href="/install">Install</a><a href="${REPO}">GitHub</a></footer>
 </main>
+<!--/email_off-->
 </body>
 </html>`;
 
