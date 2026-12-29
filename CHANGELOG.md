@@ -2,6 +2,18 @@
 
 What changed in each version of Intra Reimagined.
 
+## 1.0.7 - 2026-12-29
+
+[All commits](https://github.com/0xmthan/intra_reimagined/compare/v1.0.6...v1.0.7)
+
+### Changed
+
+- The first version made for the Chrome Web Store and Firefox Add-ons. It works the same as 1.0.6.
+
+### Fixed
+
+- The Privacy Policy and Terms pages show the email address again.
+
 ## 1.0.6 - 2026-12-29
 
 [All commits](https://github.com/0xmthan/intra_reimagined/compare/v1.0.5...v1.0.6)
