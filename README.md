@@ -32,8 +32,8 @@
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/home-light.webp" />
-    <img src="docs/screenshots/home-dark.webp" alt="The redesigned home page, with strips showing it in dark and light mode with teal and green accents" />
+    <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/readme/home-light.webp" />
+    <img src="docs/screenshots/readme/home-dark.webp" alt="The redesigned home page, with strips showing it in dark and light mode with teal and green accents" />
   </picture>
 </p>
 
@@ -43,7 +43,7 @@ A new header puts your level, coalition, attendance, evaluations, next deadline 
 
 ## A home page worth opening
 
-<img src="docs/screenshots/agenda.webp" align="right" width="38%" alt="Searching every campus event in the Agenda" />
+<img src="docs/screenshots/readme/agenda.webp" align="right" width="38%" alt="Searching every campus event in the Agenda" />
 
 - **Agenda:** search every event at your campus, even past ones, and see who's subscribed and what people thought of it.
 - **Logtime:** your hours since day one, with streaks, a heatmap and a calendar that shows campus events.
@@ -54,7 +54,7 @@ A new header puts your level, coalition, attendance, evaluations, next deadline 
 
 ## Patronage families
 
-<img src="docs/screenshots/patronages.webp" align="left" width="36%" alt="A patronage family tree, with other students hidden" />
+<img src="docs/screenshots/readme/patronages.webp" align="left" width="36%" alt="A patronage family tree, with made-up students" />
 
 Your patron, the others they took on, and your own patronees, drawn as a **family tree** on your home page and on everyone's profile.
 
@@ -64,7 +64,7 @@ Follow the branches to see where the family goes on, or open **All families** to
 
 ## Your whole campus
 
-<img src="docs/screenshots/milestones.webp" align="right" width="52%" alt="The Milestones window, with a campus's students on one ring per milestone, photos blurred" />
+<img src="docs/screenshots/readme/milestones.webp" align="right" width="52%" alt="The Milestones window, with a campus's students on one ring per milestone, all made up" />
 
 **Milestones** shows where everyone at your campus is in the Common Core.
 

@@ -9,3 +9,4 @@ server/.env
 .release-signed/
 .release-chrome/
 web-ext-config.mjs
+.DS_Store

@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Intra Reimagined",
-  "description": "A modern, mobile-friendly redesign of the 42 intra profile page.",
+  "description": "A modern redesign of the 42 intra.",
   "icons": {
     "48": "icon-48.png",
     "96": "icon-96.png",
