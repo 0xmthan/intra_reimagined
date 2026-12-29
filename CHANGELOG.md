@@ -2,6 +2,42 @@
 
 What changed in each version of Intra Reimagined.
 
+## 1.0.6 - 2026-12-29
+
+[All commits](https://github.com/0xmthan/intra_reimagined/compare/v1.0.5...v1.0.6)
+
+### Added
+
+- **Terms and Privacy Policy**: they say what we store and who can see it. You accept them once, and again only if they change. Both are linked in the settings.
+- **One setup popup** for new users: it switches Profile V3 off for you, then logs you in with 42.
+- **You stay logged in**: your login renews itself, so you no longer have to log in again every month. If you're signed out of the intra when it runs out, you log in again as before. On Chrome, this only works in the Web Store version, which isn't out yet.
+
+### Changed
+
+- **New Holy Graph**: it opens in the same window as Milestones, with a button to switch between them, and it's much faster. It starts zoomed in on the Common Core and only shows your own version of it. The intra's keyboard shortcuts for it are gone.
+- **New logo**..
+- **The Clusters, Shop, Manage slots and Achievements windows** are now our own instead of the intra's pages in a frame.
+- Firefox now lists all the kinds of data the extension sends, like your login and your comments. That's why it can ask you to approve this update.
+- If a version ever gets too old to work, a popup asks you to update.
+- How to install and update is now on [GitHub](https://github.com/0xmthan/intra_reimagined#install).
+
+### Fixed
+
+- Images in a comment are deleted along with it, and so are ones you uploaded but never posted.
+
+### Code
+
+- The extension no longer removes the intra's security headers to show its pages in our windows, so it doesn't need the `declarativeNetRequestWithHostAccess` permission. The background script reads the few pages they need (`src/core/intra-page.ts`).
+- New `identity` permission, to renew logins in the background (`src/core/renew.ts`). Chrome's Web Store id is set on the server (`CHROME_EXTENSION_ID`); copies loaded by hand have another id, so they can't renew.
+- The Holy Graph is drawn by us as an SVG (`src/projects/holy-graph*.ts`), from the intra's own data. The Common Core's places are in `holy-graph-core.ts`; a project we don't know goes in a row at the bottom. `page.js` is gone.
+- The logo is read from one file, `public/icon.svg`, by the extension and the server.
+- `pnpm package` also makes a zip for addons.mozilla.org, without our `update_url`. Copies from a store don't show our update card (`fromStore` in `src/core/update.ts`).
+- `scripts/screenshots.mjs` makes the README's and the stores' images, with made-up students (`scripts/made-up.mjs`).
+- `/privacy` and `/terms` are written in `server/web/legal/*.md`. The newer "Last updated" date is the version people accept (`GET|PUT /v1/me/terms`); changing it asks everyone again.
+- New `GET /versions.json`: the newest version and the oldest allowed one for each browser (`REQUIRED` in `server/web/releases.ts`). `/updates.json` and `/chrome/latest.json` stay for 1.0.5 and older.
+- `/install` and unknown pages on server lead to GitHub.
+- Browsers and Cloudflare keep comment images for a day instead of a year.
+
 ## 1.0.5 - 2026-12-22
 
 [All commits](https://github.com/0xmthan/intra_reimagined/compare/v1.0.4...v1.0.5)

@@ -100,7 +100,7 @@ Also for Brave, Edge, Arc, Vivaldi and other Chromium browsers.
 
 ### Update
 
-**Firefox** updates it by itself, about once a day. To get a new version right away, click **Update** on the "Update available" card.
+**Firefox** updates it by itself, about once a day. To get a new version right away, click **Update** on the "Update available" card. If it asks you to approve an update, accept it to get the new version.
 
 **Chrome** doesn't, so the extension shows that card when there's a new version. Then:
 
