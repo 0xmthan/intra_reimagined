@@ -78,7 +78,7 @@ export async function updateInfo(): Promise<{ current: string; latest?: string; 
   return { current, latest: fromStore() ? undefined : newer(found.latest), tooOld: !!newer(found.required) };
 }
 
-/** Store copies: the store's page. Firefox: the newest .xpi (opening it installs it over this one). Chrome: our GitHub page for now (/install leads there), at its update steps. */
+/** Store copies: the store's page. Firefox: the newest .xpi (opening it installs it over this one). Chrome: our install page, at its update steps. */
 export const installUrl = () => (fromStore() ? `${IR_API}/install` : isFirefox() ? `${IR_API}/firefox/latest.xpi` : `${IR_API}/install#update`);
 
 /** Is this version too old to use? Then the popup about it stays until they update or go back to the original intra. */

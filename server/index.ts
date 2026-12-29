@@ -57,7 +57,7 @@
 //   GET /v1/announcements, GET /v1/admin, POST /v1/admin/(images|announcements), DELETE /v1/admin/announcements/:id,
 //     GET /announcement-images/<hash>.<ext>  →  our own announcements and the admin panel (announcements.ts)
 //   GET any other page                →  our GitHub page
-//   GET /install                      →  the browser's store page, or GitHub until there is one (releases.ts)
+//   GET /install                      →  the browser's store page, or our install page until there is one (releases.ts)
 //   GET /versions.json                →  the newest and the oldest allowed version for each browser (releases.ts)
 //   GET /updates.json, /xpi/<file>, /chrome/<file>  →  extension installs and updates (releases.ts)
 //   GET, PUT /v1/me/terms              →  whether you agreed to the current terms, and agreeing (terms.ts)

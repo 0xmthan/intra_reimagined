@@ -19,7 +19,6 @@ What changed in each version of Intra Reimagined.
 - **The Clusters, Shop, Manage slots and Achievements windows** are now our own instead of the intra's pages in a frame.
 - Firefox now lists all the kinds of data the extension sends, like your login and your comments. That's why it can ask you to approve this update.
 - If a version ever gets too old to work, a popup asks you to update.
-- How to install and update is now on [GitHub](https://github.com/0xmthan/intra_reimagined#install).
 
 ### Fixed
 
@@ -35,7 +34,7 @@ What changed in each version of Intra Reimagined.
 - `scripts/screenshots.mjs` makes the README's and the stores' images, with made-up students (`scripts/made-up.mjs`).
 - `/privacy` and `/terms` are written in `server/web/legal/*.md`. The newer "Last updated" date is the version people accept (`GET|PUT /v1/me/terms`); changing it asks everyone again.
 - New `GET /versions.json`: the newest version and the oldest allowed one for each browser (`REQUIRED` in `server/web/releases.ts`). `/updates.json` and `/chrome/latest.json` stay for 1.0.5 and older.
-- `/install` and unknown pages on server lead to GitHub.
+- Unknown pages on our server lead to GitHub.
 - Browsers and Cloudflare keep comment images for a day instead of a year.
 
 ## 1.0.5 - 2026-12-22

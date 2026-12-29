@@ -1,7 +1,7 @@
 // Self-hosted extension releases from RELEASES_DIR (a folder the release script copies into;
 // read-only here): the signed .xpi files and Firefox's updates.json, plus unpacked Chrome zips.
 //
-//   /install       → the browser's store page (STORE), or our GitHub page until there is one
+//   /install       → the browser's store page (STORE), or until there is one our own page (install-page.ts)
 //   /firefox/latest.xpi  → the newest .xpi (opening it installs it: the extension's update card)
 //   /chrome/latest.zip, /chrome/intra-reimagined-<v>-chrome.zip
 //   /versions.json → { firefox, chrome }, each { latest, required }: what the extension checks for updates
@@ -10,12 +10,13 @@ import { createReadStream } from 'node:fs';
 import { readFile, readdir, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import { chromePage, firefoxPage } from './install-page.ts';
 
 const DIR = process.env.RELEASES_DIR || new URL('../releases/', import.meta.url).pathname;
 const XPI = /^\/xpi\/(intra-reimagined-\d+\.\d+\.\d+\.xpi)$/;
 const CHROME_ZIP = /^intra-reimagined-(\d+\.\d+\.\d+)-chrome\.zip$/;
 export const REPO = 'https://github.com/0xmthan/intra_reimagined';
-/** Where /install leads, once the extension is in the stores. Empty: to GitHub, whose README says how to install it. */
+/** Where /install leads, once the extension is in the stores. Empty: it shows our own page. */
 const STORE = { firefox: '', chrome: '' };
 /**
  * The oldest version that may still be used: older ones get a popup that only leaves updating or the
@@ -80,6 +81,14 @@ async function latestChrome(): Promise<{ file: string; version: string } | undef
 // Firefox and its forks (Zen, Floorp, LibreWolf, Firefox for Android) say "Firefox/" in their UA.
 const isFirefox = (req: IncomingMessage) => /\bFirefox\//.test(String(req.headers['user-agent'] ?? ''));
 
+/** Our install page for the visitor's browser. */
+async function sendInstallPage(req: IncomingMessage, res: ServerResponse) {
+  const firefox = isFirefox(req);
+  const version = (await (firefox ? latestFirefox() : latestChrome()))?.version;
+  res.writeHead(version ? 200 : 404, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+  res.end(firefox ? firefoxPage(version) : chromePage(version));
+}
+
 /** The newest version for each browser and the oldest one still allowed (null: none, or nothing new enough to update to). */
 async function versions() {
   const [firefox, chrome] = await Promise.all([latestFirefox(), latestChrome()]);
@@ -90,7 +99,9 @@ async function versions() {
 /** Handles /install, /versions.json, /updates.json, /xpi/<file> and /chrome/<file>; returns false for any other path. */
 export function serveRelease(pathname: string, req: IncomingMessage, res: ServerResponse): boolean {
   if (pathname === '/install') {
-    redirect(res, (isFirefox(req) ? STORE.firefox : STORE.chrome) || REPO);
+    const store = isFirefox(req) ? STORE.firefox : STORE.chrome;
+    if (store) redirect(res, store);
+    else void sendInstallPage(req, res);
     return true;
   }
   if (pathname === '/firefox/latest.xpi') {
