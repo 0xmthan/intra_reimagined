@@ -1,6 +1,18 @@
 overrides:
   cross-spawn@>=7.0.0 <7.1.0: ^7.1.0
-  node-forge@<=1.4.3: ^1.4.4
+  node-forge@<1.5.0: ^1.5.0
   css-what@<8.1.0: ^8.1.0
   semver@>=7.0.0 <7.8.6: ^7.8.6
   parse5@>=7.0.0 <8.1.1: ^8.1.1
+
+# domutils < 4.1.0, only used by web-ext's linter, on our own files: big or deeply nested pages can
+# make it slow or crash. cheerio 1.2.0 (its newest) breaks with domutils 4, so it can't be updated yet.
+# Remove these once web-ext uses a cheerio that has domutils 4.1 or newer.
+audit:
+  ignore:
+    - GHSA-42h4-gpjh-8xhf
+    - GHSA-67qx-9g9r-35qr
+    - GHSA-qx47-vpjg-465w
+    - GHSA-f3vc-4w2g-4762
+    - GHSA-5pwf-qwq7-cwxj
+    - GHSA-pvqx-4ghw-x6gp

@@ -4,7 +4,7 @@
   "license": "MIT",
   "version": "1.0.5",
   "type": "module",
-  "packageManager": "pnpm@12.8.1",
+  "packageManager": "pnpm@12.31.0",
   "scripts": {
     "dev": "IR_ENTRY=background vite build --mode development && vite build --watch --mode development",
     "build": "tsc --noEmit && rm -rf dist && vite build && IR_ENTRY=background vite build",
