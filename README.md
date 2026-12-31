@@ -145,7 +145,11 @@ The extension is in `src/`, written in TypeScript without a framework. The serve
 
 [MIT](LICENSE). This is a student project.
 
-## Global chat
+## Backend servers and global chat
+
+### Choose a backend
+
+Open **Settings > Intra Reimagined > Backend server** to choose Production, Localhost, or a custom server. The choice applies immediately, and each server keeps its own login. Localhost (`127.0.0.1:8787`) is reachable only from the computer running the extension. To connect to a server on another device, use an HTTPS address; browsers block insecure HTTP requests from secure 42 pages.
 
 Run the local preview with Docker. The preview starts its own PostgreSQL instance, uses disposable test identities and stores dependencies, build output and database files in Docker volumes.
 
