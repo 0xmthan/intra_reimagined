@@ -6,7 +6,27 @@ import { once } from 'node:events';
 import { io } from 'socket.io-client';
 import { Db } from '../server/db/db.ts';
 import { Auth } from '../server/http/auth.ts';
+import { cors } from '../server/http/respond.ts';
 import { chat } from '../server/chat/index.ts';
+
+test('permits private-network preflights only for allowed origins and local addresses', () => {
+  const allowedOrigin = 'https://profile.intra.42.fr';
+  const headersFor = (host, origin = allowedOrigin) => {
+    const headers = new Map();
+    cors(
+      { headers: { host, origin, 'access-control-request-private-network': 'true' } },
+      { setHeader: (name, value) => headers.set(name, value) },
+      [allowedOrigin],
+    );
+    return headers;
+  };
+
+  for (const host of ['127.0.0.1:8787', 'localhost:8787', '[::1]:8787', '10.12.4.1:8787', '172.16.1.2', '172.31.1.2', '192.168.1.2'])
+    assert.equal(headersFor(host).get('Access-Control-Allow-Private-Network'), 'true', host);
+  for (const host of ['8.8.8.8:8787', '172.32.1.2', '192.167.1.2'])
+    assert.equal(headersFor(host).has('Access-Control-Allow-Private-Network'), false, host);
+  assert.equal(headersFor('10.12.4.1:8787', 'https://example.com').has('Access-Control-Allow-Private-Network'), false);
+});
 
 test(
   'chat with a real database and live clients',

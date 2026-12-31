@@ -1,5 +1,6 @@
 // Small helpers every route answers with.
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import { isIPv4 } from 'node:net';
 
 export const DAY = 86_400_000;
 
@@ -13,11 +14,23 @@ export function cors(req: IncomingMessage, res: ServerResponse, allowedOrigins: 
   if (origin && allowedOrigins.includes(origin)) {
     res.setHeader('Access-Control-Allow-Origin', origin);
     res.setHeader('Vary', 'Origin');
-    // Chrome asks before an https page may reach a server on this machine (127.0.0.1): the extension's
-    // "Localhost" server in Settings. Only ever agreed to for a loopback address.
-    if (req.headers['access-control-request-private-network'] === 'true' && /^(127\.0\.0\.1|localhost|\[::1\])(:\d+)?$/.test(req.headers.host ?? ''))
+    if (req.headers['access-control-request-private-network'] === 'true' && isLocalOrPrivateHost(req.headers.host))
       res.setHeader('Access-Control-Allow-Private-Network', 'true');
   }
+}
+
+function isLocalOrPrivateHost(host?: string): boolean {
+  if (!host) return false;
+  let hostname: string;
+  try {
+    hostname = new URL(`http://${host}`).hostname.toLowerCase();
+  } catch {
+    return false;
+  }
+  if (hostname === 'localhost' || hostname === '127.0.0.1' || hostname === '[::1]') return true;
+  if (!isIPv4(hostname)) return false;
+  const [first, second] = hostname.split('.').map(Number);
+  return first === 10 || (first === 172 && second >= 16 && second <= 31) || (first === 192 && second === 168);
 }
 
 // Behind Cloudflare (tunnel) the real client is in CF-Connecting-IP; other proxies set X-Forwarded-For.
