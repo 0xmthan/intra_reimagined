@@ -47,6 +47,8 @@ import { initSideMenu } from './nav/side-menu';
 import { initNews, popupImportantNews } from './news/news';
 import { addAdminButton } from './news/admin';
 import { initFriends } from './pages/friends';
+import { initChat, restartChat } from './chat';
+import { initApi, onApiChange } from './core/api';
 import { acceptFirst, askTerms } from './core/terms';
 import { NEEDS_LOGIN, consumeAuthRedirect, getToken, loginHint, onSignIn, setLoginHint } from './core/auth';
 import { turnOnPill } from './core/gate';
@@ -71,6 +73,7 @@ const domReady = () =>
   });
 
 async function main() {
+  await initApi(); // which server the settings chose; everything below asks getApiBase()
   // Inside the hidden profile-v3 frame we only act as the pace-data bridge.
   if (location.origin === V3_ORIGIN) {
     if (window !== window.top) runPaceBridge();
@@ -168,6 +171,8 @@ async function build(): Promise<'leaving' | void> {
   initSideMenu(); // intra's second sidebar column (projects pages) → a panel from the tools
   if (NEEDS_LOGIN) {
     initFriends();
+    void initChat().catch(() => {}); // Optional on older or offline servers.
+    onApiChange(() => restartChat()); // another server chosen in Settings: the chat follows at once
     addMilestonesButton(); // the rings need our server
     void addAdminButton(); // admins only
   }

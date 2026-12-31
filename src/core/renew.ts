@@ -3,14 +3,20 @@
 // Only for whoever logged in here before, and only as the same 42 login: a first login is always
 // the popup's button (setup.ts), where they agree to it. Where it can't work (42 wants an answer,
 // signed out of intra, no identity API as on Android), nothing happens and the popup asks.
-const IR_API = (import.meta.env.VITE_IR_API as string | undefined)?.replace(/\/+$/, '');
+// Renews the login of the server chosen in Settings (api.ts).
+import { loadApiBase, readPerServer, writePerServer, type KV } from './api';
+
 const EARLY = 3 * 86_400_000; // before it runs out
 const HOUR = 3_600_000;
 const TOKEN = /^([a-z0-9-]{1,32})\.(\d{13})\.[A-Za-z0-9_-]{43}$/;
+const TOKEN_KEY = 'apiToken';
+const TOKENS_KEY = 'apiTokens';
+const ENDED_KEY = 'loginEnded';
+const ENDED_MAP = 'loginEndedByServer';
 
 interface Ext {
   identity?: { getRedirectURL(): string; launchWebAuthFlow(o: { url: string; interactive: boolean }): Promise<string | undefined> };
-  storage: { local: { get(keys: string[]): Promise<Record<string, unknown>>; set(items: Record<string, unknown>): Promise<void>; remove(key: string): Promise<void> } };
+  storage: { local: KV };
 }
 const ext = ((globalThis as { browser?: Ext }).browser ?? (globalThis as { chrome?: Ext }).chrome)!;
 
@@ -20,24 +26,33 @@ let running: Promise<boolean> | undefined;
 export const renewLogin = (every = HOUR): Promise<boolean> => (running ??= renew(every).catch(() => false).finally(() => (running = undefined)));
 
 async function renew(every: number): Promise<boolean> {
-  if (!IR_API || !ext.identity) return false;
-  const { apiToken, loginEnded, renewTriedAt } = await ext.storage.local.get(['apiToken', 'loginEnded', 'renewTriedAt']);
-  const [, login, until] = (typeof apiToken === 'string' && apiToken.match(TOKEN)) || [];
+  const api = await loadApiBase();
+  if (!api || !ext.identity) return false;
+  const kv = ext.storage.local;
+  const [apiToken, loginEnded, { renewTriedAt }] = await Promise.all([
+    readPerServer(kv, api, TOKEN_KEY, TOKENS_KEY),
+    readPerServer(kv, api, ENDED_KEY, ENDED_MAP),
+    kv.get('renewTriedAt'),
+  ]);
+  const [, login, until] = (apiToken && apiToken.match(TOKEN)) || [];
   if (login && Number(until) - Date.now() > EARLY) return false;
   const who = login ?? loginEnded;
   if (typeof who !== 'string') return false; // never logged in here
   if (typeof renewTriedAt === 'number' && Math.abs(Date.now() - renewTriedAt) < every) return false;
-  await ext.storage.local.set({ renewTriedAt: Date.now() });
+  await kv.set({ renewTriedAt: Date.now() });
 
   const state = [...crypto.getRandomValues(new Uint8Array(18))].map((b) => b.toString(16).padStart(2, '0')).join('');
-  const url = `${IR_API}/auth/start?${new URLSearchParams({ state, return: ext.identity.getRedirectURL() })}`;
+  const url = `${api}/auth/start?${new URLSearchParams({ state, return: ext.identity.getRedirectURL() })}`;
   const back = await ext.identity.launchWebAuthFlow({ url, interactive: false });
   const got = new URLSearchParams(back?.split('#')[1]);
   const token = got.get('ir-auth');
   if (!token || got.get('ir-state') !== state || token.match(TOKEN)?.[1] !== who) return false;
-  const now = await ext.storage.local.get(['apiToken', 'loginEnded']);
-  if (!now.apiToken && !now.loginEnded) return false; // logged out meanwhile
-  await ext.storage.local.set({ apiToken: token });
-  await ext.storage.local.remove('loginEnded');
+  const [nowToken, nowEnded] = await Promise.all([
+    readPerServer(kv, api, TOKEN_KEY, TOKENS_KEY),
+    readPerServer(kv, api, ENDED_KEY, ENDED_MAP),
+  ]);
+  if (!nowToken && !nowEnded) return false; // logged out meanwhile
+  await writePerServer(kv, api, TOKEN_KEY, TOKENS_KEY, token);
+  await writePerServer(kv, api, ENDED_KEY, ENDED_MAP, undefined);
   return true;
 }

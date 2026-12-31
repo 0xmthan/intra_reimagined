@@ -77,5 +77,616 @@
 .ir-theme-swatch.mode { border-radius: 6px; box-shadow: inset 0 0 0 1px rgba(var(--ir-ink), 0.2); }
 .ir-themes-soon { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; color: var(--ir-faint); margin-left: 4px; }
 
+/* Settings → Backend server. */
+.ir-server-list { display: grid; gap: 8px; }
+.ir-server-item { display: flex; align-items: stretch; gap: 6px; }
+.ir-server {
+  flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; margin: 0; font-weight: normal; cursor: pointer;
+  padding: 9px 14px 9px 12px; border-radius: 10px; color: var(--ir-text);
+  background: var(--ir-surface-2); border: 1px solid var(--ir-border);
+  transition: border-color 120ms, background 120ms;
+}
+.ir-server:hover { border-color: rgba(var(--ir-ink), 0.25); }
+.ir-server-item.active .ir-server { border-color: var(--ir-accent); background: rgba(var(--ir-accent-rgb), 0.1); }
+.ir-server input { margin: 0; accent-color: var(--ir-accent); flex: none; }
+.ir-server:has(input:focus-visible) { outline: 2px solid var(--ir-accent); outline-offset: 2px; }
+.ir-server-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.ir-server-main strong { font-size: 14px; font-weight: 600; }
+.ir-server-main small { font-size: 12px; color: var(--ir-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ir-server-badge { flex: none; font-style: normal; font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: rgba(var(--ir-ink), 0.08); color: var(--ir-muted); }
+.ir-server-remove, .ir-server-add button, .ir-server-status button {
+  font: inherit; cursor: pointer; color: var(--ir-text);
+  background: var(--ir-surface-2); border: 1px solid var(--ir-border); border-radius: 10px;
+}
+.ir-server-remove { width: 38px; flex: none; font-size: 18px; line-height: 1; }
+.ir-server-remove:hover { border-color: #e5534b; color: #e5534b; }
+.ir-server-status { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 10px; font-size: 13px; color: var(--ir-muted); }
+.ir-server-status button { padding: 2px 10px; font-size: 13px; border-radius: 8px; }
+.ir-server-status button:hover, .ir-server-add button:hover { border-color: rgba(var(--ir-ink), 0.25); }
+.ir-server-dot { width: 8px; height: 8px; border-radius: 50%; background: rgba(var(--ir-ink), 0.3); }
+.ir-server-dot.ok { background: #3fb950; }
+.ir-server-dot.bad { background: #e5534b; }
+.ir-server-add { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.ir-server-add input {
+  flex: 2 1 200px; min-width: 0; padding: 8px 12px; border-radius: 10px; font: inherit; font-size: 14px;
+  color: var(--ir-text); background: var(--ir-surface-2); border: 1px solid var(--ir-border);
+}
+.ir-server-add input[name='label'] { flex: 1 1 120px; }
+.ir-server-add input:focus-visible { outline: 2px solid var(--ir-accent); outline-offset: 1px; }
+.ir-server-add button { padding: 8px 18px; }
+.ir-server-error, .ir-server-help { margin-left: 0; }
+
 /* Dark mode lives in dark.css. */
+
+/* ---------- single-page Settings window (openSettings) ---------- */
+.ir-settings-body {
+  padding: 0 !important;
+  overflow: hidden !important;
+}
+.ir-settings-shell {
+  display: flex;
+  height: 100%;
+  min-height: 0;
+  color: var(--ir-text);
+  background: var(--ir-surface);
+}
+.ir-settings-nav {
+  width: 224px;
+  flex: none;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 14px 10px;
+  border-right: 1px solid var(--ir-border);
+  background: rgba(var(--ir-ink), 0.02);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.ir-settings-group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.ir-settings-group-label {
+  margin: 0 0 6px;
+  padding: 0 10px;
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--ir-faint);
+}
+.ir-settings-intra-tabs {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.ir-settings-tab {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--ir-muted);
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+  transition: background 120ms, color 120ms;
+}
+.ir-settings-tab:hover {
+  background: rgba(var(--ir-ink), 0.06);
+  color: var(--ir-text);
+}
+.ir-settings-tab[aria-current='page'] {
+  background: rgba(var(--ir-accent-rgb), 0.14);
+  color: var(--ir-text);
+  font-weight: 600;
+}
+.ir-settings-tab:focus-visible {
+  outline: 2px solid var(--ir-accent);
+  outline-offset: -2px;
+}
+.ir-settings-tab [class*='icon'] {
+  width: 16px;
+  text-align: center;
+  flex: none;
+  opacity: 0.85;
+}
+.ir-settings-tab-mark {
+  width: 18px;
+  height: 18px;
+  border-radius: 5px;
+  overflow: hidden;
+  flex: none;
+  display: inline-flex;
+}
+.ir-settings-tab-mark svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.ir-settings-main {
+  flex: 1;
+  min-width: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 20px 26px 28px;
+}
+.ir-settings-pane[hidden] {
+  display: none !important;
+}
+.ir-settings-ir .ir-setting-row {
+  padding-left: 0;
+  padding-right: 0;
+}
+
+.ir-settings-subbar {
+  margin-bottom: 14px;
+}
+.ir-settings-back,
+.ir-settings-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border-radius: 9px;
+  border: 1px solid var(--ir-border);
+  background: var(--ir-surface-2);
+  color: var(--ir-text) !important;
+  font: inherit;
+  font-size: 14px;
+  text-decoration: none !important;
+  cursor: pointer;
+  transition: border-color 120ms, background 120ms;
+}
+.ir-settings-back:hover,
+.ir-settings-btn:hover {
+  border-color: rgba(var(--ir-ink), 0.25);
+}
+.ir-settings-btn.primary {
+  background: var(--ir-accent);
+  border-color: transparent;
+  color: #fff !important;
+  font-weight: 600;
+}
+.ir-settings-btn.primary:hover {
+  filter: brightness(1.08);
+}
+.ir-settings-btn svg {
+  width: 15px;
+  height: 15px;
+}
+
+.ir-settings-loading,
+.ir-settings-fallback {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 14px;
+  min-height: 220px;
+  padding: 24px;
+  border-radius: 12px;
+  border: 1px solid var(--ir-border);
+  background: rgba(var(--ir-ink), 0.02);
+  color: var(--ir-muted);
+}
+.ir-settings-fallback p {
+  margin: 0;
+  color: var(--ir-text);
+  font-size: 15px;
+}
+.ir-settings-fallback-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+/* ---------- themed 42 Intra sub-page content ---------- */
+.ir-settings-intra {
+  color: var(--ir-text);
+  font-size: 14px;
+  line-height: 1.5;
+}
+.ir-settings-intra h1,
+.ir-settings-intra h2,
+.ir-settings-intra h3,
+.ir-settings-intra h4,
+.ir-settings-intra h5 {
+  color: var(--ir-text);
+}
+.ir-settings-intra .col-sm-10,
+.ir-settings-intra .col-sm-12,
+.ir-settings-intra .container,
+.ir-settings-intra .container-inner-item {
+  width: 100%;
+  max-width: 100%;
+  float: none;
+  padding-left: 0;
+  padding-right: 0;
+  margin-left: 0;
+  margin-right: 0;
+}
+.ir-settings-intra .collapse:not(.in) {
+  display: none;
+}
+.ir-settings-intra .edit_user .col-sm-4 {
+  width: 50%;
+  float: left;
+  padding: 0 12px 16px 0;
+  box-sizing: border-box;
+}
+.ir-settings-intra .edit_user::after {
+  content: '';
+  display: table;
+  clear: both;
+}
+@media (max-width: 767px) {
+  .ir-settings-intra .edit_user .col-sm-4 {
+    width: 100%;
+    float: none;
+    padding-right: 0;
+  }
+}
+.ir-settings-intra .panel-heading {
+  background: rgba(var(--ir-ink), 0.04);
+  border-bottom: 1px solid var(--ir-border);
+  padding: 10px 14px;
+}
+.ir-settings-intra .panel-title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+.ir-settings-intra .panel-title a {
+  display: block;
+  color: var(--ir-text);
+  text-decoration: none;
+}
+.ir-settings-intra .panel-body {
+  padding: 14px;
+}
+.ir-settings-tab.external {
+  text-decoration: none !important;
+}
+.ir-settings-ext {
+  margin-left: auto;
+  font-size: 12px;
+  opacity: 0.6;
+}
+
+/* API applications grid (.apps-root) */
+.ir-apps-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 10px;
+  margin: 10px 0 20px;
+}
+.ir-app-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--ir-border);
+  background: var(--ir-surface-2);
+  color: var(--ir-text) !important;
+  text-decoration: none !important;
+  transition: border-color 120ms, background 120ms;
+}
+.ir-app-card:hover {
+  border-color: var(--ir-accent);
+  background: rgba(var(--ir-accent-rgb), 0.08);
+}
+.ir-app-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 9px;
+  object-fit: cover;
+  flex: none;
+  background: rgba(var(--ir-ink), 0.06);
+}
+.ir-app-icon.placeholder {
+  display: grid;
+  place-items: center;
+  font-weight: 700;
+  font-size: 18px;
+  color: var(--ir-accent);
+}
+.ir-app-info {
+  min-width: 0;
+  flex: 1;
+}
+.ir-app-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.ir-app-head strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14px;
+}
+.ir-app-badge {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: rgba(var(--ir-accent-rgb), 0.18);
+  color: var(--ir-accent);
+  flex: none;
+}
+.ir-app-desc {
+  margin: 3px 0 0;
+  font-size: 12.5px;
+  color: var(--ir-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ir-apps-empty {
+  margin: 8px 0 18px;
+  color: var(--ir-muted);
+  font-size: 13px;
+}
+
+/* Expertises editor */
+.ir-exp-add {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  border: 1px solid var(--ir-border);
+  background: var(--ir-surface-2);
+  margin-bottom: 14px;
+}
+.ir-exp-field .ir-setting-label {
+  margin-top: 0;
+}
+.ir-exp-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px;
+}
+.ir-exp-stars {
+  display: inline-flex;
+  gap: 2px;
+}
+.ir-exp-star {
+  border: 0;
+  background: none;
+  padding: 2px 3px;
+  font-size: 20px;
+  line-height: 1;
+  color: var(--ir-faint);
+  cursor: pointer;
+}
+.ir-exp-star.on,
+.ir-exp-star:hover {
+  color: var(--ir-accent);
+}
+.ir-exp-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-weight: normal;
+  cursor: pointer;
+}
+.ir-exp-status {
+  min-height: 18px;
+  margin: 0 0 10px;
+  font-size: 13px;
+  color: var(--ir-accent);
+}
+.ir-exp-status.error {
+  color: #e5534b;
+}
+.ir-exp-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.ir-exp-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--ir-border);
+  background: var(--ir-surface-2);
+}
+.ir-exp-name {
+  font-weight: 600;
+  min-width: 140px;
+  flex: 1;
+}
+.ir-exp-del {
+  padding: 5px 10px;
+  font-size: 12.5px;
+}
+
+/* Languages interactive lists */
+.ir-settings-intra .js-connected-lang {
+  list-style: none;
+  padding: 0;
+  margin: 10px 0 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.ir-settings-intra .js-connected-lang li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 9px;
+  border: 1px solid var(--ir-border);
+  background: var(--ir-surface-2);
+}
+.ir-lang-actions {
+  margin-left: auto;
+  display: inline-flex;
+  gap: 4px;
+}
+.ir-lang-btn {
+  padding: 3px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--ir-border);
+  background: rgba(var(--ir-ink), 0.04);
+  color: var(--ir-text);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.ir-lang-btn:hover:not(:disabled) {
+  border-color: var(--ir-accent);
+  color: var(--ir-accent);
+}
+.ir-lang-btn.danger:hover:not(:disabled) {
+  border-color: #e5534b;
+  color: #e5534b;
+}
+.ir-lang-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.ir-settings-intra a {
+  color: var(--ir-accent);
+}
+.ir-settings-intra .form-control,
+.ir-settings-intra input[type='text'],
+.ir-settings-intra input[type='email'],
+.ir-settings-intra input[type='url'],
+.ir-settings-intra input[type='password'],
+.ir-settings-intra input[type='number'],
+.ir-settings-intra textarea,
+.ir-settings-intra select {
+  background: var(--ir-surface-2);
+  color: var(--ir-text);
+  border: 1px solid var(--ir-border);
+  border-radius: 8px;
+  box-shadow: none;
+}
+.ir-settings-intra .form-control:focus,
+.ir-settings-intra input:focus,
+.ir-settings-intra textarea:focus,
+.ir-settings-intra select:focus {
+  border-color: var(--ir-accent);
+  outline: none;
+  box-shadow: 0 0 0 2px rgba(var(--ir-accent-rgb), 0.25);
+}
+.ir-settings-intra input[type='checkbox'],
+.ir-settings-intra input[type='radio'] {
+  accent-color: var(--ir-accent);
+}
+.ir-settings-intra .help-block,
+.ir-settings-intra .text-muted {
+  color: var(--ir-muted);
+}
+.ir-settings-intra .panel,
+.ir-settings-intra .well,
+.ir-settings-intra .list-group-item {
+  background: var(--ir-surface-2);
+  border-color: var(--ir-border);
+  color: var(--ir-text);
+}
+.ir-settings-intra .table {
+  color: var(--ir-text);
+}
+.ir-settings-intra .table > thead > tr > th,
+.ir-settings-intra .table > tbody > tr > td,
+.ir-settings-intra .table > tbody > tr > th {
+  border-color: var(--ir-border);
+}
+.ir-settings-intra .btn {
+  border-radius: 8px;
+}
+.ir-settings-intra .btn-default {
+  background: var(--ir-surface-2);
+  border-color: var(--ir-border);
+  color: var(--ir-text);
+}
+.ir-settings-intra .btn-primary {
+  background: var(--ir-accent);
+  border-color: transparent;
+  color: #fff;
+}
+.ir-settings-intra .btn-danger {
+  background: #d94c4c;
+  border-color: transparent;
+  color: #fff;
+}
+.ir-settings-intra .alert {
+  border-radius: 10px;
+  border: 1px solid var(--ir-border);
+  background: var(--ir-surface-2);
+  color: var(--ir-text);
+  padding: 10px 14px;
+  margin-bottom: 14px;
+}
+.ir-settings-intra .alert-success {
+  border-color: rgba(58, 179, 112, 0.45);
+  background: rgba(58, 179, 112, 0.14);
+}
+.ir-settings-intra .alert-danger,
+.ir-settings-intra .alert-error {
+  border-color: rgba(229, 83, 75, 0.45);
+  background: rgba(229, 83, 75, 0.14);
+}
+.ir-settings-intra .alert-warning {
+  border-color: rgba(227, 179, 65, 0.45);
+  background: rgba(227, 179, 65, 0.14);
+}
+.ir-settings-intra pre,
+.ir-settings-intra code {
+  background: rgba(var(--ir-ink), 0.06);
+  color: var(--ir-text);
+  border-color: var(--ir-border);
+}
+
+@media (max-width: 767px) {
+  .ir-settings-shell {
+    flex-direction: column;
+  }
+  .ir-settings-nav {
+    width: 100%;
+    flex-direction: row;
+    align-items: center;
+    gap: 6px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    padding: 8px 10px;
+    border-right: 0;
+    border-bottom: 1px solid var(--ir-border);
+  }
+  .ir-settings-group,
+  .ir-settings-intra-tabs {
+    flex-direction: row;
+    flex: none;
+    gap: 4px;
+  }
+  .ir-settings-group-label {
+    display: none;
+  }
+  .ir-settings-tab {
+    width: auto;
+    white-space: nowrap;
+    padding: 7px 11px;
+    font-size: 13px;
+  }
+  .ir-settings-main {
+    padding: 16px 14px 24px;
+  }
+}
 

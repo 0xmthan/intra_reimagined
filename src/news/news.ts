@@ -9,7 +9,7 @@ import { setHTML } from '../core/html';
 import { openEventPanel } from '../profile/cards/logtime-events';
 import { fetchAnnouncements, type Announcement } from '../profile/data';
 import { CARD_CSS, announcementCard, announcementPopup } from './announcements';
-import { settingsUrl } from '../pages/settings';
+import { openSettings, settingsUrl } from '../pages/settings';
 
 const BAR_ID = 'ir-news-bar';
 const DRAWER_ID = 'ir-news-drawer';
@@ -81,7 +81,7 @@ export async function popupImportantNews() {
     const result = await announcementPopup(a, settings);
     saveSeen(readSeen().add(seenId(a)));
     repaintBar?.();
-    if (result === 'note') location.href = settings;
+    if (result === 'note') openSettings('ir');
     if (result === 'action' && a.eventId) void openEventPanel(a.eventId);
     if (result !== 'closed') return; // off to something: the next ones wait for the next page
   }

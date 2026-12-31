@@ -1,0 +1,40 @@
+name: ir-chat-preview
+services:
+  preview-db:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_PASSWORD: preview
+      POSTGRES_DB: preview
+    volumes:
+      - preview-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres", "-d", "preview"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+  preview:
+    image: node:26-bookworm
+    depends_on:
+      preview-db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:4387:4387"
+    volumes:
+      - ..:/source:ro
+      - preview-work:/work
+    working_dir: /work
+    command:
+      - sh
+      - -ec
+      - |
+        rm -rf src tests server public
+        mkdir -p server
+        cp -r /source/src /source/tests /source/public /source/CHANGELOG.md /source/package.json /source/pnpm* /source/tsconfig.json /source/vite.config.ts /source/.env .
+        cp -r /source/server/chat /source/server/db /source/server/http /source/server/lib /source/server/routes /source/server/services /source/server/web /source/server/index.ts /source/server/tsconfig.json /source/server/package.json /source/server/pnpm* server/
+        npm install -g "$$(node -p 'require("./package.json").packageManager')"
+        pnpm install --frozen-lockfile
+        pnpm --dir server install --frozen-lockfile
+        exec node tests/preview.mjs
+volumes:
+  preview-data:
+  preview-work:

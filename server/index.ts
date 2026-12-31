@@ -77,7 +77,8 @@ import { Budget, RateLimiter } from './lib/rate-limit.ts';
 import { Db } from './db/db.ts';
 import { Auth } from './http/auth.ts';
 import { signedInWith, type Ctx } from './http/context.ts';
-import { send } from './http/respond.ts';
+import { chat } from './chat/index.ts';
+import { clientIp, send } from './http/respond.ts';
 import { createHandler } from './http/server.ts';
 import { UserPiscines } from './services/user-piscines.ts';
 import { EvalService } from './services/evals.ts';
@@ -184,12 +185,28 @@ const ctx: Ctx = {
   signedIn: signedInWith(auth, db),
 };
 
-const server = createServer(createHandler(ctx, ALLOWED_ORIGINS));
+let chats: ReturnType<typeof chat> | undefined;
+const handler = createHandler(ctx, ALLOWED_ORIGINS);
+const server = createServer((req, res) => {
+  if (req.url?.startsWith('/v1/chat/')) {
+    if (!chats) return send(res, 404, { error: 'Chat disabled' });
+    return chats.handle(req, res, new URL(req.url, 'http://localhost'));
+  }
+  return handler(req, res);
+});
+if (db && process.env.CHAT_ENABLED !== 'false') {
+  await db.chat.init();
+  auth.onProfile = (login, photo) => {
+    db.chat.sql`insert into chat_profiles values (${login}, ${photo}) on conflict(login) do update set photo=excluded.photo`.catch(() => console.warn('Chat avatar unavailable'));
+  };
+  chats = chat(server, db.chat, auth, api, clientIp);
+}
 server.listen(PORT, HOST, () => console.log(`Intra Reimagined API on http://${HOST}:${PORT}`));
 
 // docker stop sends SIGTERM: finish in-flight requests, close the pool, exit.
 for (const signal of ['SIGTERM', 'SIGINT'] as const) {
   process.on(signal, () => {
+    void chats?.close();
     server.close(() => db?.close().finally(() => process.exit(0)));
     setTimeout(() => process.exit(0), 8000).unref();
   });

@@ -1,0 +1,7 @@
+html:has(#ir-chat) { --ir-update-bottom: 80px; }
+html:has(#ir-chat.expanded) { --ir-update-bottom: min(540px, calc(100dvh - 160px)); }
+@media (max-width: 767px) {
+  html:has(#ir-chat) { --ir-update-bottom: calc(128px + env(safe-area-inset-bottom)); }
+  html.ir-friends-open #ir-chat, html:has(#ir-milestones) #ir-chat,
+  html:has(#ir-chat.expanded) intra-reimagined-update { display: none !important; }
+}

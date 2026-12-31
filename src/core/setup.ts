@@ -2,6 +2,7 @@
 // then log in with 42. Each page shows where they are, so it carries on after V3 is switched off.
 // Accepting the terms comes after the login (terms.ts). "Not now" holds until the browser restarts (gate.ts); a corner button brings it back.
 import { connect, getToken, wasLoggedIn } from './auth';
+import { DEFAULT_API, getApiBase, setApiBase } from './api';
 import { LOGIN, ask, dismiss, dismissed, loginPill, setupPill } from './gate';
 import { justVisitingV3, leaveV3, openClassic } from './leave-v3';
 
@@ -36,6 +37,12 @@ const ext = ((globalThis as { browser?: Runtime }).browser ?? (globalThis as { c
 /** A login that ran out is renewed without asking, when 42 allows it (renew.ts). */
 const renewed = async () => (await ext?.runtime.sendMessage({ type: 'ir-renew-login' }).catch(() => undefined))?.renewed === true;
 
+/** A server picked in Settings that isn't the default: the popup says so and offers the way back (it may not be running, and Settings is out of reach without a login). */
+const serverReset = () =>
+  getApiBase() === DEFAULT_API
+    ? undefined
+    : { label: `Using ${getApiBase()}. Go back to the default server`, run: () => void setApiBase(DEFAULT_API).then(() => location.reload()) };
+
 /** On the classic intra, without a login. */
 export async function setUpLogin() {
   if (location.pathname.startsWith(V3_SWITCH)) return loginPill(popup); // they're here to turn V3 off: don't cover it
@@ -53,6 +60,7 @@ async function popup() {
     steps: again ? undefined : steps(true, false),
     primary: again ? LOGIN : undefined,
     secondary: 'Not now',
+    reset: serverReset(),
   });
   if (going) return again ? void connect() : undefined; // a step's button does its own thing
   void dismiss(KEY);
@@ -80,6 +88,7 @@ async function classicPopup() {
     body: `${THANKS} ${loggedIn ? 'One quick step' : 'Two quick steps'}, and your intra gets its new look.`,
     steps: steps(false, loggedIn, visiting),
     secondary: 'Not now',
+    reset: serverReset(),
   });
   if (going) return; // a step's button does its own thing
   void dismiss(KEY);

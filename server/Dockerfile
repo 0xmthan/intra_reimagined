@@ -18,6 +18,7 @@ COPY lib ./lib
 COPY routes ./routes
 COPY services ./services
 COPY web ./web
+COPY chat ./chat
 # The logo (web/logo.ts), from the extension's folder: docker build --build-context public=public server
 COPY --from=public icon.svg /public/icon.svg
 

@@ -17,6 +17,7 @@ const LOGIN = /^[a-z0-9-]{1,32}$/;
 const NONCE = /^[A-Za-z0-9_-]{16,64}$/;
 
 export class Auth {
+  onProfile?: (login: string, photo: string | null) => void;
   readonly #uid: string;
   readonly #secret: string;
   readonly #key: string;
@@ -45,11 +46,16 @@ export class Auth {
 
   /** The login a request's `Authorization: Bearer` token was issued to, or undefined. */
   verify(req: IncomingMessage): string | undefined {
-    const m = String(req.headers.authorization ?? '').match(/^Bearer ([a-z0-9-]{1,32})\.(\d{13})\.([A-Za-z0-9_-]{43})$/);
+    const header = req.headers.authorization;
+    return header?.startsWith('Bearer ') ? this.session(header.slice(7))?.login : undefined;
+  }
+
+  session(token: string) {
+    const m = token.match(/^([a-z0-9-]{1,32})\.(\d{13})\.([A-Za-z0-9_-]{43})$/);
     if (!m || Number(m[2]) < Date.now()) return undefined;
     const want = Buffer.from(this.#sign(`${m[1]}.${m[2]}`));
     const got = Buffer.from(m[3]);
-    return want.length === got.length && timingSafeEqual(want, got) ? m[1] : undefined;
+    return want.length === got.length && timingSafeEqual(want, got) ? { login: m[1], expires: Number(m[2]) } : undefined;
   }
 
   /** Handles /auth/* routes; returns false for anything else. */
@@ -125,8 +131,9 @@ export class Auth {
     const { access_token } = (await tok.json()) as { access_token: string };
     const me = await fetch(`${FT}/v2/me`, { headers: { Authorization: `Bearer ${access_token}` } });
     if (!me.ok) throw new Error(`42 /v2/me failed (${me.status})`);
-    const { login } = (await me.json()) as { login: string };
+    const { login, image } = (await me.json()) as { login: string; image?: { versions?: { small?: string } } };
     if (!LOGIN.test(login)) throw new Error(`unexpected login from 42: ${login}`);
+    this.onProfile?.(login, image?.versions?.small ?? null);
     return login;
   }
 }

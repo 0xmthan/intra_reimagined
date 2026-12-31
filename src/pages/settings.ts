@@ -1,5 +1,9 @@
-// Settings: a gear in intra's left icon sidebar that opens intra's own settings page
-// (/users/<login>/edit), where we add an "Intra Reimagined" entry to its side menu.
+// Settings: a gear in intra's left icon sidebar that opens our single-page Settings window
+// (Intra Reimagined + 42 Intra sub-pages) via openPanel/setupWindow. Going directly to
+// /users/<login>/edit (Ctrl+click or "Open as a page") still includes the #intra-reimagined tab.
+import { bindPopupHash, openPanel } from '../clusters/clusters';
+import { DEFAULT_API, addCustomServer, getApiBase, listServers, onApiChange, removeCustomServer, setApiBase } from '../core/api';
+import { connect, getToken } from '../core/auth';
 import { setHTML } from '../core/html';
 import { myLogin } from '../core/me';
 import { installUrl, updateInfo } from '../core/update';
@@ -8,6 +12,16 @@ import { IR_MARK, IR_MARK_GOLD } from '../profile/header/hero';
 import { ACCENTS, MODES, coalitionColor, currentAccent, currentMode, hasMainCoalition, rememberCoalitionColor, setPref } from '../theme/theme';
 import { setOff } from '../core/switches';
 import { showChangelog } from '../news/whats-new';
+import {
+  PROFILE_ORIGIN,
+  createIntraSettings,
+  fallbackIntraTabs,
+  isIntraSettingsPath,
+  onProfileOrigin,
+  pathFromTabKey,
+  tabKeyFromPath,
+  type IntraTab,
+} from './settings-intra';
 
 /** The installed version, from the manifest (vite.config.ts copies it from package.json). */
 const VERSION = ((globalThis as { browser?: { runtime: { getManifest(): { version: string } } } }).browser ??
@@ -18,24 +32,164 @@ const PILL_ID = 'ir-settings-pill';
 const SECTION_ID = 'ir-settings-section';
 const HASH = '#intra-reimagined';
 
-// intra's own settings pages: they all share the stacked "SETTINGS" side menu.
-const SETTINGS_PATHS = [
-  /^\/users\/[^/]+\/edit\/?$/,
-  /^\/gitlab_users/,
-  /^\/languages/,
-  /^\/mails/,
-  /^\/securities/,
-  /^\/oauth\/applications/,
-  /^\/expertises_users/,
-  /^\/v3_early_access/,
-];
-
-const onProfileSite = () => location.origin === 'https://profile.intra.42.fr';
-const onSettingsPage = () => onProfileSite() && SETTINGS_PATHS.some((re) => re.test(location.pathname));
-const onEditPage = () => onProfileSite() && /^\/users\/[^/]+\/edit\/?$/.test(location.pathname);
+const onSettingsPage = () => onProfileOrigin() && isIntraSettingsPath(location.pathname);
+const onEditPage = () => onProfileOrigin() && /^\/users\/[^/]+\/edit\/?$/.test(location.pathname);
+const GEAR_ICON =
+  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>';
+let settingsLinksBound = false;
 
 export function settingsUrl() {
-  return `https://profile.intra.42.fr/users/${myLogin() ?? 'me'}/edit${HASH}`;
+  return `${PROFILE_ORIGIN}/users/${myLogin() ?? 'me'}/edit${HASH}`;
+}
+
+/** Opens the single-page Settings window on the given tab ('ir' by default, or an Intra tab key like 'general', 'gitlab_users'). */
+export function openSettings(initialTab = 'ir') {
+  const login = myLogin() ?? 'me';
+  const startTab = (initialTab || 'ir').replace(/^\/+|\/+$/g, '') || 'ir';
+  const startHash = startTab === 'ir' ? '#settings' : `#settings/${startTab}`;
+  const startUrl = startTab === 'ir' ? settingsUrl() : `${PROFILE_ORIGIN}${pathFromTabKey(startTab, login)}`;
+
+  openPanel({
+    url: startUrl,
+    title: 'Settings',
+    icon: GEAR_ICON,
+    hash: startHash,
+    className: 'ir-settings-win',
+    render: (body, controls) => {
+      body.classList.add('ir-settings-body');
+      setHTML(
+        body,
+        `<div class="ir-settings-shell">
+          <nav class="ir-settings-nav" aria-label="Settings sections">
+            <div class="ir-settings-group">
+              <p class="ir-settings-group-label">Extension</p>
+              <button type="button" class="ir-settings-tab" data-tab="ir">
+                <span class="ir-settings-tab-mark">${IR_MARK}</span>
+                <span>Intra Reimagined</span>
+              </button>
+            </div>
+            <div class="ir-settings-group">
+              <p class="ir-settings-group-label">42 Intra</p>
+              <div class="ir-settings-intra-tabs"></div>
+            </div>
+          </nav>
+          <div class="ir-settings-main">
+            <div class="ir-settings-pane ir-settings-ir"></div>
+            <div class="ir-settings-pane ir-settings-intra-host" hidden></div>
+          </div>
+        </div>`,
+      );
+
+      const nav = body.querySelector<HTMLElement>('.ir-settings-nav')!;
+      const intraTabsWrap = body.querySelector<HTMLElement>('.ir-settings-intra-tabs')!;
+      const irPane = body.querySelector<HTMLElement>('.ir-settings-ir')!;
+      const intraPane = body.querySelector<HTMLElement>('.ir-settings-intra-host')!;
+      renderIrSettings(irPane);
+
+      let tabs: IntraTab[] = fallbackIntraTabs(login);
+      let activeTab = startTab;
+
+      const syncNav = () => {
+        for (const btn of nav.querySelectorAll<HTMLButtonElement>('.ir-settings-tab')) {
+          const isActive = btn.dataset.tab === activeTab;
+          if (isActive) btn.setAttribute('aria-current', 'page');
+          else btn.removeAttribute('aria-current');
+        }
+      };
+
+      const renderIntraTabs = (list: IntraTab[]) => {
+        tabs = list;
+        intraTabsWrap.replaceChildren();
+        for (const t of list) {
+          const item = t.external ? document.createElement('a') : document.createElement('button');
+          item.className = t.external ? 'ir-settings-tab external' : 'ir-settings-tab';
+          if (item instanceof HTMLAnchorElement) {
+            item.href = t.path;
+            item.target = '_blank';
+            item.rel = 'noopener noreferrer';
+          } else {
+            item.type = 'button';
+            item.dataset.tab = t.key;
+          }
+          if (t.icon) {
+            const ic = document.createElement('span');
+            ic.className = t.icon;
+            ic.setAttribute('aria-hidden', 'true');
+            item.append(ic);
+          }
+          const lbl = document.createElement('span');
+          lbl.textContent = t.label;
+          item.append(lbl);
+          if (t.external) {
+            const ext = document.createElement('span');
+            ext.className = 'ir-settings-ext';
+            ext.textContent = '↗';
+            ext.setAttribute('aria-hidden', 'true');
+            item.append(ext);
+          }
+          intraTabsWrap.append(item);
+        }
+        syncNav();
+      };
+
+      const intra = createIntraSettings(intraPane, {
+        login,
+        onTabs: renderIntraTabs,
+        onLocation: (path, url) => {
+          if (activeTab === 'ir') return;
+          controls.setUrl(url);
+          const key = tabKeyFromPath(new URL(url).pathname);
+          if (tabs.some((t) => t.key === key)) {
+            activeTab = key;
+            syncNav();
+          }
+          controls.setHash(`#settings/${path.replace(/^\/+|\/+$/g, '') === tabKeyFromPath(`/users/${login}/edit`) ? 'general' : tabKeyFromPath(new URL(url).pathname)}`);
+        },
+      });
+
+      const activate = (tabKey: string) => {
+        const key = (tabKey || 'ir').replace(/^\/+|\/+$/g, '') || 'ir';
+        activeTab = key;
+        const isIr = key === 'ir';
+        irPane.hidden = !isIr;
+        intraPane.hidden = isIr;
+        syncNav();
+        if (isIr) {
+          controls.setUrl(settingsUrl());
+          controls.setHash('#settings');
+          return;
+        }
+        const match = tabs.find((t) => t.key === key);
+        const path = match ? match.path : pathFromTabKey(key, login);
+        controls.setUrl(`${PROFILE_ORIGIN}${path}`);
+        controls.setHash(`#settings/${key}`);
+        void intra.show(path, { resetStack: true });
+      };
+
+      nav.addEventListener('click', (e) => {
+        const btn = (e.target as Element).closest<HTMLButtonElement>('.ir-settings-tab');
+        if (btn?.dataset.tab) activate(btn.dataset.tab);
+      });
+
+      renderIntraTabs(tabs);
+      activate(startTab);
+      void intra.discover();
+    },
+  });
+}
+
+/** Intercepts a link to any Intra settings page and opens it inside the Settings window instead. */
+export function openSettingsLink(href: string): boolean {
+  let u: URL;
+  try {
+    u = new URL(href, location.href);
+  } catch {
+    return false;
+  }
+  if (u.origin !== PROFILE_ORIGIN || !isIntraSettingsPath(u.pathname)) return false;
+  if (onSettingsPage()) return false;
+  openSettings(u.hash === HASH ? 'ir' : tabKeyFromPath(u.pathname));
+  return true;
 }
 
 export function addSettingsButton() {
@@ -53,14 +207,46 @@ export function addSettingsButton() {
     </a>`);
   list.appendChild(li);
 
+  li.querySelector('a')!.addEventListener('click', (e) => {
+    if (active || e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+    e.preventDefault();
+    openSettings('ir');
+  });
+
   // On settings pages the gear is the current section, not Profile.
   if (active) {
     for (const a of list.querySelectorAll(`a.active`)) {
       if (!a.closest(`#${BUTTON_ID}`)) a.classList.replace('active', 'inactive');
     }
+    if (onEditPage()) addSettingsSection();
+    return;
   }
 
-  if (onEditPage()) addSettingsSection();
+  bindPopupHash(/^#settings(?:\/(.+))?$/i, (m) => {
+    let tab = 'ir';
+    if (m[1]) {
+      try {
+        tab = decodeURIComponent(m[1]);
+      } catch {
+        tab = m[1];
+      }
+    }
+    openSettings(tab);
+  });
+
+  if (!settingsLinksBound) {
+    settingsLinksBound = true;
+    document.addEventListener(
+      'click',
+      (e) => {
+        const a = (e.target as Element).closest?.<HTMLAnchorElement>('a[href]');
+        if (!a || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+        if (!a.closest('.ir-account, .main-navbar-user-nav') && !a.matches('.link[href*="/edit"]')) return;
+        if (openSettingsLink(a.href)) e.preventDefault();
+      },
+      true,
+    );
+  }
 }
 
 /** Theme pickers (mode, then accent): applied right away, in every open intra tab. */
@@ -218,14 +404,146 @@ async function addContributors(section: HTMLElement) {
 }
 
 const REPO = 'https://github.com/0xmthan/intra_reimagined';
-const IR_API = (import.meta.env.VITE_IR_API as string | undefined)?.replace(/\/+$/, '');
-const LEGAL = IR_API
-  ? [['privacy', 'Privacy'], ['terms', 'Terms']].map(([path, label]) => `<span class="ir-setting-sep">·</span><a href="${IR_API}/${path}" target="_blank" rel="noopener">${label}</a>`).join('')
-  : '';
+const legalLinks = () => {
+  const api = getApiBase();
+  return api
+    ? [['privacy', 'Privacy'], ['terms', 'Terms']].map(([path, label]) => `<span class="ir-setting-sep">·</span><a href="${escHtml(api)}/${path}" target="_blank" rel="noopener">${label}</a>`).join('')
+    : '';
+};
+
+/** Which backend server everything talks to: Production (this build's), a full local one, or any the user adds (core/api.ts). Applies at once, without a reload. */
+function addServerPicker(section: HTMLElement) {
+  if (!DEFAULT_API) return; // built without an API server: nothing to choose
+  const row = document.createElement('div');
+  row.className = 'col-sm-12 ir-setting-row ir-servers';
+  section.append(row);
+  let note = '';
+  let checkId = 0;
+
+  const badge = { default: 'Default', local: 'Local', custom: 'Custom' } as const;
+  async function status() {
+    const id = ++checkId;
+    const api = getApiBase();
+    const el = row.querySelector<HTMLElement>('.ir-server-status');
+    if (!el) return;
+    setHTML(el, '<span class="ir-server-dot"></span>Checking…');
+    let ok = false;
+    try {
+      ok = (await fetch(`${api}/health`, { credentials: 'omit', signal: AbortSignal.timeout(4000) })).ok;
+    } catch {
+      /* unreachable */
+    }
+    const signedIn = ok && !!(await getToken());
+    if (id !== checkId || !el.isConnected) return;
+    setHTML(el, `<span class="ir-server-dot ${ok ? 'ok' : 'bad'}"></span>${ok ? 'Online' : 'Unreachable'}${
+      ok ? (signedIn ? ' · Logged in' : ' · <button type="button" class="ir-server-login">Log in with 42</button>') : ''
+    }${note ? ` · ${escHtml(note)} <button type="button" class="ir-server-reload">Reload page</button>` : ''}`);
+  }
+
+  function paint() {
+    const api = getApiBase();
+    setHTML(row, `
+      <p class="ir-setting-label">Backend server</p>
+      <div class="ir-server-list" role="radiogroup" aria-label="Backend server">
+        ${listServers().map((s) => `
+          <div class="ir-server-item${s.url === api ? ' active' : ''}">
+            <label class="ir-server">
+              <input type="radio" name="ir-server" value="${escHtml(s.url)}"${s.url === api ? ' checked' : ''}>
+              <span class="ir-server-main"><strong>${escHtml(s.label)}</strong><small>${escHtml(s.url)}</small></span>
+              <em class="ir-server-badge">${badge[s.kind]}</em>
+            </label>
+            ${s.kind === 'custom' ? `<button type="button" class="ir-server-remove" data-url="${escHtml(s.url)}" title="Remove" aria-label="Remove ${escHtml(s.label)}">×</button>` : ''}
+          </div>`).join('')}
+      </div>
+      <div class="ir-server-status"></div>
+      <form class="ir-server-add">
+        <input name="url" type="text" placeholder="http://127.0.0.1:4387" aria-label="Server address" autocomplete="off" spellcheck="false">
+        <input name="label" type="text" placeholder="Name (optional)" aria-label="Name" maxlength="32" autocomplete="off">
+        <button type="submit">Add</button>
+      </form>
+      <p class="ir-setting-error ir-server-error" hidden></p>
+      <p class="ir-setting-help ir-server-help">Logins, friends, comments, chat and updates all use this server. Each server keeps its own login. Use <b>Localhost</b> for a server you run yourself (<code>pnpm server</code>).</p>`);
+    void status();
+  }
+
+  row.addEventListener('change', (e) => {
+    const input = (e.target as Element).closest<HTMLInputElement>('input[name="ir-server"]');
+    if (!input) return;
+    note = 'Switched. Chat reconnected';
+    void setApiBase(input.value);
+  });
+  row.addEventListener('click', (e) => {
+    const t = e.target as Element;
+    if (t.closest('.ir-server-login')) return void connect();
+    if (t.closest('.ir-server-reload')) return location.reload();
+    const remove = t.closest<HTMLElement>('.ir-server-remove');
+    if (remove) {
+      void removeCustomServer(remove.dataset.url!).then((wasActive) => {
+        if (wasActive) note = 'Back on the default server';
+        paint(); // the list changes even when the active server doesn't
+      });
+    }
+  });
+  row.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const form = e.target as HTMLFormElement;
+    const err = row.querySelector<HTMLElement>('.ir-server-error')!;
+    void addCustomServer(form.url.value, form.label.value).then((r) => {
+      if ('error' in r) {
+        err.textContent = r.error;
+        err.hidden = false;
+        return;
+      }
+      paint();
+    });
+  });
+
+  const off = onApiChange(() => {
+    if (!row.isConnected) return off();
+    paint();
+    const legal = section.querySelector('.ir-setting-legal');
+    if (legal) setHTML(legal, legalLinks());
+  });
+  paint();
+}
 const GITHUB_ICON = `<svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>`;
 
 
 const CHANGELOG_ICON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3.5 2"/></svg>`;
+
+/** Renders the Intra Reimagined settings content (shared by the Settings window and the native edit page). */
+function renderIrSettings(section: HTMLElement) {
+  setHTML(section, `
+    <div class="col-sm-12">
+      <div class="ir-setting-title">
+        <span class="ir-setting-logo">${IR_MARK}</span>
+        <div>
+          <h4 class="font-weight-bold text-uppercase">Intra Reimagined</h4>
+          <p class="ir-setting-meta">${VERSION ? `<span class="ir-setting-version">v${VERSION}</span>` : ''}<span class="ir-setting-links"><span class="ir-setting-sep">·</span><a href="${REPO}" target="_blank" rel="noopener">${GITHUB_ICON}GitHub</a><span class="ir-setting-sep">·</span><a href="${REPO}/blob/master/LICENSE" target="_blank" rel="noopener">MIT License</a><span class="ir-setting-legal">${legalLinks()}</span></span></p>
+        </div>
+        <button type="button" class="ir-setting-changelog">${CHANGELOG_ICON}Changelog</button>
+      </div>
+    </div>`);
+  section.querySelector('.ir-setting-changelog')!.addEventListener('click', () => void showChangelog());
+  addThemePicker(section);
+  addServerPicker(section);
+  // Contributors go last, after the toggles (some wait for the server).
+  addOffToggle(section);
+  void addAccountToggles(section).finally(() => addContributors(section));
+
+  // Chrome copies don't update themselves: point at the new version next to the current one.
+  updateInfo().then((u) => {
+    const tag = section.querySelector('.ir-setting-version');
+    if (!u?.latest || !tag) return;
+    const link = document.createElement('a');
+    link.href = installUrl();
+    link.target = '_blank';
+    link.rel = 'noopener';
+    link.className = 'ir-setting-update';
+    link.textContent = `update to v${u.latest}`;
+    tag.append(' · ', link);
+  });
+}
 
 /** Adds our entry to the edit page's "SETTINGS" side menu and its content pane. */
 function addSettingsSection() {
@@ -243,36 +561,8 @@ function addSettingsSection() {
   section.id = SECTION_ID;
   section.className = 'container-inner-item';
   section.hidden = true;
-  setHTML(section, `
-    <div class="col-sm-12">
-      <div class="ir-setting-title">
-        <span class="ir-setting-logo">${IR_MARK}</span>
-        <div>
-          <h4 class="font-weight-bold text-uppercase">Intra Reimagined</h4>
-          <p class="ir-setting-meta">${VERSION ? `<span class="ir-setting-version">v${VERSION}</span>` : ''}<span class="ir-setting-links"><span class="ir-setting-sep">·</span><a href="${REPO}" target="_blank" rel="noopener">${GITHUB_ICON}GitHub</a><span class="ir-setting-sep">·</span><a href="${REPO}/blob/master/LICENSE" target="_blank" rel="noopener">MIT License</a>${LEGAL}</span></p>
-        </div>
-        <button type="button" class="ir-setting-changelog">${CHANGELOG_ICON}Changelog</button>
-      </div>
-    </div>`);
   pane.appendChild(section);
-  section.querySelector('.ir-setting-changelog')!.addEventListener('click', () => void showChangelog());
-  addThemePicker(section);
-  // Contributors go last, after the toggles (some wait for the server).
-  addOffToggle(section);
-  void addAccountToggles(section).finally(() => addContributors(section));
-
-  // Chrome copies don't update themselves: point at the new version next to the current one.
-  updateInfo().then((u) => {
-    const tag = section.querySelector('.ir-setting-version');
-    if (!u?.latest || !tag) return;
-    const link = document.createElement('a');
-    link.href = installUrl();
-    link.target = '_blank';
-    link.rel = 'noopener';
-    link.className = 'ir-setting-update';
-    link.textContent = `update to v${u.latest}`;
-    tag.append(' · ', link);
-  });
+  renderIrSettings(section);
 
 
   const show = (ours: boolean) => {

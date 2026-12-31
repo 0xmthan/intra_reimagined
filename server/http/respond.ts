@@ -13,6 +13,10 @@ export function cors(req: IncomingMessage, res: ServerResponse, allowedOrigins: 
   if (origin && allowedOrigins.includes(origin)) {
     res.setHeader('Access-Control-Allow-Origin', origin);
     res.setHeader('Vary', 'Origin');
+    // Chrome asks before an https page may reach a server on this machine (127.0.0.1): the extension's
+    // "Localhost" server in Settings. Only ever agreed to for a loopback address.
+    if (req.headers['access-control-request-private-network'] === 'true' && /^(127\.0\.0\.1|localhost|\[::1\])(:\d+)?$/.test(req.headers.host ?? ''))
+      res.setHeader('Access-Control-Allow-Private-Network', 'true');
   }
 }
 

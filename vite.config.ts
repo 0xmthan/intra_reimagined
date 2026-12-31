@@ -72,7 +72,15 @@ const NAMES = { content: 'IntraReimagined', background: 'IntraReimaginedBackgrou
 const entry = (process.env.IR_ENTRY || 'content') as keyof typeof NAMES;
 
 export default defineConfig(({ mode }) => ({
-  plugins: [manifest(), emojiData(), changelog()],
+  plugins: [manifest(), emojiData(), changelog(), {
+    name: 'extension-safe-engine-globals',
+    transform(code, id) {
+      // Engine.IO's legacy global fallback uses dynamic code, forbidden in MV3.
+      if (/\/engine\.io-client\/build\/esm(-debug)?\/globals\.js$/.test(id)) {
+        return code.replace('Function("return this")()', 'globalThis');
+      }
+    },
+  }],
   build: {
     outDir: 'dist',
     emptyOutDir: false, // the builds share dist/; `pnpm build` clears it first

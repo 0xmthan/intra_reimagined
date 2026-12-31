@@ -33,6 +33,7 @@ import projectsHolyGraph from './projects/holy-graph.css?inline'; // the Holy Gr
 import navSideMenu from './nav/side-menu.css?inline'; // the Projects panel
 import projectsScaleTeam from './projects/scale-team.css?inline'; // the evaluation form
 import pagesShop from './pages/shop.css?inline'; // the shop in its window
+import chatHost from './chat/host.css?inline'; // keeps the update toast clear of the chat widget
 
 export default [
   themeTokens,
@@ -66,4 +67,5 @@ export default [
   navSideMenu,
   projectsScaleTeam,
   pagesShop,
+  chatHost,
 ].join('');
