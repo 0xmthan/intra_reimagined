@@ -1303,7 +1303,7 @@ export interface MilestoneStudent {
 const ANON_RINGS = ['piscine', '0', '1', '2', '3', '4', '5', '6', 'transcended', 'alumni'];
 
 export type Milestones =
-  | { state: 'ok'; refreshedAt: number; students: MilestoneStudent[]; /** Users who hide it; undefined: the server doesn't say who uses it. */ anon?: MilestoneStudent[] }
+  | { state: 'ok'; refreshedAt: number; students: MilestoneStudent[]; /** Users who hide it; undefined: the server doesn't say who uses it. */ anon?: MilestoneStudent[]; /** Everyone who uses it, also those on too small a ring to be in `anon`. */ irTotal?: number; /** Some campuses aren't loaded yet. */ partial?: boolean }
   | { state: 'pending' } // the server's first load for this campus is still running
   | { state: 'auth' }
   | { state: 'error' };
@@ -1319,15 +1319,20 @@ export async function fetchUserCard(login: string) {
     login: j.login,
     name: typeof j.name === 'string' ? j.name : j.login,
     image: typeof j.image === 'string' && IMG.test(j.image) ? j.image : undefined,
-    location: typeof j.location === 'string' ? j.location : undefined,
     groups: Array.isArray(j.groups) ? j.groups.filter((g) => typeof g === 'string') : [],
+    level: typeof j.level === 'number' ? j.level : undefined,
   };
 }
 
 /** Your campus's active students by milestone, as the server last saw them (refreshed every few hours). */
-export async function fetchMilestones(): Promise<Milestones> {
+export const fetchMilestones = () => milestoneList('/v1/milestones');
+
+/** Who uses Intra Reimagined at every campus, by milestone. */
+export const fetchMilestoneUsers = () => milestoneList('/v1/milestones/users');
+
+async function milestoneList(path: string): Promise<Milestones> {
   if (!IR_API) return { state: 'error' };
-  const j = await irGet<{ pending?: unknown; refreshedAt?: unknown; students?: unknown; anon?: unknown }>('/v1/milestones', 'no-cache');
+  const j = await irGet<{ pending?: unknown; refreshedAt?: unknown; students?: unknown; anon?: unknown; irTotal?: unknown; partial?: unknown }>(path, 'no-cache');
   if (j === 'auth') return { state: 'auth' };
   if (!j) return { state: 'error' };
   if (j.pending === true) return { state: 'pending' };
@@ -1364,7 +1369,8 @@ export async function fetchMilestones(): Promise<Milestones> {
     }));
   });
   const at = typeof j.refreshedAt === 'string' || typeof j.refreshedAt === 'number' ? new Date(j.refreshedAt).getTime() : NaN;
-  return { state: 'ok', refreshedAt: Number.isNaN(at) ? Date.now() : at, students, anon };
+  const irTotal = typeof j.irTotal === 'number' && Number.isInteger(j.irTotal) && j.irTotal >= 0 ? j.irTotal : undefined;
+  return { state: 'ok', refreshedAt: Number.isNaN(at) ? Date.now() : at, students, anon, irTotal, partial: j.partial === true };
 }
 
 // ---------- our own announcements, and the admin panel (server: /v1/announcements, /v1/admin) ----------

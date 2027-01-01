@@ -6,12 +6,20 @@ What changed in each version of Intra Reimagined.
 
 [All commits](https://github.com/0xmthan/intra_reimagined/compare/v1.0.7...v1.0.8)
 
+### Added
+
+- **All campuses** in the Milestones window: the Intra Reimagined filter can show who uses the extension at every campus. It starts on your own.
+- **Level on the hover card**: hovering a student shows their level too.
+
 ### Changed
 
 - The "Update available" card is gone: your browser's store now keeps the extension up to date.
+- The Intra Reimagined filter in the Milestones window counts everyone who uses the extension, also anonymous users who aren't drawn because their milestone has too few students.
+- The hover card no longer shows whether a student is online, or their seat.
 
 ### Code
 
+- `GET /v1/milestones` sends how many use the extension in all (`irTotal`), and the new `GET /v1/milestones/users` sends the users of every campus.
 - Pushing a change to the extension submits the new version to the Chrome Web Store and Firefox Add-ons (`scripts/submit.mjs`), instead of releasing it on our server.
 - `/install` leads to the browser's store.
 

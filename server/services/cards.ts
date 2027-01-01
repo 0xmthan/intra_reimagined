@@ -1,4 +1,4 @@
-// What the extension's hover card shows for a student (name, photo, where they are), for those intra
+// What the extension's hover card shows for a student (name, photo, level, where they are), for those intra
 // won't tell other students about: pisciners' profiles answer 403. Kept a few minutes, so hovering
 // around costs few API calls.
 import { FtApiError, type FtApi } from '../lib/ft-api.ts';
@@ -13,6 +13,8 @@ export interface UserCard {
   image: string | null;
   location: string | null;
   groups: string[];
+  /** Common Core, or piscine before that. */
+  level: number | null;
 }
 
 interface ApiUser {
@@ -22,6 +24,7 @@ interface ApiUser {
   location?: string | null;
   image?: { link?: string | null; versions?: { large?: string | null; medium?: string | null } | null } | null;
   groups?: { name: string }[];
+  cursus_users?: { cursus_id: number; level: number }[];
 }
 
 export class UserCards {
@@ -54,6 +57,7 @@ export class UserCards {
         image: u.image?.versions?.large ?? u.image?.versions?.medium ?? u.image?.link ?? null,
         location: u.location ?? null,
         groups: (u.groups ?? []).map((g) => g.name),
+        level: (u.cursus_users?.find((c) => c.cursus_id === 21) ?? u.cursus_users?.find((c) => c.cursus_id === 9))?.level ?? null,
       };
       this.#cache.set(login, card, TTL);
       return card;

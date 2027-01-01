@@ -1,11 +1,12 @@
 // Lists for the viewer's campus, and the extension's contributors:
-//   GET /v1/patronages, /v1/shops, /v1/milestones, /v1/contributors, /v1/titles, /v1/events/search,
+//   GET /v1/patronages, /v1/shops, /v1/milestones, /v1/milestones/users, /v1/contributors, /v1/titles, /v1/events/search,
 //   /v1/events/:id/(users|feedbacks), /v1/titles/:id/holders
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { guard, type Ctx } from '../http/context.ts';
 import { send } from '../http/respond.ts';
 import { FtApiError } from '../lib/ft-api.ts';
-import { markIrUsers } from '../services/milestones.ts';
+import type { MilestoneStudent } from '../db/db.ts';
+import { markIrUsers, mergeIrUsers } from '../services/milestones.ts';
 
 export async function campusRoutes(ctx: Ctx, req: IncomingMessage, res: ServerResponse, url: URL): Promise<boolean> {
   const route =
@@ -13,6 +14,7 @@ export async function campusRoutes(ctx: Ctx, req: IncomingMessage, res: ServerRe
     : url.pathname === '/v1/contributors' ? contributors
     : url.pathname === '/v1/shops' ? shops
     : url.pathname === '/v1/milestones' ? milestones
+    : url.pathname === '/v1/milestones/users' ? milestoneUsers
     : url.pathname === '/v1/titles' ? titles
     : undefined;
   if (route) {
@@ -87,6 +89,35 @@ async function milestones({ db, userPiscines, campusMilestones }: Ctx, res: Serv
     const users = await db?.getIrUsers(hit.students.map((s) => s.login)).catch((e) => void console.error(e));
     const list = users ? markIrUsers(hit.students, users, me) : { students: hit.students };
     return send(res, 200, { campusId, refreshedAt: new Date(hit.refreshedAt).toISOString(), ...list }, { 'Cache-Control': 'private, max-age=600' });
+  } catch (e) {
+    console.error(e);
+    return send(res, 502, { error: '42 API unavailable' });
+  }
+}
+
+/** Who uses Intra Reimagined at every campus, by milestone. */
+async function milestoneUsers({ db, userPiscines, campusMilestones }: Ctx, res: ServerResponse, me: string) {
+  try {
+    if (!db) return send(res, 502, { error: 'database unavailable' });
+    const mine = (await userPiscines.get(me))?.campusId;
+    const ids = new Set([...(mine ? [mine] : []), ...(await db.getIrCampuses())]);
+    const lists: MilestoneStudent[][] = [];
+    let refreshedAt = Date.now(); // the oldest list's
+    let partial = false; // a campus's first load isn't done yet
+    for (const id of ids) {
+      const hit = await campusMilestones.get(id, true);
+      if (hit.status === 'pending') partial = true;
+      if (hit.status !== 'ready') continue;
+      lists.push(hit.students);
+      refreshedAt = Math.min(refreshedAt, hit.refreshedAt);
+    }
+    const users = await db.getIrUsers(lists.flatMap((l) => l.map((s) => s.login)));
+    return send(
+      res,
+      200,
+      { refreshedAt: new Date(refreshedAt).toISOString(), ...mergeIrUsers(lists, users, me), partial },
+      { 'Cache-Control': partial ? 'no-store' : 'private, max-age=600' },
+    );
   } catch (e) {
     console.error(e);
     return send(res, 502, { error: '42 API unavailable' });

@@ -37,6 +37,7 @@ header {
   border-radius: 8px;
   background: rgba(var(--ir-ink), 0.06);
 }
+.seg[hidden],
 .seg button[hidden] {
   display: none;
 }

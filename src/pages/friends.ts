@@ -561,7 +561,7 @@ function render() {
   for (const l of order) {
     const x = stats[l]?.light;
     // The hover card needs their groups too: hand it what we have only when we know them.
-    if (x?.groups) primeUserTip({ login: l, name: x.name, image: x.photo ?? x.image, location: x.seat, groups: x.groups });
+    if (x?.groups) primeUserTip({ login: l, name: x.name, image: x.photo ?? x.image, groups: x.groups, level: x.level });
   }
   const heading = (text: string) => {
     const h = document.createElement('h3');

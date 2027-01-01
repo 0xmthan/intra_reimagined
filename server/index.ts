@@ -2,7 +2,7 @@
 // The extension never sees the 42 app secret; it only gets the few fields it shows.
 //
 //   GET /v1/users/:login/piscine      →  { login, month: "november", year: "2025" }
-//   GET /v1/users/:login/card         →  { login, name, image, location, groups }: the hover card, when intra refuses it (cards.ts)
+//   GET /v1/users/:login/card         →  { login, name, image, location, groups, level }: the hover card, when intra refuses it (cards.ts)
 //   GET /v1/users/:login/titles       →  { login, titles: [{ id, name: "%login, …", selected }] } (titles.ts)
 //   GET /v1/titles                    →  { campusId, titles: [{ id, name, count }], progress? }: every title at the viewer's campus;
 //                                     progress (0–99) while they're being gathered (campus-titles.ts)
@@ -28,10 +28,12 @@
 //                                         outstanding flags they got, and who gave them (newest first)
 //   GET /v1/users/:login/family       →  patronage family tree: ancestors and descendants (family.ts)
 //   GET /v1/patronages                →  every patronage family at the viewer's campus (family.ts)
-//   GET /v1/milestones                →  { campusId, refreshedAt, students: [{ login, image, milestone, transcended, piscine, alumni, alumnizedAt, curriculum, level, ir? }], anon? }:
+//   GET /v1/milestones                →  { campusId, refreshedAt, students: [{ login, image, milestone, transcended, piscine, alumni, alumnizedAt, curriculum, level, ir? }], anon?, irTotal? }:
 //                                     the viewer's campus's active (not blackholed) students by milestone (milestones.ts);
 //                                     202 { campusId, pending: true } while a campus's first load runs (Retry-After: 30);
 //                                     502 with Retry-After if it failed (tried again after 5 minutes)
+//   GET /v1/milestones/users          →  { refreshedAt, students, anon, irTotal, partial }: the same, but only who uses the extension, at
+//                                     every campus; partial: some campus's first load isn't done yet
 //   GET /v1/shops                     →  { refreshedAt, campuses: [{ id, name, country, products: [{ id, name, description, price, image }] }] }:
 //                                     every other campus's shop, by campus id (products.ts); 202 { pending: true } before the first pass
 //   GET /v1/piscines/:campusId/:year/:month  →  { campusId, year, month, students: [{ login, name, image, active }] }

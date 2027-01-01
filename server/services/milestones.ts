@@ -68,7 +68,8 @@ const ANON_MIN = 3;
 /**
  * The list as `me` sees it, with who uses Intra Reimagined (`users`: login → hidden) for its filter. Those who
  * hide their badge aren't marked: `anon` only counts them per ring ('piscine', '0'–'6', 'transcended', 'alumni'),
- * and not on a ring with so few unmarked students that the count would give them away. You always see yourself.
+ * and not on a ring with so few unmarked students that the count would give them away. `irTotal` counts every
+ * user, those left out of `anon` too, without saying which ring they're on. You always see yourself.
  */
 export function markIrUsers(students: MilestoneStudent[], users: Map<string, boolean>, me: string) {
   const unmarked: Record<string, number> = {};
@@ -82,7 +83,28 @@ export function markIrUsers(students: MilestoneStudent[], users: Map<string, boo
     return s;
   });
   const anon = Object.fromEntries(Object.entries(hidden).filter(([ring]) => unmarked[ring] >= ANON_MIN));
-  return { students: marked, anon };
+  const irTotal = students.filter((s) => users.has(s.login)).length;
+  return { students: marked, anon, irTotal };
+}
+
+/**
+ * Everyone who uses Intra Reimagined, from several campuses' lists. Each campus is marked on its own, so
+ * ANON_MIN holds for each, and only then added up: nothing says which campus the anonymous are at.
+ */
+export function mergeIrUsers(lists: MilestoneStudent[][], users: Map<string, boolean>, me: string) {
+  const seen = new Set<string>(); // someone can be on two campuses' lists
+  const students: MilestoneStudent[] = [];
+  const anon: Record<string, number> = {};
+  let irTotal = 0;
+  for (const list of lists) {
+    const fresh = list.filter((s) => !seen.has(s.login));
+    for (const s of fresh) seen.add(s.login);
+    const r = markIrUsers(fresh, users, me);
+    students.push(...r.students.filter((s) => 'ir' in s));
+    for (const [ring, n] of Object.entries(r.anon)) anon[ring] = (anon[ring] ?? 0) + n;
+    irTotal += r.irTotal;
+  }
+  return { students, anon, irTotal };
 }
 
 export class CampusMilestones {
@@ -201,8 +223,9 @@ export class CampusMilestones {
     return p;
   }
 
-  /** The stored list (refreshed behind when stale), or that the first load is running or failed. */
-  async get(campusId: number): Promise<MilestonesResult> {
+  /** The stored list (refreshed behind when stale), or that the first load is running or failed.
+   * `idle`: only refresh while no other campus is, so asking for many doesn't flood 42's API. */
+  async get(campusId: number, idle = false): Promise<MilestonesResult> {
     let hit = this.#memory.get(campusId);
     if (!hit) {
       const stored = await this.#db?.getCampusMilestones(campusId);
@@ -214,7 +237,7 @@ export class CampusMilestones {
     const failedAt = this.#failedAt.get(campusId);
     const retryAt = failedAt === undefined ? 0 : failedAt + MILESTONES_RETRY_MS;
     const due = !hit || Date.now() - hit.refreshedAt > STALE_MS;
-    if (due && !this.#inflight.has(campusId) && Date.now() >= retryAt) {
+    if (due && !(idle && this.#inflight.size) && !this.#inflight.has(campusId) && Date.now() >= retryAt) {
       this.#refresh(campusId).catch((e) => console.error('milestones refresh failed', campusId, e));
     }
     if (hit) return { status: 'ready', ...hit };

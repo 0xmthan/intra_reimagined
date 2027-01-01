@@ -7,7 +7,7 @@ import graphCss from '../projects/holy-graph.css?inline';
 import anonImage from '../core/anon.webp?inline';
 import { setHTML } from '../core/html';
 import { connect } from '../core/auth';
-import { fetchFriends, fetchMilestones, type MilestoneStudent } from '../profile/data';
+import { fetchFriends, fetchMilestones, fetchMilestoneUsers, type MilestoneStudent } from '../profile/data';
 import { myLogin, rememberedLogin } from '../core/me';
 import { GRAPH_ICON, IR_MARK } from '../profile/header/hero';
 import { funnel, layout, scatter, DOT } from './milestones-layout';
@@ -42,7 +42,8 @@ type Curr = 'all' | 'new' | 'old' | 'friends' | 'ir';
 // The last list we got, kept in memory only (never written to disk: it's other students' data), so
 // reopening the window in the same tab shows it at once while the server is asked again.
 let last: List | undefined;
-interface List { refreshedAt: number; students: MilestoneStudent[]; anon?: MilestoneStudent[] }
+let lastUsers: List | undefined; // the same for the extension's users at every campus
+interface List { refreshedAt: number; students: MilestoneStudent[]; anon?: MilestoneStudent[]; irTotal?: number; partial?: boolean }
 
 // Who hides that they use the extension: the same picture for everyone.
 const ANON = `<image id="ir-anon" href="${anonImage}" x="${-DOT}" y="${-DOT}" width="${DOT * 2}" height="${DOT * 2}" clip-path="url(#ir-dot)"/>`;
@@ -90,6 +91,7 @@ export function openGraphLink(href: string): boolean {
 
 let host: HTMLElement | undefined;
 let shown: View | undefined;
+let mounts = 0; // of the lists put on screen: what an earlier one was waiting for is dropped
 let turn = 0; // of the views shown: an answer for an earlier one is dropped
 let onKey: ((e: KeyboardEvent) => void) | undefined;
 let retry: ReturnType<typeof setTimeout> | undefined;
@@ -203,6 +205,10 @@ function show(view: View) {
   setHTML(
     tools,
     `<span class="count"></span>
+     <div class="seg scope" hidden>
+       <button type="button" data-s="mine" aria-pressed="true">Your campus</button>
+       <button type="button" data-s="all" aria-pressed="false">All campuses</button>
+     </div>
      <div class="seg curr">
        <button data-c="all" aria-pressed="true">All</button>
        <button data-c="new" aria-pressed="false">Python</button>
@@ -231,7 +237,7 @@ async function load(root: ShadowRoot, since: number, shown?: number) {
   const r = await fetchMilestones();
   if (mine !== turn) return; // closed, or showing something else
   if (r.state === 'ok') {
-    const list: List = { refreshedAt: r.refreshedAt, students: r.students, anon: r.anon };
+    const list: List = { refreshedAt: r.refreshedAt, students: r.students, anon: r.anon, irTotal: r.irTotal };
     // What's on screen is current (who uses the extension can change without a new list).
     if (shown && JSON.stringify(list) === JSON.stringify(last)) return;
     last = list;
@@ -260,7 +266,7 @@ function spread(anon: MilestoneStudent[], shown: MilestoneStudent[]): MilestoneS
   });
 }
 
-function mount(root: ShadowRoot, { students, anon }: List) {
+function mount(root: ShadowRoot, { students, anon, irTotal }: List) {
   const body = root.querySelector('.body')!;
   const seg = root.querySelector<HTMLElement>('.curr')!;
   const input = root.querySelector('input')!;
@@ -274,6 +280,11 @@ function mount(root: ShadowRoot, { students, anon }: List) {
   // The same for who uses Intra Reimagined.
   seg.querySelector<HTMLElement>('[data-c="ir"]')!.hidden = !anon;
   if (!anon && curr === 'ir') curr = 'all';
+  // And whether those are your campus's or every campus's (once the server can tell).
+  const scope = root.querySelector<HTMLElement>('.scope')!;
+  let everywhere = irTotal !== undefined && scope.querySelector<HTMLElement>('[aria-pressed="true"]')?.dataset.s === 'all';
+  let asking = false;
+  const id = ++mounts;
   // Your friends (and you), for the Friends filter: asked for once per window.
   let friends: Set<string> | undefined;
   const mine = turn;
@@ -286,6 +297,8 @@ function mount(root: ShadowRoot, { students, anon }: List) {
   });
   const press = () => {
     for (const x of seg.querySelectorAll('button')) x.setAttribute('aria-pressed', String(x.dataset.c === curr));
+    for (const x of scope.querySelectorAll('button')) x.setAttribute('aria-pressed', String((x.dataset.s === 'all') === everywhere));
+    scope.hidden = curr !== 'ir' || irTotal === undefined;
   };
   press();
   let view: ReturnType<typeof zoomPan> | undefined;
@@ -293,16 +306,45 @@ function mount(root: ShadowRoot, { students, anon }: List) {
   const dot = (s: MilestoneStudent, p: { x: number; y: number }, cls: string, opacity = 1) => {
     if (s.anon) return `<g class="st anon${cls}" transform="translate(${p.x} ${p.y})"><title>Uses Intra Reimagined anonymously</title><circle r="${DOT}"/><use href="#ir-anon"/><text y="${DOT + 8}">anon</text></g>`;
     const img = s.image ? `<image href="${esc(s.image)}" x="${-DOT}" y="${-DOT}" width="${DOT * 2}" height="${DOT * 2}" clip-path="url(#ir-dot)" preserveAspectRatio="xMidYMid slice"/>` : '';
-    const since = s.alumnizedAt ? ` · alumni since ${new Date(s.alumnizedAt).toLocaleDateString(undefined, { month: 'short', year: 'numeric' })}` : '';
-    return `<a href="https://profile.intra.42.fr/users/${esc(s.login)}" target="_top"><g class="st${cls}" data-login="${esc(s.login)}" transform="translate(${p.x} ${p.y})"${opacity < 1 ? ` opacity="${opacity.toFixed(2)}"` : ''}><title>${esc(s.login)} · level ${s.level.toFixed(2)}${since}</title><circle r="${DOT}"/>${img}<text y="${DOT + 8}">${esc(s.login)}</text></g></a>`;
+    const since = s.alumnizedAt ? ` since ${new Date(s.alumnizedAt).toLocaleDateString(undefined, { month: 'short', year: 'numeric' })}` : '';
+    const where = s.piscine ? 'C Piscine' : s.alumni ? `Alumni${since}` : NAMES[s.transcended ? TRANS : s.milestone];
+    return `<a href="https://profile.intra.42.fr/users/${esc(s.login)}" target="_top"><g class="st${cls}" data-login="${esc(s.login)}" data-tooltip-login="${esc(s.login)}" data-tooltip-level="${s.level}" data-tooltip-detail="${esc(where)}" transform="translate(${p.x} ${p.y})"${opacity < 1 ? ` opacity="${opacity.toFixed(2)}"` : ''}><circle r="${DOT}"/>${img}<text y="${DOT + 8}">${esc(s.login)}</text></g></a>`;
+  };
+
+  /** Asks for every campus's users, and again while some campuses are still loading. */
+  const askUsers = async () => {
+    if (asking) return;
+    asking = true;
+    const r = await fetchMilestoneUsers();
+    asking = false;
+    if (mine !== turn || id !== mounts) return;
+    const before = lastUsers;
+    if (r.state === 'ok') lastUsers = { refreshedAt: r.refreshedAt, students: r.students, anon: r.anon, irTotal: r.irTotal, partial: r.partial };
+    if (curr !== 'ir' || !everywhere) return;
+    if (r.state !== 'ok') {
+      if (!before) message(root, r.state === 'auth' ? 'Sign in to see every campus.' : 'Couldn’t load the other campuses. Try again later.', r.state === 'auth');
+      return;
+    }
+    if (JSON.stringify(before) !== JSON.stringify(lastUsers)) draw();
+    clearTimeout(retry);
+    if (r.partial) retry = setTimeout(() => curr === 'ir' && everywhere && id === mounts && void askUsers(), 30_000);
   };
 
   const draw = () => {
+    const all = curr === 'ir' && everywhere;
+    if (all && !lastUsers) {
+      count.textContent = '';
+      return message(root, 'Loading every campus…');
+    }
+    const list: List = all ? lastUsers! : { refreshedAt: 0, students, anon, irTotal };
     if (curr === 'friends' && !friends) return message(root, 'Loading your friends…');
-    const shown = students.filter((s) => (curr === 'friends' ? friends!.has(s.login) : curr === 'ir' ? s.ir : curr === 'all' || s.curriculum === curr));
-    if (curr === 'ir' && anon) shown.push(...spread(anon, shown));
-    count.textContent = `${shown.length} students`;
-    if (!shown.length) return message(root, curr === 'friends' ? 'None of your friends are here yet. Add some from the friends panel.' : curr === 'ir' ? 'Nobody here uses Intra Reimagined yet.' : 'No students here.');
+    const shown = list.students.filter((s) => (curr === 'friends' ? friends!.has(s.login) : curr === 'ir' ? s.ir : curr === 'all' || s.curriculum === curr));
+    if (curr === 'ir' && list.anon) shown.push(...spread(list.anon, shown));
+    // Some who hide it have no dot (too few on their ring), but they still count.
+    const total = curr === 'ir' ? Math.max(list.irTotal ?? 0, shown.length) : shown.length;
+    count.textContent = `${total} students`;
+    if (!shown.length && list.partial) return message(root, 'Gathering the other campuses’ students… this takes a few minutes.');
+    if (!shown.length) return message(root, curr === 'friends' ? 'None of your friends are here yet. Add some from the friends panel.' : curr === 'ir' ? (total ? 'Everyone here who uses Intra Reimagined is anonymous.' : 'Nobody here uses Intra Reimagined yet.') : 'No students here.');
     const groups: MilestoneStudent[][] = NAMES.map(() => []);
     const pisciners = shown.filter((s) => s.piscine);
     for (const s of shown) if (!s.piscine) groups[s.alumni ? NAMES.length - 1 : s.transcended ? TRANS : Math.min(s.milestone, TRANS - 1)].push(s);
@@ -383,6 +425,15 @@ function mount(root: ShadowRoot, { students, anon }: List) {
     curr = b.dataset.c as Curr;
     press();
     draw();
+    if (curr === 'ir' && everywhere) void askUsers();
+  };
+  scope.onclick = (e) => {
+    const b = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-s]');
+    if (!b || (b.dataset.s === 'all') === everywhere) return;
+    everywhere = !everywhere;
+    press();
+    draw();
+    if (everywhere) void askUsers();
   };
   input.oninput = find;
   // Braces: an on… handler that returns false cancels the key.
@@ -393,6 +444,7 @@ function mount(root: ShadowRoot, { students, anon }: List) {
     find();
   };
   draw();
+  if (curr === 'ir' && everywhere) void askUsers();
   if (!input.value) openOnMe();
   if (document.activeElement !== host) input.focus();
 }

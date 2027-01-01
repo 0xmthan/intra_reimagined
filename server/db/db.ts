@@ -259,6 +259,14 @@ export class Db {
     return new Map(rows.map((r) => [r.login, r.hidden]));
   }
 
+  /** The campuses of everyone who uses the extension, as far as we know them. */
+  async getIrCampuses(): Promise<number[]> {
+    const rows = await this.#sql<{ campusId: number }[]>`
+      select distinct p.campus_id as "campusId" from ir_users u join piscines p on p.login = u.login
+      where p.campus_id is not null order by 1`;
+    return rows.map((r) => r.campusId);
+  }
+
   /** Saves the given theme fields (null = back to the default), leaving the others as they are. */
   async setIrTheme(login: string, t: { mode?: string | null; accent?: string | null; shareTheme?: boolean }) {
     const cur = await this.getIrUser(login);
