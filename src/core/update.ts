@@ -11,8 +11,8 @@ import { ask } from './gate';
 import { setHTML } from './html';
 import { LOGO } from './logo';
 import { setOff } from './switches';
-import { getApiBase } from './api';
 
+const IR_API = (import.meta.env.VITE_IR_API as string | undefined)?.replace(/\/+$/, '');
 const CHECK_KEY = 'updateCheck'; // { at, latest, required }
 const SNOOZE_KEY = 'updateSnooze'; // { version, until }
 const CHECK_EVERY = 30 * 60_000;
@@ -52,7 +52,7 @@ const version = (v: unknown) => (typeof v === 'string' && /^\d+\.\d+\.\d+$/.test
 
 /** What the server says about versions for this browser. */
 async function fetchVersions(): Promise<Versions> {
-  const res = await fetch(`${getApiBase()}/versions.json`, { credentials: 'omit', signal: AbortSignal.timeout(8000) });
+  const res = await fetch(`${IR_API}/versions.json`, { credentials: 'omit', signal: AbortSignal.timeout(8000) });
   if (!res.ok) return {};
   const j = ((await res.json()) as Record<string, { latest?: unknown; required?: unknown } | undefined>)[isFirefox() ? 'firefox' : 'chrome'];
   return { latest: version(j?.latest), required: version(j?.required) };
@@ -61,16 +61,15 @@ async function fetchVersions(): Promise<Versions> {
 /** The installed version, a newer one if the server has it for this browser, and whether this one is too old to use. The server not answering never makes it too old. */
 export async function updateInfo(): Promise<{ current: string; latest?: string; tooOld?: boolean } | undefined> {
   const manifest = ext?.runtime.getManifest();
-  if (!ext || !getApiBase() || !manifest) return undefined;
+  if (!ext || !IR_API || !manifest) return undefined;
   const current = manifest.version;
   let found: Versions;
   try {
-    const api = getApiBase();
-    const cached = (await ext.storage.local.get(CHECK_KEY))[CHECK_KEY] as ({ at: number; api?: string } & Versions) | undefined;
-    if (cached && cached.api === api && Date.now() - cached.at < CHECK_EVERY) found = cached;
+    const cached = (await ext.storage.local.get(CHECK_KEY))[CHECK_KEY] as ({ at: number } & Versions) | undefined;
+    if (cached && Date.now() - cached.at < CHECK_EVERY) found = cached;
     else {
       found = await fetchVersions();
-      await ext.storage.local.set({ [CHECK_KEY]: { at: Date.now(), api, ...found } });
+      await ext.storage.local.set({ [CHECK_KEY]: { at: Date.now(), ...found } });
     }
   } catch {
     return { current };
@@ -80,7 +79,7 @@ export async function updateInfo(): Promise<{ current: string; latest?: string; 
 }
 
 /** Store copies: the store's page. Firefox: the newest .xpi (opening it installs it over this one). Chrome: our install page, at its update steps. */
-export const installUrl = () => (fromStore() ? `${getApiBase()}/install` : isFirefox() ? `${getApiBase()}/firefox/latest.xpi` : `${getApiBase()}/install#update`);
+export const installUrl = () => (fromStore() ? `${IR_API}/install` : isFirefox() ? `${IR_API}/firefox/latest.xpi` : `${IR_API}/install#update`);
 
 /** Is this version too old to use? Then the popup about it stays until they update or go back to the original intra. */
 export async function mustUpdate(): Promise<boolean> {

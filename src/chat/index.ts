@@ -3,29 +3,46 @@ import { getToken, dropToken } from '../core/auth';
 import { myLogin } from '../core/me';
 import { setHTML } from '../core/html';
 import { cachedAvatar } from '../profile/header/avatar';
-import { fetchProfile, fetchUserCard, type ApiPiscine, type IrUser, type ProfileStatus } from '../profile/data';
+import { fetchProfile, fetchUserCard, type ApiPiscine, type ProfileStatus } from '../profile/data';
 import { mountEmojiPicker } from '../profile/header/emoji-picker';
 import { lookupEmoji, replaceShortcodes, searchEmoji } from './emoji';
-import { DEFAULT_API, getApiBase } from '../core/api';
-import { avatar, button, esc, icon, panel, profile, render, safePhoto, type Message, type OnlineUser, type Role, type Room, type User } from './view';
+import { saveChatPrefs } from './prefs';
+import { avatar, button, esc, icon, panel, profile, render, safePhoto, type Message, type OnlineUser, type Role, type Unread, type User } from './view';
 
+const IR_API = (import.meta.env.VITE_IR_API as string | undefined)?.replace(/\/+$/, '');
 const compare = (a: string, b: string) => a.length - b.length || a.localeCompare(b);
 const hidden = 'Message hidden by a moderator';
 
 /** Stops the running chat (socket, panel, listeners); set while one is up. */
 let teardown: (() => void) | undefined;
 
-/** The server in Settings changed: drop the chat on the old one and start it on the new one, without a reload. */
+/** The login changed, or the chat was turned off or on: starts over without a reload. */
 export function restartChat() {
   teardown?.();
   teardown = undefined;
   void initChat().catch(() => {});
 }
 
+// The chat in its own browser window: one of intra's pages with next to nothing on it, so it's quick to open and
+// has the login, photos and profiles of any other (content.ts shows only the chat there).
+const WINDOW_PATH = '/robots.txt';
+const WINDOW_HASH = '#chat';
+const WINDOW_URL = 'https://profile.intra.42.fr' + WINDOW_PATH + WINDOW_HASH;
+export const isChatWindow = () => location.pathname === WINDOW_PATH && location.hash === WINDOW_HASH;
+
+/** Fills that window with the chat. */
+export async function fillChatWindow() {
+  document.title = 'Chat · Intra Reimagined';
+  document.body.replaceChildren();
+  document.body.style.cssText = 'margin: 0; background: var(--ir-bg); color: var(--ir-text); font: 15px system-ui;';
+  await initChat().catch(() => {});
+  if (!document.querySelector('#ir-chat')) document.body.append("The chat isn't available right now.");
+}
+
 export async function initChat() {
-  const base = getApiBase();
+  const base = IR_API;
   const token = await getToken();
-  if (!base || !token || document.querySelector('#ir-chat') || base !== getApiBase()) return;
+  if (!base || !token || document.querySelector('#ir-chat')) return;
   const api = async <T>(path: string, method = 'GET', data?: object): Promise<T> => {
     const res = await fetch(base + '/v1/chat/' + path, {
       method,
@@ -36,15 +53,16 @@ export async function initChat() {
       dropToken();
       throw new Error('Unauthorized');
     }
-    const result = await res.json();
+    // Not res.json(): in Firefox its objects belong to the page, and putting ours into them throws.
+    const result = JSON.parse(await res.text());
     if (!res.ok) throw new Error(result.error || 'Chat unavailable');
     return result;
   };
-  let me: User;
-  let rooms: Room[];
+  // Until the chat is opened a page only asks for the unread count: no connection, and the rest about me comes with it (join).
+  let me: User = { login: token.split('.')[0], role: 'member', mutedUntil: null };
+  let inbox: Unread;
   try {
-    me = await api<User>('me');
-    rooms = await api<Room[]>('rooms');
+    inbox = await api<Unread>('unread');
   } catch (error) {
     if (error instanceof TypeError) {
       window.addEventListener('online', () => void initChat(), { once: true });
@@ -56,8 +74,7 @@ export async function initChat() {
     location.reload();
     return;
   }
-  if (!rooms.length) return;
-  let room = rooms[0];
+  if (inbox.off || document.querySelector('#ir-chat')) return;
   const photos = new Map<string, string>();
   const photoLoading = new Set<string>();
   const ownDomPhoto = () => {
@@ -99,7 +116,9 @@ export async function initChat() {
     }
   }
   const root = panel(),
-    host = root.host as HTMLElement;
+    host = root.host as HTMLElement,
+    alone = isChatWindow();
+  host.classList.toggle('window', alone);
   const $ = <T extends HTMLElement = HTMLElement>(selector: string) => root.querySelector<T>(selector)!;
   const feed = $('.feed'),
     launch = $('.launch'),
@@ -109,11 +128,11 @@ export async function initChat() {
     emojiSuggest = $('.emoji-suggest'),
     emojiBtn = $<HTMLButtonElement>('.emoji-btn'),
     aside = $('aside'),
+    intro = $('.intro'),
     section = $('section'),
     status = $('.status'),
     reply = $('.reply');
-  const input = $<HTMLTextAreaElement>('textarea'),
-    select = $<HTMLSelectElement>('select');
+  const input = $<HTMLTextAreaElement>('textarea');
   const socket = io(base + '/chat', {
     autoConnect: false,
     auth: { token },
@@ -122,6 +141,7 @@ export async function initChat() {
     tryAllTransports: true,
   });
   let live = false,
+    started = false,
     epoch = 0,
     historyVersion = 0,
     loading = false,
@@ -144,35 +164,18 @@ export async function initChat() {
     !section.hidden && aside.hidden && !document.hidden && !!host.getClientRects().length && !newer && bottom();
   function refresh() {
     const muted = me.mutedUntil && Date.parse(me.mutedUntil) > Date.now();
-    const lockedForMe = !!room.locked && me.role === 'member';
     const invisible = !!me.appearOffline;
     host.classList.toggle('live', live);
     host.classList.toggle('ir-chat-offline', invisible);
-    host.classList.toggle('ir-room-locked', lockedForMe);
     const pill = $<HTMLButtonElement>('.status-pill');
     pill.disabled = !live;
     pill.title = invisible ? 'Appearing offline — click to appear online' : 'Visible as online — click to appear offline';
     pill.querySelector('span')!.textContent = invisible ? 'Offline' : 'Online';
     $('.tools').hidden = me.role === 'member';
-    $('.room-tools').hidden = me.role === 'member';
-    $('.launch b').hidden = !room.unread;
-    $('.launch b').textContent = room.unread > 99 ? '99+' : String(room.unread);
-    $('.latest').hidden = !(newer || (room.unread && !bottom()));
-    const bar = $('.channel-bar');
-    const pills: string[] = [];
-    if (room.locked)
-      pills.push(
-        `<span class="room-pill locked">${icon('lock')}${me.role === 'member' ? 'Read-only' : 'Locked for members'}</span>`,
-      );
-    if (room.messagesPerMinute > 0)
-      pills.push(`<span class="room-pill" title="Messages per minute limit for members">⏱ ${room.messagesPerMinute}/min</span>`);
-    if (room.topic) pills.push(`<span class="room-topic">${esc(room.topic)}</span>`);
-    bar.hidden = !pills.length;
-    setHTML(bar, pills.join(''));
-    input.placeholder = lockedForMe
-      ? `You do not have permission to send messages in #${room.name}`
-      : `Message #${room.name}…`;
-    input.disabled = $<HTMLButtonElement>('.send').disabled = emojiBtn.disabled = !live || !!muted || lockedForMe;
+    $('.launch b').hidden = !inbox.unread;
+    $('.launch b').textContent = inbox.unread > 99 ? '99+' : String(inbox.unread);
+    $('.latest').hidden = !(newer || (inbox.unread && !bottom()));
+    input.disabled = $<HTMLButtonElement>('.send').disabled = emojiBtn.disabled = !live || !!muted;
     if (input.disabled) {
       closeEmoji();
       closeSuggest();
@@ -180,16 +183,14 @@ export async function initChat() {
     status.textContent =
       notice ||
       (!live
-        ? 'Reconnecting…'
+        ? 'Connecting…'
         : muted
           ? 'Muted until ' + new Date(me.mutedUntil!).toLocaleString()
-          : lockedForMe
-            ? 'Read-only channel'
-            : writers.length > 2
-              ? writers.length + ' people are typing…'
-              : writers.length
-                ? writers.join(' and ') + (writers.length === 1 ? ' is' : ' are') + ' typing…'
-                : '');
+          : writers.length > 2
+            ? writers.length + ' people are typing…'
+            : writers.length
+              ? writers.join(' and ') + (writers.length === 1 ? ' is' : ' are') + ' typing…'
+              : '');
     reply.hidden = !answer;
     if (answer)
       setHTML(
@@ -220,8 +221,8 @@ export async function initChat() {
   function seen() {
     if (!live || !viewing() || !loaded || !rows.length) return;
     const id = rows.at(-1)!.id;
-    if (compare(id, room.lastRead) <= 0) return;
-    room.unread = 0;
+    if (compare(id, inbox.lastRead) <= 0) return;
+    inbox.unread = 0;
     refresh();
     readThrough = id;
     if (!readTimer) readTimer = window.setTimeout(flushRead, 1000);
@@ -241,13 +242,14 @@ export async function initChat() {
     refresh();
     if (!loading) seen();
   }
-  const recentlyHidden = new Set<string>();
+  const recentlyHidden = new Map<string, boolean>(); // id → deleted by its author, not hidden by a moderator
   function combine(list: Message[], prepend = false) {
     const map = new Map(rows.map((m) => [m.id, m]));
     for (const m of list) {
       if (recentlyHidden.has(m.id)) {
         m.content = null;
         m.replyTo = null;
+        m.deleted = recentlyHidden.get(m.id);
       }
       if (m.replyTo && recentlyHidden.has(m.replyTo.id)) m.replyTo.content = null;
       if (map.get(m.id)?.content !== null) map.set(m.id, m);
@@ -265,7 +267,7 @@ export async function initChat() {
       }
     }
   }
-  const history = (query: string) => api<Message[]>('rooms/' + room.slug + '/messages' + query);
+  const history = (query: string) => api<Message[]>('messages' + query);
   let buffered: Message[] = [];
   async function page(mode: 'latest' | 'before' | 'after' | 'around', id = '') {
     if (loading && mode !== 'latest') return;
@@ -312,8 +314,8 @@ export async function initChat() {
     el.animate([{ background: 'rgba(var(--ir-accent-rgb),.35)' }, { background: 'transparent' }], 900);
   }
   function receive(m: Message) {
-    if (m.room !== room.slug || rows.some((x) => x.id === m.id) || buffered.some((x) => x.id === m.id)) return;
-    if (m.login !== me.login && compare(m.id, room.lastRead) > 0) room.unread++;
+    if (rows.some((x) => x.id === m.id) || buffered.some((x) => x.id === m.id)) return;
+    if (m.login !== me.login && compare(m.id, inbox.lastRead) > 0) inbox.unread++;
     if (loading) buffered.push(m);
     else if (loaded && !section.hidden && !newer) {
       const end = bottom();
@@ -341,9 +343,9 @@ export async function initChat() {
       .timeout(8000)
       .emit(
         'message:send',
-        { room: m.room, content: m.content, clientMessageId: m.clientMessageId, replyToId: m.replyTo?.id },
+        { content: m.content, clientMessageId: m.clientMessageId, replyToId: m.replyTo?.id },
         (err: Error | null, res: { message?: Message; error?: string }) => {
-          if (m.room !== room.slug || !pending.includes(m)) return;
+          if (!pending.includes(m)) return;
           if (err || !res?.message) {
             m.pending = 'Retry';
             flash(res?.error || 'Delivery unconfirmed');
@@ -368,7 +370,6 @@ export async function initChat() {
       photo: cachedAvatar(me.login) || photos.get(me.login) || me.photo,
       content: replaceShortcodes(input.value.trim()),
       createdAt: new Date().toISOString(),
-      room: room.slug,
       replyTo: answer ? { id: answer.id, login: answer.login, content: answer.content } : null,
     };
     answer = undefined;
@@ -509,19 +510,12 @@ export async function initChat() {
     else seen();
     refresh();
   };
-  function syncRoomSelect() {
-    select.replaceChildren(
-      ...rooms.map((r) => new Option((r.locked ? '🔒 ' : '# ') + r.name, r.slug, false, r.slug === room.slug)),
-    );
-  }
-  let roomVersion = 0;
-  async function syncRooms() {
-    const version = ++roomVersion;
-    const list = await api<Room[]>('rooms');
-    if (version !== roomVersion || !list.length) return;
-    rooms = list;
-    room = rooms.find((r) => r.slug === room.slug) ?? rooms[0];
-    syncRoomSelect();
+  let inboxVersion = 0;
+  async function syncUnread() {
+    const version = ++inboxVersion;
+    const latest = await api<Unread>('unread');
+    if (version !== inboxVersion) return;
+    inbox = latest;
     refresh();
   }
   async function join() {
@@ -529,15 +523,17 @@ export async function initChat() {
     live = false;
     refresh();
     try {
-      const res = await socket.timeout(8000).emitWithAck('room:join', room.slug);
+      const res = await socket.timeout(8000).emitWithAck('join');
       if (res.error) throw new Error(res.error);
       const current = await api<User>('me');
       if (version !== epoch) return;
       me = current;
-      await syncRooms();
+      await syncUnread();
       if (version !== epoch) return;
       live = true;
+      if (me.photo && !photos.has(me.login)) photos.set(me.login, me.photo);
       refresh();
+      if (!section.hidden && intro.hidden && !root.activeElement?.matches('input, textarea')) input.focus();
       if (!section.hidden) {
         // Reload moderated content after an outage. Preserve the reading position
         // when browsing old messages instead of marking a long gap as read.
@@ -545,7 +541,7 @@ export async function initChat() {
           const el = $('[data-id="' + m.id + '"]');
           return el && el.getBoundingClientRect().bottom > feed.getBoundingClientRect().top;
         });
-        if (anchor && (newer || !bottom() || room.unread > 50)) await page('around', anchor.id);
+        if (anchor && (newer || !bottom() || inbox.unread > 50)) await page('around', anchor.id);
         else await page('latest');
       }
     } catch (e) {
@@ -555,22 +551,6 @@ export async function initChat() {
       }, 5000);
     }
   }
-  select.onchange = () => {
-    ++historyVersion;
-    loading = false;
-    flushRead();
-    room = rooms.find((r) => r.slug === select.value)!;
-    input.placeholder = 'Message #' + room.name + '…';
-    rows = [];
-    buffered = [];
-    pending = [];
-    writers = [];
-    answer = undefined;
-    input.value = '';
-    loaded = false;
-    feed.replaceChildren();
-    void join();
-  };
   socket.on('connect', join);
   socket.on('disconnect', (reason) => {
     epoch++;
@@ -580,7 +560,7 @@ export async function initChat() {
     $('.online').textContent = 'Offline';
     refresh();
     if (reason === 'io server disconnect') {
-      window.setTimeout(() => { if (host.isConnected) socket.connect(); }, 10000);
+      window.setTimeout(() => { if (host.isConnected && started) socket.connect(); }, 10000);
     }
   });
   socket.on('connect_error', (e) => {
@@ -590,7 +570,7 @@ export async function initChat() {
     if (e === 'Unauthorized') dropToken();
     else flash(e);
   });
-  socket.on('room:presence', (count) => {
+  socket.on('presence', (count) => {
     $('.online').textContent = count + ' online';
   });
   socket.on('message:new', receive);
@@ -598,27 +578,30 @@ export async function initChat() {
     writers = names.filter((l) => l !== me.login);
     refresh();
   });
-  socket.on('read:sync', ({ room: slug, id }) => {
-    if (room.slug === slug && compare(id, room.lastRead) > 0) {
-      room.lastRead = id;
-      if (room.unread) void syncRooms().catch(failed);
+  socket.on('read:sync', (id: string) => {
+    if (compare(id, inbox.lastRead) > 0) {
+      inbox.lastRead = id;
+      if (inbox.unread) void syncUnread().catch(failed);
     }
   });
-  socket.on('message:hidden', (id: string) => {
-    recentlyHidden.add(id);
-    if (recentlyHidden.size > 500) recentlyHidden.delete(recentlyHidden.values().next().value!);
+  const gone = (id: string, deleted: boolean) => {
+    recentlyHidden.set(id, deleted);
+    if (recentlyHidden.size > 500) recentlyHidden.delete(recentlyHidden.keys().next().value!);
     for (const m of [...rows, ...buffered, ...pending]) {
       if (m.id === id) {
         m.content = null;
         m.replyTo = null;
+        m.deleted = deleted;
       }
       if (m.replyTo?.id === id) m.replyTo.content = null;
     }
     if (answer?.id === id) answer = undefined;
     if (selected?.id === id) aside.hidden = true;
     draw(bottom());
-    void syncRooms().catch(failed);
-  });
+    void syncUnread().catch(failed);
+  };
+  socket.on('message:hidden', (id: string) => gone(id, false));
+  socket.on('message:deleted', (id: string) => gone(id, true));
   socket.on('role:updated', ({ login, role }) => {
     if (me.login === login) {
       me.role = role;
@@ -626,13 +609,6 @@ export async function initChat() {
     }
     for (const m of [...rows, ...buffered]) if (m.login === login) m.role = role;
     draw(bottom());
-    refresh();
-  });
-  socket.on('room:updated', (updated: Partial<Room> & { slug: string }) => {
-    const idx = rooms.findIndex((r) => r.slug === updated.slug);
-    if (idx !== -1) rooms[idx] = { ...rooms[idx], ...updated };
-    if (room.slug === updated.slug) room = { ...room, ...updated };
-    syncRoomSelect();
     refresh();
   });
   socket.on('moderation:update', (user: User) => {
@@ -661,7 +637,6 @@ export async function initChat() {
     avatar?: string;
     status?: ProfileStatus | null;
     piscine?: ApiPiscine | null;
-    ir?: IrUser;
   }
   const userDetails = new Map<string, Promise<UserDetail>>();
   const plainText = (html: string) => new DOMParser().parseFromString(html, 'text/html').body.textContent?.trim() ?? '';
@@ -695,7 +670,7 @@ export async function initChat() {
           : Promise.resolve(undefined);
       const [cardRes, profRes] = await Promise.all([
         intra.then((v) => v ?? fetchUserCard(login).catch(() => undefined)),
-        fetchProfile(login, ['banner', 'avatar', 'status', 'piscine', 'ir']).catch(() => undefined),
+        fetchProfile(login, ['banner', 'avatar', 'status', 'piscine']).catch(() => undefined),
       ]);
       const parts = profRes?.parts;
       return {
@@ -707,7 +682,6 @@ export async function initChat() {
         avatar: parts?.avatar ?? undefined,
         status: parts?.status,
         piscine: parts?.piscine,
-        ir: parts?.ir,
       };
     })();
     userDetails.set(login, p);
@@ -717,8 +691,6 @@ export async function initChat() {
     const photo = cachedAvatar(login) || detail.avatar || detail.image || photos.get(login) || (login === me.login ? me.photo : undefined);
     const bannerStyle = detail.banner && safePhoto(detail.banner) ? ` style="background-image:url(&quot;${esc(detail.banner)}&quot;)"` : '';
     const isOnline = onlineUsers.some((u) => u.login === login) || (login === me.login && !me.appearOffline);
-    const roleBadge = role === 'member' ? '' : `<em class="${role}">${icon(role)}${role}</em>`;
-    const irBadge = detail.ir?.user ? `<em class="uc-ir">${detail.ir.contributor ? '★ IR Contributor' : 'IR'}</em>` : '';
     const statusHtml =
       detail.status && (detail.status.emoji || detail.status.text)
         ? `<div class="uc-status">${esc(detail.status.emoji ?? '')} ${esc(detail.status.text ?? '')}</div>`
@@ -740,7 +712,7 @@ export async function initChat() {
       <div class="uc-body">
         <div>
           <div class="uc-name">${esc(detail.name || login)}</div>
-          <div class="uc-login">@${esc(login)}${roleBadge}${irBadge}</div>
+          <div class="uc-login">@${esc(login)}</div>
         </div>
         ${statusHtml}
         ${chips.length ? `<div class="uc-meta">${chips.join('')}</div>` : ''}
@@ -775,6 +747,7 @@ export async function initChat() {
     });
   }
   function close() {
+    if (alone) return;
     flushRead();
     closeMenu();
     closeUserCard();
@@ -785,7 +758,8 @@ export async function initChat() {
     launch.hidden = false;
     aside.hidden = true;
     host.classList.remove('expanded');
-    socket.volatile.emit('typing:stop');
+    socket.disconnect(); // only connected while it's open
+    started = false;
     launch.focus();
   }
   function sheet(title: string, html: string) {
@@ -801,8 +775,7 @@ export async function initChat() {
       .map((u) => {
         const photo = cachedAvatar(u.login) || u.photo || photos.get(u.login);
         if (!photo) void resolvePhoto(u.login);
-        const badge = u.role === 'member' ? '' : `<em class="${u.role}">${u.role}</em>`;
-        return `<div class="row online-row">${avatar(u.login, photo)}<a href="${profile(u.login)}" target="_blank" rel="noopener">${esc(u.login)}</a>${badge}</div>`;
+        return `<div class="row online-row">${avatar(u.login, photo)}<a href="${profile(u.login)}" target="_blank" rel="noopener">${esc(u.login)}</a></div>`;
       })
       .join('');
     sheet(
@@ -813,7 +786,7 @@ export async function initChat() {
     onlineSheetOpen = true;
   }
   async function showOnlineList() {
-    onlineUsers = await api<OnlineUser[]>('rooms/' + room.slug + '/online');
+    onlineUsers = await api<OnlineUser[]>('online');
     renderOnlineList();
   }
   const action = (key: string, label: string) => button(key, label);
@@ -831,7 +804,7 @@ export async function initChat() {
       (roleToggle ? action(m.role === 'admin' ? 'remove' : 'add', m.role === 'admin' ? 'Remove admin' : 'Make admin') : '');
     setHTML(
       popover,
-      `${action('reply', 'Reply')}${action('copy', 'Copy message')}<a href="${profile(m.login)}" target="_blank" rel="noopener">View profile ↗</a>${modItems ? `<hr>${modItems}` : ''}`,
+      `${action('reply', 'Reply')}${action('copy', 'Copy message')}<a href="${profile(m.login)}" target="_blank" rel="noopener">View profile ↗</a>${m.login === me.login ? `<hr>${action('delete', 'Delete message')}` : ''}${modItems ? `<hr>${modItems}` : ''}`,
     );
     popover.hidden = false;
     const b = anchor.getBoundingClientRect();
@@ -845,44 +818,6 @@ export async function initChat() {
     popover.style.left = left + 'px';
     popover.style.top = top + 'px';
     popover.querySelector('button')?.focus();
-  }
-  function openRoomSettings() {
-    const presets = [
-      { value: 0, label: 'Off' },
-      { value: 1, label: '1' },
-      { value: 3, label: '3' },
-      { value: 5, label: '5' },
-      { value: 10, label: '10' },
-      { value: 20, label: '20' },
-      { value: 30, label: '30' },
-    ];
-    const rate = room.messagesPerMinute ?? 30;
-    sheet(
-      `Channel settings · #${esc(room.name)}`,
-      `<div class="rs-form">
-        <label class="rs-field"><span>CHANNEL NAME</span><input name="room-name" maxlength="32" value="${esc(room.name)}"></label>
-        <label class="rs-field"><span>CHANNEL TOPIC</span><input name="room-topic" maxlength="200" placeholder="What is this channel about?" value="${esc(room.topic ?? '')}"></label>
-        <label class="rs-toggle">
-          <div><strong>Send Messages (Members)</strong><small>Admins and owner can always send messages.</small></div>
-          <input type="checkbox" name="room-allow-send"${room.locked ? '' : ' checked'}>
-          <span class="rs-switch" aria-hidden="true"></span>
-        </label>
-        <div class="rs-field">
-          <span>RATE LIMIT (MESSAGES / MIN)</span>
-          <div class="rs-presets">${presets.map((p) => `<button type="button" data-act="rate-preset" data-val="${p.value}" class="${rate === p.value ? 'active' : ''}">${p.label}</button>`).join('')}</div>
-          <input type="number" name="room-rate" min="0" max="60" step="1" value="${rate}">
-          <small>0 disables the per-room limit for regular members.</small>
-        </div>
-        <button type="button" class="rs-save" data-act="save-room">Save changes</button>
-      </div>`,
-    );
-    const rateInput = aside.querySelector<HTMLInputElement>('input[name="room-rate"]')!;
-    rateInput.addEventListener('input', () => {
-      const val = rateInput.value;
-      for (const b of aside.querySelectorAll<HTMLButtonElement>('[data-act="rate-preset"]')) {
-        b.classList.toggle('active', b.dataset.val === val);
-      }
-    });
   }
   async function manage() {
     const admins = me.role === 'owner' ? await api<User[]>('admins') : null;
@@ -907,16 +842,40 @@ export async function initChat() {
         launch.hidden = true;
         section.hidden = false;
         host.classList.add('expanded');
-        if (!host.dataset.informed) {
-          host.dataset.informed = 'true';
-          flash('All campuses can read chat. Messages are stored indefinitely.');
-        }
-        if (live) void page('latest');
-        input.focus();
+        if (!started) {
+          started = true;
+          socket.connect();
+        } else if (live) void page('latest');
+        intro.hidden = inbox.introSeen;
+        if (intro.hidden) input.focus();
+        else intro.querySelector<HTMLElement>('.ok')!.focus();
         return;
+      case 'intro-ok':
+        intro.hidden = true;
+        inbox.introSeen = true;
+        input.focus();
+        void saveChatPrefs({ introSeen: true }); // not saved: it just shows once more
+        return;
+      case 'turn-off': {
+        const r = await saveChatPrefs({ off: true, introSeen: true });
+        if (r.error) {
+          intro.querySelector('[role=alert]')!.textContent = r.error;
+          return;
+        }
+        if (alone) window.close();
+        restartChat(); // the server says it's off now, so it doesn't come back
+        return;
+      }
       case 'close':
         close();
         return;
+      case 'pop': {
+        const w = window.open(WINDOW_URL, 'ir-chat', 'popup,width=420,height=760');
+        if (!w) throw new Error('Your browser blocked the chat window');
+        w.focus(); // it may have been open already
+        close();
+        return;
+      }
       case 'latest':
         await page('latest');
         return;
@@ -957,40 +916,6 @@ export async function initChat() {
       case 'online-list':
         if (live) await showOnlineList();
         return;
-      case 'room-settings':
-        openRoomSettings();
-        return;
-      case 'rate-preset': {
-        const val = el.dataset.val ?? '0';
-        const rateInput = aside.querySelector<HTMLInputElement>('input[name="room-rate"]');
-        if (rateInput) rateInput.value = val;
-        for (const b of aside.querySelectorAll<HTMLButtonElement>('[data-act="rate-preset"]')) {
-          b.classList.toggle('active', b === el);
-        }
-        return;
-      }
-      case 'save-room': {
-        const name = aside.querySelector<HTMLInputElement>('input[name="room-name"]')!.value.trim();
-        const topic = aside.querySelector<HTMLInputElement>('input[name="room-topic"]')!.value.trim();
-        const allowSend = aside.querySelector<HTMLInputElement>('input[name="room-allow-send"]')!.checked;
-        const rawRate = aside.querySelector<HTMLInputElement>('input[name="room-rate"]')!.value.trim();
-        const messagesPerMinute = rawRate === '' ? NaN : Number(rawRate);
-        if (!Number.isInteger(messagesPerMinute) || messagesPerMinute < 0 || messagesPerMinute > 60)
-          throw new Error('Rate limit must be 0–60 messages/min');
-        const updated = await api<Pick<Room, 'slug' | 'name' | 'topic' | 'locked' | 'messagesPerMinute'>>(
-          'rooms/' + room.slug + '/settings',
-          'PUT',
-          { name, topic, locked: !allowSend, messagesPerMinute },
-        );
-        const idx = rooms.findIndex((r) => r.slug === updated.slug);
-        if (idx !== -1) rooms[idx] = { ...rooms[idx], ...updated };
-        if (room.slug === updated.slug) room = { ...room, ...updated };
-        syncRoomSelect();
-        aside.hidden = true;
-        refresh();
-        flash('Channel settings saved');
-        return;
-      }
       case 'manage':
         await manage();
         return;
@@ -1073,6 +998,15 @@ export async function initChat() {
         closeMenu();
         aside.hidden = true;
         flash('Copied');
+        return;
+      case 'delete':
+        closeMenu();
+        sheet('Delete message?', `<p>${esc(m!.content ?? '')}</p><p><small>Its text is erased for everyone. This can't be undone.</small></p>${action('confirm-delete', 'Delete message')}`);
+        return;
+      case 'confirm-delete':
+        await api('messages/' + m!.id, 'DELETE');
+        aside.hidden = true;
+        flash('Message deleted');
         return;
       case 'lookup':
       case 'add':
@@ -1179,12 +1113,16 @@ export async function initChat() {
     true,
   );
   document.addEventListener('visibilitychange', seen);
+  // A click elsewhere on the page puts the beta notice away unanswered: it asks again the next time.
+  document.addEventListener('pointerdown', (e) => {
+    if (host.isConnected && !section.hidden && !intro.hidden && e.target !== host) close();
+  });
   window.addEventListener('pagehide', () => {
     flushRead();
     socket.disconnect();
   });
   window.addEventListener('pageshow', (e) => {
-    if (e.persisted) socket.connect();
+    if (e.persisted && started) socket.connect();
   });
   const size = () => {
     const v = window.visualViewport;
@@ -1195,7 +1133,7 @@ export async function initChat() {
   };
   const clampSize = (w?: number, h?: number) => {
     const maxW = Math.min(900, window.innerWidth - 32);
-    const maxH = Math.min(900, window.innerHeight - 40);
+    const maxH = window.innerHeight - 24;
     if (w !== undefined) section.style.width = Math.max(320, Math.min(maxW, w)) + 'px';
     if (h !== undefined) section.style.height = Math.max(320, Math.min(maxH, h)) + 'px';
   };
@@ -1249,11 +1187,8 @@ export async function initChat() {
   const ext = (globalThis as any).browser ?? (globalThis as any).chrome;
   const onStorage = (changes: any, area: string) => {
     if (area !== 'local') return;
-    // This server's login changed (other tab, logout, renewal): start over with whatever is there now.
-    const change = base === DEFAULT_API ? changes.apiToken : changes.apiTokens;
-    if (!change) return;
-    const next = base === DEFAULT_API ? change.newValue : change.newValue?.[base];
-    if (next !== token) restartChat();
+    // The login changed (other tab, logout, renewal): start over with whatever is there now.
+    if (changes.apiToken && changes.apiToken.newValue !== token) restartChat();
   };
   ext?.storage?.onChanged?.addListener(onStorage);
   const muteTimer = setInterval(() => {
@@ -1269,5 +1204,5 @@ export async function initChat() {
     host.remove();
   };
   refresh();
-  socket.connect();
+  if (alone) void handle('open', launch);
 }

@@ -9,7 +9,7 @@ import { ChatError, OWNER, type ChatStore } from './store.ts';
 const originOK = (origin?: string) => !!origin && /^https:\/\/(?:[a-z0-9-]+\.)+intra\.42\.fr$/.test(origin);
 const errorText = (e: unknown) => (e instanceof ChatError ? e.message : 'Chat unavailable');
 const audience = (login: string) => 'user:' + login;
-const channel = (room: string) => 'room:' + room;
+const channel = (campus: number) => 'campus:' + campus;
 
 export function chat(
   server: Server,
@@ -17,6 +17,7 @@ export function chat(
   auth: Auth,
   api: FtApi,
   ip: (r: IncomingMessage) => string,
+  campusOf: (login: string) => Promise<number | null | undefined>,
   allowOrigin = originOK,
 ) {
   const io = new SocketServer(server, {
@@ -30,9 +31,15 @@ export function chat(
     requests = new RateLimiter(120, 60000);
   const typingLimit = new RateLimiter(1, 1000),
     events = new RateLimiter(100, 10000);
-  const online = new Map<string, Map<string, Set<string>>>();
+  /** One chat per campus; yours is your primary campus, never something the extension asks for. */
+  async function myCampus(login: string) {
+    const id = await campusOf(login);
+    if (!id) throw new ChatError('Your campus is unknown', 404);
+    return id;
+  }
+  const online = new Map<number, Map<string, Set<string>>>(); // campus → login → sockets
   const hiddenOnline = new Set<string>();
-  const typing = new Map<string, Map<string, ReturnType<typeof setTimeout>>>();
+  const typing = new Map<number, Map<string, ReturnType<typeof setTimeout>>>();
   const photoChecked = new Set<string>();
   async function ensurePhoto(login: string) {
     if (photoChecked.has(login)) return;
@@ -50,20 +57,20 @@ export function chat(
       if (!(e instanceof FtApiError && e.status === 404)) photoChecked.delete(login);
     }
   }
-  const visibleOnline = (room: string) => [...(online.get(room)?.keys() ?? [])].filter((l) => !hiddenOnline.has(l));
-  const presence = (room: string) => ns.to(channel(room)).emit('room:presence', visibleOnline(room).length);
-  function type(room: string, login: string, on: boolean) {
-    const users = typing.get(room) ?? new Map();
-    typing.set(room, users);
+  const visibleOnline = (campus: number) => [...(online.get(campus)?.keys() ?? [])].filter((l) => !hiddenOnline.has(l));
+  const presence = (campus: number) => ns.to(channel(campus)).emit('presence', visibleOnline(campus).length);
+  function type(campus: number, login: string, on: boolean) {
+    const users = typing.get(campus) ?? new Map();
+    typing.set(campus, users);
     if (!on && !users.has(login)) return;
     clearTimeout(users.get(login));
     if (on)
       users.set(
         login,
-        setTimeout(() => type(room, login, false), 5000),
+        setTimeout(() => type(campus, login, false), 5000),
       );
     else users.delete(login);
-    ns.to(channel(room)).emit('typing:update', [...users.keys()]);
+    ns.to(channel(campus)).emit('typing:update', [...users.keys()]);
   }
 
   ns.use((socket, next) => {
@@ -76,12 +83,12 @@ export function chat(
   ns.on('connection', (s) => {
     const { login, expires } = s.data;
     s.join(audience(login));
-    let room = '';
+    let joined = 0; // the campus, once joined
     function leave() {
-      if (!room) return;
-      const old = room,
+      if (!joined) return;
+      const old = joined,
         users = online.get(old)!;
-      room = '';
+      joined = 0;
       s.leave(channel(old));
       const sockets = users.get(login)!;
       sockets.delete(s.id);
@@ -117,23 +124,22 @@ export function chat(
       }
       next();
     });
-    s.on('room:leave', leave);
-    s.on('room:join', async (slug, ack) => {
+    s.on('join', async (ack) => {
       if (typeof ack !== 'function') return;
       try {
-        const found = (await store.rooms(login)).find((r) => r.slug === slug);
-        if (!found || !s.connected) throw new ChatError('Unknown room');
+        const campus = await myCampus(login);
         const meState = await store.me(login);
+        if (!s.connected) return; // left meanwhile: joining now would keep them online forever
         if (meState.appearOffline) hiddenOnline.add(login);
         else hiddenOnline.delete(login);
         leave();
-        room = slug;
-        s.join(channel(room));
-        const users = online.get(room) ?? new Map();
-        online.set(room, users);
+        joined = campus;
+        s.join(channel(campus));
+        const users = online.get(campus) ?? new Map();
+        online.set(campus, users);
         if (!users.has(login)) users.set(login, new Set());
         users.get(login)!.add(s.id);
-        presence(room);
+        presence(campus);
         ack({ ok: true });
       } catch (e) {
         ack({ error: errorText(e) });
@@ -142,8 +148,8 @@ export function chat(
     s.on('message:send', async (data, ack) => {
       if (typeof ack !== 'function') return;
       try {
-        const current = room;
-        if (!current || data?.room !== current) throw new ChatError('Join room first');
+        const current = joined;
+        if (!current || !data) throw new ChatError('Not connected');
         await ensurePhoto(login).catch(() => {});
         const { message, fresh } = await store.save(login, current, data);
         type(current, login, false);
@@ -154,28 +160,27 @@ export function chat(
       }
     });
     s.on('message:read', async (id) => {
-      const current = room;
+      const current = joined;
       try {
         if (current && (await store.read(login, current, id)))
-          ns.to(audience(login)).emit('read:sync', { room: current, id });
+          ns.to(audience(login)).emit('read:sync', id);
       } catch (e) {
         s.emit('chat:error', errorText(e));
       }
     });
     s.on('typing:start', async () => {
-      const current = room;
+      const current = joined;
       try {
         if (!current || !typingLimit.take(login)) return;
         const meState = await store.me(login);
-        if (meState.mutedUntil) return;
-        if (meState.role === 'member' && (await store.roomState(current))?.locked) return;
-        if (s.connected && room === current) type(room, login, true);
+        if (meState.mutedUntil || meState.appearOffline) return; // typing would show they're here
+        if (s.connected && joined === current) type(current, login, true);
       } catch {
         /* ephemeral */
       }
     });
     s.on('typing:stop', () => {
-      if (room) type(room, login, false);
+      if (joined) type(joined, login, false);
     });
   });
 
@@ -206,15 +211,13 @@ export function chat(
           await ensurePhoto(login).catch(() => {});
           return send(200, await store.me(login));
         }
-        if (path === 'rooms') return send(200, await store.rooms(login));
-        const history = path.match(/^rooms\/([a-z0-9-]+)\/messages$/);
-        if (history) return send(200, await store.history(history[1], url.searchParams));
-        const onlineRoom = path.match(/^rooms\/([a-z0-9-]+)\/online$/);
-        if (onlineRoom) {
-          const [exists] = await sql`select 1 from chat_rooms where slug=${onlineRoom[1]} and active`;
-          if (!exists) throw new ChatError('Unknown room', 404);
-          return send(200, await store.onlineProfiles(visibleOnline(onlineRoom[1])));
+        if (path === 'settings') return send(200, await store.prefs(login));
+        if (path === 'unread') {
+          const prefs = await store.prefs(login);
+          return send(200, { ...prefs, ...(prefs.off ? { lastRead: '0', unread: 0 } : await store.unread(login, await myCampus(login))) });
         }
+        if (path === 'messages') return send(200, await store.history(await myCampus(login), url.searchParams));
+        if (path === 'online') return send(200, await store.onlineProfiles(visibleOnline(await myCampus(login))));
         if (path === 'mutes' && (await store.me(login)).role !== 'member')
           return send(200, await sql`select login,until_at as "mutedUntil",reason from chat_mutes where until_at>now()`);
         if (login !== OWNER) throw new ChatError('Forbidden', 403);
@@ -238,25 +241,30 @@ export function chat(
         }
         if (typeof body?.appearOffline !== 'boolean') throw new ChatError('Invalid status');
         await store.setAppearOffline(login, body.appearOffline);
-        if (body.appearOffline) hiddenOnline.add(login);
-        else hiddenOnline.delete(login);
+        if (body.appearOffline) {
+          hiddenOnline.add(login);
+          for (const r of typing.keys()) type(r, login, false);
+        } else hiddenOnline.delete(login);
         for (const [r, users] of online) {
           if (users.has(login)) presence(r);
         }
         ns.to(audience(login)).emit('status:updated', { appearOffline: body.appearOffline });
         return send(200, { appearOffline: body.appearOffline });
       }
-      const roomSettings = path.match(/^rooms\/([a-z0-9-]+)\/settings$/);
-      if (roomSettings && method === 'PUT') {
+      if (path === 'settings' && method === 'PUT') {
         let body;
         try {
           body = JSON.parse((await readBody(req, 2048)).toString() || '{}');
         } catch {
           throw new ChatError('Invalid request');
         }
-        const updated = await store.updateRoom(login, roomSettings[1], body);
-        ns.emit('room:updated', updated);
-        return send(200, updated);
+        return send(200, await store.savePrefs(login, body));
+      }
+      const own = path.match(/^messages\/(\d+)$/);
+      if (own && method === 'DELETE') {
+        await store.remove(login, own[1]);
+        ns.emit('message:deleted', own[1]);
+        return send(200, { ok: true });
       }
       const match = path.match(/^(admins|mutes|users)\/([a-z0-9-]{1,32})$/);
       const hide = path.match(/^messages\/(\d+)\/hide$/);
@@ -291,7 +299,7 @@ export function chat(
       else if (action.startsWith('ADMIN_'))
         ns.emit('role:updated', { login: affected, role: method === 'PUT' ? 'admin' : 'member' });
       else {
-        for (const room of typing.keys()) type(room, affected, false);
+        for (const campus of typing.keys()) type(campus, affected, false);
         ns.to(audience(affected)).emit('moderation:update', await store.me(affected));
       }
       send(200, { ok: true });

@@ -5,7 +5,6 @@ import css from './search.css?inline';
 import { setHTML } from '../core/html';
 import { myLogin } from '../core/me';
 import { openGraphLink } from '../milestones/milestones';
-import { openSettingsLink } from '../pages/settings';
 
 const HOST_ID = 'ir-palette';
 const PROFILE = 'https://profile.intra.42.fr';
@@ -111,7 +110,7 @@ function build() {
   const go = (href: string, newTab: boolean) => {
     close();
     if (newTab) window.open(href, '_blank', 'noopener');
-    else if (!openGraphLink(href) && !openSettingsLink(href)) location.href = href;
+    else if (!openGraphLink(href)) location.href = href;
   };
 
   const q = () => input.value.trim();

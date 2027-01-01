@@ -4,7 +4,6 @@
 // element so we can trigger intra's own behaviour instead of re-implementing it.
 import { myLogin } from '../core/me';
 import { dropToken, getToken } from '../core/auth';
-import { DEFAULT_API, getApiBase } from '../core/api';
 
 export interface TitleOption {
   label: string;
@@ -254,15 +253,16 @@ export async function fetchLogtimeWeeks(login: string): Promise<Week[] | undefin
   return stats && lastWeeks(new Date(), (day) => secs(stats[day] ?? '0:0:0'));
 }
 
-/** This build has an API server (see server/, VITE_IR_API); which one is used is chosen in Settings (core/api.ts). */
-export const HAS_API = !!DEFAULT_API;
+/** Our API server (see server/), set at build time with VITE_IR_API; unset = not used. */
+const IR_API = (import.meta.env.VITE_IR_API as string | undefined)?.replace(/\/+$/, '');
+export const HAS_API = !!IR_API;
 
 /** GET from our server with the login-with-42 token; 'auth' = not signed in (or signed out). */
 async function irGet<T>(path: string, cache: RequestCache = 'default'): Promise<T | 'auth' | undefined> {
   const token = await getToken();
   if (!token) return 'auth';
   try {
-    const res = await fetch(`${getApiBase()}${path}`, {
+    const res = await fetch(`${IR_API}${path}`, {
       credentials: 'omit',
       cache,
       headers: { Accept: 'application/json', Authorization: `Bearer ${token}` },
@@ -281,11 +281,11 @@ async function irGet<T>(path: string, cache: RequestCache = 'default'): Promise<
 
 /** Only our server's own image paths ever reach CSS (defence in depth on top of the server). */
 const BANNER_PATH = /^\/banners\/[a-f0-9]{64}\.(png|jpg|gif|webp)$/;
-const bannerUrl = (path: unknown) => (typeof path === 'string' && BANNER_PATH.test(path) ? `${getApiBase()}${path}` : null);
+const bannerUrl = (path: unknown) => (typeof path === 'string' && BANNER_PATH.test(path) ? `${IR_API}${path}` : null);
 
 /** A full banner URL we built earlier (e.g. read back from a cache), or null if it isn't one. */
 export const checkBannerUrl = (url: unknown) =>
-  typeof url === 'string' && getApiBase() && url.startsWith(getApiBase()) ? bannerUrl(url.slice(getApiBase().length)) : null;
+  typeof url === 'string' && IR_API && url.startsWith(IR_API) ? bannerUrl(url.slice(IR_API.length)) : null;
 
 /** Where a banner sits in the header (server/lib/banners.ts): the image point at (x%, y%) stays at
  *  the header's (x%, y%), and zoom scales it over "cover" (1 = just covers). */
@@ -312,7 +312,7 @@ export interface CustomBanner {
 
 /** Someone's custom banner; null = none (use the coalition cover); undefined = unknown. */
 export async function fetchBanner(login: string): Promise<CustomBanner | null | undefined> {
-  if (!getApiBase()) return undefined;
+  if (!IR_API) return undefined;
   // no-cache: a banner someone just changed must show right away (the image is cached by hash).
   const j = await irGet<unknown>(`/v1/users/${encodeURIComponent(login)}/banner`, 'no-cache');
   return j && j !== 'auth' ? parseBanner(j) : undefined;
@@ -330,8 +330,8 @@ export const BANNER_MAX_BYTES = 10 * 1024 * 1024; // same as server/banners.ts M
 
 const authFetch = async (path: string, init: RequestInit & { headers?: Record<string, string> }) => {
   const token = await getToken();
-  if (!getApiBase() || !token) return 'login' as const;
-  const res = await fetch(`${getApiBase()}${path}`, { ...init, credentials: 'omit', headers: { Authorization: `Bearer ${token}`, ...init.headers } });
+  if (!IR_API || !token) return 'login' as const;
+  const res = await fetch(`${IR_API}${path}`, { ...init, credentials: 'omit', headers: { Authorization: `Bearer ${token}`, ...init.headers } });
   const j = (await res.json().catch(() => ({}))) as Record<string, unknown>;
   if (res.status === 401) dropToken();
   return { res, j };
@@ -375,15 +375,15 @@ export async function saveBannerPosition(position: BannerPosition): Promise<{ po
 // ---------- custom profile photos (server: /v1/users/:login/avatar, /v1/me/avatar) ----------
 
 const AVATAR_PATH = /^\/avatars\/[a-f0-9]{64}\.(png|jpg|gif|webp)$/;
-const avatarUrl = (path: unknown) => (typeof path === 'string' && AVATAR_PATH.test(path) ? `${getApiBase()}${path}` : null);
+const avatarUrl = (path: unknown) => (typeof path === 'string' && AVATAR_PATH.test(path) ? `${IR_API}${path}` : null);
 
 /** A full photo URL we built earlier (e.g. read back from a cache), or null if it isn't one. */
 export const checkAvatarUrl = (url: unknown) =>
-  typeof url === 'string' && getApiBase() && url.startsWith(getApiBase()) ? avatarUrl(url.slice(getApiBase().length)) : null;
+  typeof url === 'string' && IR_API && url.startsWith(IR_API) ? avatarUrl(url.slice(IR_API.length)) : null;
 
 /** Someone's custom profile photo URL; null = none (intra's photo); undefined = unknown. */
 export async function fetchAvatar(login: string): Promise<string | null | undefined> {
-  if (!getApiBase()) return undefined;
+  if (!IR_API) return undefined;
   const j = await irGet<unknown>(`/v1/users/${encodeURIComponent(login)}/avatar`, 'no-cache');
   return j && j !== 'auth' ? parseAvatar(j) : undefined;
 }
@@ -395,9 +395,9 @@ export const AVATAR_MAX_BYTES = 5 * 1024 * 1024; // same as server/routes/profil
 /** Upload a new profile photo (or `null` to go back to intra's). Returns the new URL or an error. */
 export async function saveAvatar(file: File | null): Promise<{ url: string | null } | { error: string }> {
   const token = await getToken();
-  if (!getApiBase() || !token) return { error: 'Log in with 42 first.' };
+  if (!IR_API || !token) return { error: 'Log in with 42 first.' };
   try {
-    const res = await fetch(`${getApiBase()}/v1/me/avatar`, {
+    const res = await fetch(`${IR_API}/v1/me/avatar`, {
       method: file ? 'PUT' : 'DELETE',
       credentials: 'omit',
       headers: { Authorization: `Bearer ${token}`, ...(file ? { 'Content-Type': file.type || 'application/octet-stream' } : {}) },
@@ -419,7 +419,7 @@ export async function saveAvatar(file: File | null): Promise<{ url: string | nul
  * when the server doesn't say). Undefined = unknown (no server, signed out).
  */
 export async function fetchOutstanding(login: string): Promise<Record<string, { n: number; by: string[] }> | undefined> {
-  if (!getApiBase()) return undefined;
+  if (!IR_API) return undefined;
   const j = await irGet<{ projects: unknown; givers?: unknown }>(`/v1/users/${encodeURIComponent(login)}/outstanding`);
   if (!j || j === 'auth' || typeof j.projects !== 'object' || !j.projects) return undefined;
   const givers = (typeof j.givers === 'object' && j.givers ? j.givers : {}) as Record<string, unknown>;
@@ -453,7 +453,7 @@ export function fetchLogtimeDays(login: string): Promise<LogtimeDays | undefined
 }
 
 async function loadLogtimeDays(login: string): Promise<LogtimeDays | undefined> {
-  if (!getApiBase()) return undefined;
+  if (!IR_API) return undefined;
   const j = await irGet<{ today?: unknown; days?: unknown }>(`/v1/users/${encodeURIComponent(login)}/logtime/days`);
   const ISO_DAY = /^\d{4}-\d\d-\d\d$/;
   if (!j || j === 'auth' || typeof j.today !== 'string' || !ISO_DAY.test(j.today) || !j.days || typeof j.days !== 'object') return undefined;
@@ -497,7 +497,7 @@ function campusEvents(list: unknown[]): [CampusEvent, Record<string, unknown>][]
 
 /** Every event at your campus, or for someone else the ones they subscribed to, oldest first; undefined = unknown (no server, signed out). */
 export async function fetchCampusEvents(login: string): Promise<CampusEvent[] | undefined> {
-  if (!getApiBase()) return undefined;
+  if (!IR_API) return undefined;
   const j = await irGet<{ events: unknown }>(`/v1/users/${encodeURIComponent(login)}/events`);
   if (!j || j === 'auth' || !Array.isArray(j.events)) return undefined;
   return campusEvents(j.events).map(([e]) => e);
@@ -519,7 +519,7 @@ const spanList = (v: unknown): Span[] =>
  * 'pending' while the server loads that campus's for the first time; undefined = couldn't ask.
  */
 export async function searchCampusEvents(q: string): Promise<{ total: number; events: EventMatch[] } | 'pending' | 'auth' | undefined> {
-  if (!getApiBase()) return undefined;
+  if (!IR_API) return undefined;
   const j = await irGet<{ pending?: unknown; total?: unknown; events?: unknown }>(`/v1/events/search?q=${encodeURIComponent(q)}`);
   if (!j || j === 'auth') return j;
   if (j.pending) return 'pending';
@@ -566,7 +566,7 @@ export function fetchEventUsers(id: number, count?: number): Promise<EventUser[]
 }
 
 async function loadEventUsers(id: number, count?: number): Promise<EventUser[] | undefined> {
-  if (!getApiBase()) return undefined;
+  if (!IR_API) return undefined;
   const j = await irGet<{ users: unknown }>(`/v1/events/${id}/users${count === undefined ? '' : `?count=${count}`}`);
   if (!j || j === 'auth' || !Array.isArray(j.users)) return undefined;
   return j.users
@@ -593,7 +593,7 @@ export function fetchEventFeedbacks(id: number): Promise<EventFeedback[] | undef
   let p = eventFeedbacks.get(id);
   if (!p) {
     p = (async () => {
-      if (!getApiBase()) return undefined;
+      if (!IR_API) return undefined;
       const j = await irGet<{ feedbacks: unknown }>(`/v1/events/${id}/feedbacks`);
       if (!j || j === 'auth' || !Array.isArray(j.feedbacks)) return undefined;
       const num = (v: unknown, max: number) => (Number.isFinite(v) ? Math.min(max, Math.max(0, v as number)) : 0);
@@ -649,7 +649,7 @@ export async function fetchOtherShops(): Promise<CampusShop[] | 'pending' | 'aut
 }
 
 export async function fetchFriends(): Promise<string[] | 'auth' | undefined> {
-  if (!getApiBase()) return undefined;
+  if (!IR_API) return undefined;
   const j = await irGet<{ friends: unknown }>('/v1/me/friends', 'no-cache');
   return j === 'auth' ? 'auth' : j ? friendList(j.friends) : undefined;
 }
@@ -672,7 +672,7 @@ export interface FriendStat {
  * level, wallet, eval points and logtime (this week counts from `weekStart`, your Monday in ms).
  */
 export async function fetchFriendStats(weekStart: number): Promise<Record<string, FriendStat> | undefined> {
-  if (!getApiBase()) return undefined;
+  if (!IR_API) return undefined;
   const j = await irGet<{ friends?: Record<string, unknown> }>(`/v1/me/friends/stats?week=${Math.round(weekStart)}`, 'no-cache');
   if (!j || j === 'auth' || !j.friends || typeof j.friends !== 'object') return undefined;
   const str = (v: unknown) => (typeof v === 'string' && v ? v : undefined);
@@ -706,10 +706,10 @@ export async function fetchFriendStats(weekStart: number): Promise<Record<string
 /** Adds or removes a friend; the new list, or a message to show. Nothing is sent to them. */
 export async function saveFriend(login: string, add: boolean): Promise<{ friends: string[] } | { error: string }> {
   const token = await getToken();
-  if (!getApiBase() || !token) return { error: 'Log in with 42 to keep a friends list.' };
+  if (!IR_API || !token) return { error: 'Log in with 42 to keep a friends list.' };
   if (!LOGIN_RE.test(login)) return { error: 'That isn’t a 42 login.' };
   try {
-    const res = await fetch(`${getApiBase()}/v1/me/friends/${encodeURIComponent(login)}`, {
+    const res = await fetch(`${IR_API}/v1/me/friends/${encodeURIComponent(login)}`, {
       method: add ? 'PUT' : 'DELETE',
       credentials: 'omit',
       headers: { Authorization: `Bearer ${token}` },
@@ -747,7 +747,7 @@ const INTRA_LOGIN = /^[a-z0-9-]{1,32}$/;
 
 /** Everyone who committed to the extension (bots left out), with their intra login when contributors.json links it. */
 export async function fetchContributors(): Promise<Contributor[] | undefined> {
-  if (!getApiBase()) return undefined;
+  if (!IR_API) return undefined;
   const j = await irGet<{ contributors?: unknown }>('/v1/contributors');
   if (!j || j === 'auth' || !Array.isArray(j.contributors)) return undefined;
   // Only fields we expect, in shapes we expect: they end up in the page's HTML.
@@ -762,7 +762,7 @@ export async function fetchContributors(): Promise<Contributor[] | undefined> {
 export type IrUser = { user: boolean; hidden?: boolean; announcementPopups?: boolean; ownThemeOnly?: boolean; contributor?: boolean; theme?: IrTheme };
 
 export async function fetchIrUser(login: string): Promise<IrUser | undefined> {
-  if (!getApiBase()) return undefined;
+  if (!IR_API) return undefined;
   const j = await irGet<unknown>(`/v1/users/${encodeURIComponent(login)}/ir`, 'no-cache');
   return j && j !== 'auth' ? parseIrUser(j) : undefined;
 }
@@ -787,9 +787,9 @@ function parseIrUser(v: unknown): IrUser {
 /** Saves some of your own settings on the server; returns an error message on failure. */
 async function saveIr(changes: Record<string, string | boolean | undefined>): Promise<{ error?: string }> {
   const token = await getToken();
-  if (!getApiBase() || !token) return { error: 'Log in with 42 first.' };
+  if (!IR_API || !token) return { error: 'Log in with 42 first.' };
   try {
-    const res = await fetch(`${getApiBase()}/v1/me/ir`, {
+    const res = await fetch(`${IR_API}/v1/me/ir`, {
       method: 'PUT',
       credentials: 'omit',
       headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
@@ -845,7 +845,7 @@ export interface ServerTitle {
 
 /** Someone's titles; undefined = unknown. */
 export async function fetchTitles(login: string): Promise<ServerTitle[] | undefined> {
-  if (!getApiBase()) return undefined;
+  if (!IR_API) return undefined;
   const j = await irGet<unknown>(`/v1/users/${encodeURIComponent(login)}/titles`);
   return j && j !== 'auth' ? parseTitles(j, login) : undefined;
 }
@@ -868,7 +868,7 @@ export interface CampusTitles {
 
 /** Every title at your campus, most common first, without the login in it; undefined = couldn't load. */
 export async function fetchCampusTitles(): Promise<CampusTitles | undefined> {
-  if (!getApiBase()) return undefined;
+  if (!IR_API) return undefined;
   const j = await irGet<{ progress?: unknown; titles?: unknown }>('/v1/titles');
   if (!j || j === 'auth' || !Array.isArray(j.titles)) return undefined;
   const titles = (j.titles as Record<string, unknown>[]).flatMap((t) => {
@@ -890,7 +890,7 @@ export interface TitleHolder {
 
 /** Everyone at your campus with a title, A–Z; undefined = couldn't load. */
 export async function fetchTitleHolders(id: number): Promise<TitleHolder[] | undefined> {
-  if (!getApiBase()) return undefined;
+  if (!IR_API) return undefined;
   const j = await irGet<{ holders?: unknown }>(`/v1/titles/${id}/holders`);
   if (!j || j === 'auth' || !Array.isArray(j.holders)) return undefined;
   return (j.holders as Record<string, unknown>[]).flatMap((h) =>
@@ -901,7 +901,7 @@ export async function fetchTitleHolders(id: number): Promise<TitleHolder[] | und
 }
 
 export async function fetchStatus(login: string): Promise<ProfileStatus | null | undefined> {
-  if (!getApiBase()) return undefined;
+  if (!IR_API) return undefined;
   const j = await irGet<{ status: unknown }>(`/v1/users/${encodeURIComponent(login)}/status`, 'no-cache');
   return j && j !== 'auth' ? statusOf(j?.status) : undefined;
 }
@@ -909,9 +909,9 @@ export async function fetchStatus(login: string): Promise<ProfileStatus | null |
 /** Sets your status (or clears it with null); returns what the server kept, or an error message. */
 export async function saveStatus(s: ProfileStatus | null): Promise<{ status: ProfileStatus | null } | { error: string }> {
   const token = await getToken();
-  if (!getApiBase() || !token) return { error: 'Log in with 42 to set a status.' };
+  if (!IR_API || !token) return { error: 'Log in with 42 to set a status.' };
   try {
-    const res = await fetch(`${getApiBase()}/v1/me/status`, {
+    const res = await fetch(`${IR_API}/v1/me/status`, {
       method: s ? 'PUT' : 'DELETE',
       credentials: 'omit',
       headers: { Authorization: `Bearer ${token}`, ...(s ? { 'Content-Type': 'application/json' } : {}) },
@@ -932,7 +932,7 @@ const pinList = (v: unknown) => (Array.isArray(v) ? v.filter((p): p is string =>
 
 /** The (up to 2) achievement names `login` pinned; undefined = unknown (no server, signed out). */
 export async function fetchPins(login: string): Promise<string[] | undefined> {
-  if (!getApiBase()) return undefined;
+  if (!IR_API) return undefined;
   const j = await irGet<{ pins: unknown }>(`/v1/users/${encodeURIComponent(login)}/pins`, 'no-cache');
   return j && j !== 'auth' ? pinList(j.pins) : undefined;
 }
@@ -940,9 +940,9 @@ export async function fetchPins(login: string): Promise<string[] | undefined> {
 /** Saves your pins; returns what the server kept, or an error message. */
 export async function savePins(pins: string[]): Promise<{ pins: string[] } | { error: string }> {
   const token = await getToken();
-  if (!getApiBase() || !token) return { error: 'Log in with 42 to pin achievements.' };
+  if (!IR_API || !token) return { error: 'Log in with 42 to pin achievements.' };
   try {
-    const res = await fetch(`${getApiBase()}/v1/me/pins`, {
+    const res = await fetch(`${IR_API}/v1/me/pins`, {
       method: 'PUT',
       credentials: 'omit',
       headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
@@ -966,7 +966,7 @@ export interface ApiPiscine {
 }
 
 export async function fetchPiscine(login: string): Promise<ApiPiscine | undefined> {
-  if (!getApiBase()) return undefined;
+  if (!IR_API) return undefined;
   // ?v= busts browser caches of older response shapes (bump it when the response changes).
   const j = await irGet<unknown>(`/v1/users/${encodeURIComponent(login)}/piscine?v=2`);
   return j && j !== 'auth' ? (parsePiscine(j) ?? undefined) : undefined;
@@ -1019,7 +1019,7 @@ export function parseProfile(raw: Record<string, unknown>, login: string): Parti
  * offline, signed out): ask each route.
  */
 export async function fetchProfile(login: string, fields: readonly ProfilePart[]): Promise<{ raw: Record<string, unknown>; parts: Partial<ProfileParts> } | undefined> {
-  if (!getApiBase()) return undefined;
+  if (!IR_API) return undefined;
   const j = await irGet<unknown>(`/v1/users/${encodeURIComponent(login)}/profile?fields=${fields.join(',')}`, 'no-cache');
   if (!j || j === 'auth' || typeof j !== 'object' || Array.isArray(j)) return undefined;
   const raw = j as Record<string, unknown>;
@@ -1045,7 +1045,7 @@ const CDN_IMAGE = /^https:\/\/cdn\.intra\.42\.fr\/[^"'\\\s()]+$/;
 
 /** Someone's patronage family (ancestors and descendants) from our server; checked field by field. */
 export async function fetchFamily(login: string): Promise<Family | 'auth' | undefined> {
-  if (!getApiBase()) return undefined;
+  if (!IR_API) return undefined;
   const j = await irGet<{ login?: unknown; people?: unknown; links?: unknown; truncated?: unknown }>(
     `/v1/users/${encodeURIComponent(login)}/family`,
   );
@@ -1073,7 +1073,7 @@ function checkFamily(j: { login?: unknown; people?: unknown; links?: unknown; tr
 
 /** Every patronage family at your campus (people on both sides), from our server. */
 export async function fetchCampusFamilies(): Promise<Pick<Family, 'people' | 'links'> | 'auth' | undefined> {
-  if (!getApiBase()) return undefined;
+  if (!IR_API) return undefined;
   const j = await irGet<{ people?: unknown; links?: unknown }>('/v1/patronages');
   if (!j || j === 'auth') return j;
   // Same checks as fetchFamily, with a stand-in for its required login.
@@ -1097,7 +1097,7 @@ export interface PiscineStudent {
 
 /** Everyone from one piscine (same campus, month and year), via our server. */
 export async function fetchPiscineStudents(p: ApiPiscine): Promise<PiscineStudent[] | undefined> {
-  if (!getApiBase() || p.campusId === null) return undefined;
+  if (!IR_API || p.campusId === null) return undefined;
   // ?v= busts browser caches of older response shapes (bump it when the response changes).
   const j = await irGet<{ students: PiscineStudent[] }>(`/v1/piscines/${p.campusId}/${p.year}/${p.month}?v=3`);
   return j && j !== 'auth' ? j.students : undefined;
@@ -1142,7 +1142,7 @@ export interface EvalStats {
 /** What this student did as an evaluator (and, on someone else's profile, how often you two met: the server
  * knows who you are from your sign-in), via our server. */
 export async function fetchEvalStats(login: string): Promise<EvalStats | 'auth' | undefined> {
-  if (!getApiBase()) return undefined;
+  if (!IR_API) return undefined;
   const j = await irGet<EvalStats>(`/v1/users/${encodeURIComponent(login)}/evaluations`);
   if (j === 'auth') return j;
   if (!j || typeof j.total !== 'number') return undefined;
@@ -1209,7 +1209,7 @@ const commentOf = (v: unknown): ProjectComment | undefined => {
 
 /** A project page's comments, and where you stand on it; 'auth' = not signed in. */
 export async function fetchComments(slug: string): Promise<CommentsPage | 'auth' | undefined> {
-  if (!getApiBase()) return undefined;
+  if (!IR_API) return undefined;
   const j = await irGet<Record<string, unknown>>(`/v1/projects/${encodeURIComponent(slug)}/comments`, 'no-store');
   if (!j || j === 'auth') return j;
   const p = j.project as Record<string, unknown> | undefined;
@@ -1225,9 +1225,9 @@ export async function fetchComments(slug: string): Promise<CommentsPage | 'auth'
 /** A write to the comment routes: the JSON answer, or a message to show. */
 async function commentWrite(method: string, path: string, body?: BodyInit, type = 'application/json'): Promise<{ data: Record<string, unknown> } | { error: string }> {
   const token = await getToken();
-  if (!getApiBase() || !token) return { error: 'Log in with 42 first.' };
+  if (!IR_API || !token) return { error: 'Log in with 42 first.' };
   try {
-    const res = await fetch(`${getApiBase()}${path}`, {
+    const res = await fetch(`${IR_API}${path}`, {
       method,
       credentials: 'omit',
       headers: { Authorization: `Bearer ${token}`, ...(body ? { 'Content-Type': type } : {}) },
@@ -1269,11 +1269,11 @@ export async function uploadCommentImage(file: Blob): Promise<{ url: string } | 
   const r = await commentWrite('POST', '/v1/comment-images', file, file.type || 'application/octet-stream');
   if ('error' in r) return r;
   const url = r.data.url;
-  return typeof url === 'string' && COMMENT_IMAGE_PATH.test(url) ? { url: `${getApiBase()}${url}` } : { error: 'Unexpected answer from the server.' };
+  return typeof url === 'string' && COMMENT_IMAGE_PATH.test(url) ? { url: `${IR_API}${url}` } : { error: 'Unexpected answer from the server.' };
 }
 
 /** Images in comments are shown only from our own server. */
-export const isCommentImage = (url: string) => !!getApiBase() && url.startsWith(`${getApiBase()}/comment-images/`) && COMMENT_IMAGE_PATH.test(url.slice(getApiBase().length));
+export const isCommentImage = (url: string) => !!IR_API && url.startsWith(`${IR_API}/comment-images/`) && COMMENT_IMAGE_PATH.test(url.slice(IR_API.length));
 
 // ---------- the campus's students by milestone (server: /v1/milestones) ----------
 
@@ -1312,7 +1312,7 @@ const IMG = /^https:\/\/cdn\.intra\.42\.fr\//;
 
 /** A student's hover card from 42's API, for those intra refuses to show (pisciners). */
 export async function fetchUserCard(login: string) {
-  if (!getApiBase()) return undefined;
+  if (!IR_API) return undefined;
   const j = await irGet<Record<string, unknown>>(`/v1/users/${encodeURIComponent(login)}/card`);
   if (!j || j === 'auth' || typeof j.login !== 'string') return undefined;
   return {
@@ -1326,7 +1326,7 @@ export async function fetchUserCard(login: string) {
 
 /** Your campus's active students by milestone, as the server last saw them (refreshed every few hours). */
 export async function fetchMilestones(): Promise<Milestones> {
-  if (!getApiBase()) return { state: 'error' };
+  if (!IR_API) return { state: 'error' };
   const j = await irGet<{ pending?: unknown; refreshedAt?: unknown; students?: unknown; anon?: unknown }>('/v1/milestones', 'no-cache');
   if (j === 'auth') return { state: 'auth' };
   if (!j) return { state: 'error' };
@@ -1393,7 +1393,7 @@ export interface Announcement {
 const POSTER_PATH = /^\/announcement-images\/[a-f0-9]{64}\.(png|jpg|gif|webp)$/;
 const checkAnnouncement = <T extends Announcement>(a: T): T => ({
   ...a,
-  image: typeof a.image === 'string' && POSTER_PATH.test(a.image) ? `${getApiBase()}${a.image}` : null,
+  image: typeof a.image === 'string' && POSTER_PATH.test(a.image) ? `${IR_API}${a.image}` : null,
   eventId: Number.isInteger(a.eventId) ? a.eventId : null,
   link: typeof a.link === 'string' && /^https?:\/\//i.test(a.link) ? a.link : null,
   buttonText: typeof a.buttonText === 'string' ? a.buttonText : null,
@@ -1404,7 +1404,7 @@ let announcements: Promise<{ admin: boolean; popups: boolean; list: Announcement
 /** The announcements running now that are for you, newest first, whether the important ones pop up for you, and whether you're an admin. Asked once per page. */
 export function fetchAnnouncements() {
   return (announcements ??= (async () => {
-    const j = getApiBase() ? await irGet<{ admin: unknown; popups?: unknown; announcements: Announcement[] }>('/v1/announcements', 'no-cache') : undefined;
+    const j = IR_API ? await irGet<{ admin: unknown; popups?: unknown; announcements: Announcement[] }>('/v1/announcements', 'no-cache') : undefined;
     if (!j || j === 'auth' || !Array.isArray(j.announcements)) return { admin: false, popups: false, list: [] };
     return { admin: j.admin === true, popups: j.popups !== false, list: j.announcements.map(checkAnnouncement) };
   })());

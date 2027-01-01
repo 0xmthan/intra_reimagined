@@ -6,8 +6,8 @@
 import { setHTML } from './html';
 import { LOGO } from './logo';
 import { MASCOT } from './mascot';
-import { getApiBase } from './api';
 
+const IR_API = (import.meta.env.VITE_IR_API as string | undefined)?.replace(/\/+$/, '');
 
 interface StorageArea {
   get(keys: string[]): Promise<Record<string, unknown>>;
@@ -57,8 +57,6 @@ interface Prompt {
   steps?: Step[];
   /** Small print under the buttons. */
   note?: string;
-  /** A way out of a server chosen in Settings that doesn't work (setup.ts): shown as a link under the note. */
-  reset?: { label: string; run: () => void };
   /** Escape doesn't count as the secondary button. */
   mustAnswer?: boolean;
 }
@@ -123,7 +121,6 @@ li button { margin-top: 12px; padding: 10px 18px; }
 .apart button { padding: 9px 14px; margin-right: -14px; background: none; color: var(--muted); }
 .apart button:hover { background: var(--ghost); color: var(--text); }
 .note { margin-top: 14px; font-size: 13px; color: var(--muted); }
-.note button { padding: 0; border-radius: 0; background: none; color: var(--text); font-size: 13px; text-decoration: underline; text-underline-offset: 2px; }
 @keyframes fade { from { opacity: 0; } }
 @keyframes rise { from { opacity: 0; transform: translateY(8px) scale(0.98); } }
 .spinner { width: 28px; height: 28px; margin-bottom: 18px; box-sizing: border-box; border: 3px solid var(--ghost-hover); border-top-color: #00babc; border-radius: 50%; animation: spin 900ms linear infinite; }
@@ -149,7 +146,7 @@ export const LOGIN = 'Log in with 42';
 const LOGO_42 = '<svg class="logo" viewBox="0 0 137.6 96.6" fill="currentColor" role="img" aria-label="42"><g transform="translate(-229.2 -372.7)"><path d="M229.2 443.9h50.7v25.4h25.3v-45.9h-50.6l50.6-50.7h-25.3l-50.7 50.7zM316.1 398.1l25.3-25.4h-25.3z"/><path d="m341.4 398.1-25.3 25.3v25.3h25.3v-25.3l25.4-25.3v-25.4h-25.4zM366.8 423.4l-25.4 25.3h25.4z"/></g></svg>';
 const labelHTML = (label: string) => (label === LOGIN ? `Log in with ${LOGO_42}` : esc(label));
 
-const legalLink = (path: string, label: string) => `<a href="${esc(`${getApiBase()}/${path}`)}" target="_blank" rel="noopener">${label}</a>`;
+const legalLink = (path: string, label: string) => `<a href="${esc(`${IR_API}/${path}`)}" target="_blank" rel="noopener">${label}</a>`;
 const bodyHTML = (text: string) => esc(text).replace('{terms}', legalLink('terms', 'Terms')).replace('{privacy}', legalLink('privacy', 'Privacy Policy'));
 
 const stepHTML = (s: Step, i: number, now: boolean) =>
@@ -191,7 +188,6 @@ export function ask(p: Prompt): Promise<boolean> {
             <button class="secondary" data-v="0">${esc(p.secondary)}</button>
           </div>
           ${p.note ? `<div class="note">${esc(p.note)}</div>` : ''}
-          ${p.reset ? `<div class="note"><button data-reset="1">${esc(p.reset.label)}</button></div>` : ''}
           </div>
         </div>
       </div>`);
@@ -206,8 +202,7 @@ export function ask(p: Prompt): Promise<boolean> {
       if (e.key === 'Escape' && !p.mustAnswer) done(false);
     };
     root.addEventListener('click', (e) => {
-      const { v, step, reset } = (e.target as Element).closest<HTMLElement>('button')?.dataset ?? {};
-      if (reset) p.reset!.run();
+      const { v, step } = (e.target as Element).closest<HTMLElement>('button')?.dataset ?? {};
       if (v) done(v === '1');
       if (step) {
         done(true);

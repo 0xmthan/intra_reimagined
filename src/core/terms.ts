@@ -5,8 +5,8 @@
 // remembered here for a while.
 import { getToken, logOut, onSignIn } from './auth';
 import { ask, dismiss } from './gate';
-import { getApiBase } from './api';
 
+const IR_API = (import.meta.env.VITE_IR_API as string | undefined)?.replace(/\/+$/, '');
 const KEY = 'terms';
 const CHECK_EVERY = 6 * 3_600_000;
 
@@ -20,7 +20,7 @@ const local = ((globalThis as { browser?: { storage: { local: StorageArea } } })
 
 async function call(token: string, version?: string): Promise<Record<string, unknown> | undefined> {
   try {
-    const res = await fetch(`${getApiBase()}/v1/me/terms`, {
+    const res = await fetch(`${IR_API}/v1/me/terms`, {
       method: version ? 'PUT' : 'GET',
       credentials: 'omit',
       signal: AbortSignal.timeout(8000),
@@ -44,7 +44,7 @@ export async function acceptFirst(): Promise<boolean> {
 
 /** Asks whoever hasn't accepted the current version. False = they logged out instead (the page reloads). Our server not answering never blocks anyone: it's asked again on a later page. */
 export async function askTerms(): Promise<boolean> {
-  const token = getApiBase() && !onSignIn() ? await getToken() : undefined;
+  const token = IR_API && !onSignIn() ? await getToken() : undefined;
   if (!token || !local) return true;
   const login = token.split('.')[0];
   const last = await known();

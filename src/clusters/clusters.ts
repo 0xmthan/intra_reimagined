@@ -79,21 +79,13 @@ function close() {
   done?.();
 }
 
-export type PanelControls = {
-  setUrl: (url: string) => void;
-  setHash: (hash: string) => void;
-  close: () => void;
-};
-
 export type Panel = {
   /** Intra's own page for this, behind the window's "Open as a page" button. */
   url: string;
   title: string;
   icon: string;
-  /** Optional class(es) added to the host and `.window-frame` for custom sizing. */
-  className?: string;
   /** Fills the window; it says it's loading until this is done. */
-  render: (body: HTMLElement, controls: PanelControls) => Promise<void> | void;
+  render: (body: HTMLElement) => Promise<void> | void;
   /** Put in the address while the window is open (e.g. "#clusters"), so a refresh reopens it. */
   hash?: string;
   onClose?: () => void;
@@ -107,11 +99,10 @@ export function openPanel(o: Panel) {
     hashBefore = location.hash === o.hash ? '' : location.hash;
     if (location.hash !== o.hash) history.pushState(history.state, '', address(o.hash));
   }
-  const myHost = document.createElement('div');
-  host = myHost;
-  myHost.id = HOST_ID;
+  host = document.createElement('div');
+  host.id = HOST_ID;
   onClose = o.onClose;
-  const root = myHost.attachShadow({ mode: 'open' });
+  const root = host.attachShadow({ mode: 'open' });
   setHTML(
     root,
     `<style>${css}</style>
@@ -134,43 +125,22 @@ export function openPanel(o: Panel) {
        </div>
      </div>`,
   );
-  const frame = root.querySelector<HTMLElement>('.window-frame')!;
-  if (o.className) {
-    for (const cls of o.className.split(/\s+/).filter(Boolean)) {
-      myHost.classList.add(cls);
-      frame.classList.add(cls);
-    }
-  }
   root.querySelector('.win')!.setAttribute('aria-label', o.title);
   root.querySelector('.t')!.textContent = o.title;
   root.querySelector('.loading')!.textContent = `Loading ${o.title.toLowerCase()}…`;
-  const openLink = root.querySelector<HTMLAnchorElement>('.open')!;
-  openLink.href = o.url;
-  const controls: PanelControls = {
-    setUrl: (url) => {
-      if (host === myHost) openLink.href = url;
-    },
-    setHash: (hash) => {
-      if (host !== myHost) return;
-      openHash = hash;
-      if (location.hash !== hash) history.replaceState(history.state, '', address(hash));
-    },
-    close: () => {
-      if (host === myHost) close();
-    },
-  };
+  root.querySelector<HTMLAnchorElement>('.open')!.href = o.url;
   // The content is a child of the host, outside the shadow root: the page's styles (ours) reach it.
   const body = document.createElement('div');
   body.className = 'ir-panel-body';
-  myHost.append(body);
-  document.body.appendChild(myHost);
+  host.append(body);
+  document.body.appendChild(host);
   document.documentElement.classList.add('ir-scroll-lock');
 
   const bg = root.querySelector<HTMLElement>('.bg')!;
   disposeWindow = setupWindow(root);
   const loading = root.querySelector('.loading')!;
   Promise.resolve()
-    .then(() => o.render(body, controls))
+    .then(() => o.render(body))
     .then(
       () => loading.remove(),
       () => {

@@ -47,8 +47,8 @@ import { initSideMenu } from './nav/side-menu';
 import { initNews, popupImportantNews } from './news/news';
 import { addAdminButton } from './news/admin';
 import { initFriends } from './pages/friends';
-import { initChat, restartChat } from './chat';
-import { initApi, onApiChange } from './core/api';
+import { fillChatWindow, initChat, isChatWindow, restartChat } from './chat';
+import { onChatSwitch } from './chat/prefs';
 import { acceptFirst, askTerms } from './core/terms';
 import { NEEDS_LOGIN, consumeAuthRedirect, getToken, loginHint, onSignIn, setLoginHint } from './core/auth';
 import { turnOnPill } from './core/gate';
@@ -73,7 +73,6 @@ const domReady = () =>
   });
 
 async function main() {
-  await initApi(); // which server the settings chose; everything below asks getApiBase()
   // Inside the hidden profile-v3 frame we only act as the pace-data bridge.
   if (location.origin === V3_ORIGIN) {
     if (window !== window.top) runPaceBridge();
@@ -118,6 +117,11 @@ async function main() {
 
   injectStyles();
   initTheme();
+  // The chat's own window: nothing but the chat.
+  if (NEEDS_LOGIN && location.origin === V2_ORIGIN && isChatWindow()) {
+    await domReady();
+    return fillChatWindow();
+  }
   initSearchShortcut();
   // Our header and sidebar tools need the parsed page; hide what they replace until then. The page
   // itself stays hidden too until our layout is in place, so intra's version never flashes (and
@@ -172,7 +176,7 @@ async function build(): Promise<'leaving' | void> {
   if (NEEDS_LOGIN) {
     initFriends();
     void initChat().catch(() => {}); // Optional on older or offline servers.
-    onApiChange(() => restartChat()); // another server chosen in Settings: the chat follows at once
+    onChatSwitch(restartChat);
     addMilestonesButton(); // the rings need our server
     void addAdminButton(); // admins only
   }

@@ -199,7 +199,7 @@ if (db && process.env.CHAT_ENABLED !== 'false') {
   auth.onProfile = (login, photo) => {
     db.chat.sql`insert into chat_profiles values (${login}, ${photo}) on conflict(login) do update set photo=excluded.photo`.catch(() => console.warn('Chat avatar unavailable'));
   };
-  chats = chat(server, db.chat, auth, api, clientIp);
+  chats = chat(server, db.chat, auth, api, clientIp, async (login) => (await ctx.userPiscines.get(login))?.campusId);
 }
 server.listen(PORT, HOST, () => console.log(`Intra Reimagined API on http://${HOST}:${PORT}`));
 
