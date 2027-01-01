@@ -1,0 +1,1415 @@
+/* The Coalitions page (coalitions.ts), in its shadow root. */
+:host {
+  all: initial;
+  display: block;
+  --line: rgba(var(--ir-ink), 0.08);
+  color: var(--ir-text);
+  font-family: futura-pt, Helvetica, sans-serif;
+  font-size: 15px;
+}
+:host([hidden]) {
+  display: none;
+}
+* {
+  box-sizing: border-box;
+}
+[hidden] {
+  display: none!important;
+}
+button,
+input {
+  font: inherit;
+  color: inherit;
+}
+a {
+  color: inherit;
+  text-decoration: none;
+}
+p,
+h1 {
+  margin: 0;
+}
+.seg {
+  display: flex;
+  padding: 2px;
+  border-radius: 8px;
+  background: rgba(var(--ir-ink),.06);
+}
+.seg :is(button, a) {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 26px;
+  padding: 0 11px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--ir-muted);
+  font-size: 13px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.seg :is([aria-pressed=true], [aria-current]) {
+  background: rgba(var(--ir-accent-rgb),.16);
+  color: var(--ir-accent-hi);
+}
+/* The tabs in the middle, how long the tournament has left beside them. */
+.bar {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 15px 0;
+}
+.left {
+  font-size: 20px;
+  font-weight: 600;
+}
+@media (max-width: 767px) {
+  .bar {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: center;
+  }
+  .left:empty {
+    display: none;
+  }
+}
+.views {
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.views a {
+  height: 34px;
+  padding: 0 16px;
+  font-size: 15px;
+  font-weight: 600;
+}
+a:focus-visible,
+button:focus-visible,
+input:focus-visible {
+  outline: 2px solid var(--ir-accent);
+  outline-offset: 1px;
+}
+/* Under our page: the way to intra's; over intra's: the way back. */
+.foot {
+  padding: 0 15px 26px;
+  color: var(--ir-muted);
+  font-size: 13.5px;
+  text-align: center;
+}
+.foot button,
+.foot a {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ir-accent-hi);
+  text-decoration: underline;
+  cursor: pointer;
+}
+.back {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 2400;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+}
+.back button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 16px 0 12px;
+  border: 0;
+  border-radius: 20px;
+  background: #14171d;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.16), 0 6px 18px rgba(0, 0, 0, 0.25);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.back button:hover {
+  background: #232831;
+}
+.back svg {
+  width: 24px;
+  height: 24px;
+}
+.back .error:not(:empty) {
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: #14171d;
+}
+.error {
+  color: #e5606b;
+  font-size: 13.5px;
+}
+.foot .error:not(:empty) {
+  display: block;
+  margin-top: 6px;
+}
+.body {
+  container-type: inline-size;
+}
+.page {
+  display: grid;
+  gap: 20px;
+  padding: 12px 15px 24px;
+}
+.note {
+  color: var(--ir-faint);
+  font-size: 12.5px;
+}
+.muted {
+  color: var(--ir-muted);
+}
+.num {
+  font-variant-numeric: tabular-nums;
+}
+/* The home page's cards (home-grid.css): glass, lit from the top, the page showing through. */
+.card {
+  min-width: 0;
+  padding: 18px 20px;
+  border: 1px solid rgba(var(--ir-ink), 0.08);
+  border-radius: 18px;
+  background: linear-gradient(180deg, rgba(var(--ir-ink), 0.055), rgba(var(--ir-ink), 0.018));
+  box-shadow: inset 0 1px 0 rgba(var(--ir-ink), 0.06);
+  --ir-surface: color-mix(in srgb, rgb(var(--ir-ink)) 4%, var(--ir-bg)); /* what the glass comes out as: the gap in the photos' rings */
+}
+/* A coalition's members: the best three, then a photo of everyone else. */
+.bests,
+.rest {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+.rest {
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+}
+.bests + .rest {
+  margin-top: 10px;
+}
+.best {
+  display: flex;
+  min-height: 176px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  overflow: hidden;
+  background: linear-gradient(90deg, rgba(var(--ir-ink), 0.02) 30%, color-mix(in srgb, var(--medal) 16%, transparent));
+}
+.r1 {
+  --medal: #f0c044;
+}
+.r2 {
+  --medal: #b9c2d0;
+}
+.r3 {
+  --medal: #cf8457;
+}
+/* The photo is the card's left side, fading into it. */
+.best .av {
+  width: 44%;
+  max-width: 170px;
+  height: auto;
+  border-radius: 0;
+  box-shadow: none;
+  font-size: 40px;
+  mask-image: linear-gradient(90deg, #000 70%, transparent);
+}
+.best .av img {
+  border-radius: 0;
+  object-position: 50% 20%;
+}
+.best .info {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 0;
+  padding: 14px 16px 14px 10px;
+}
+.best .place {
+  margin-bottom: 8px;
+  color: color-mix(in srgb, var(--medal) 75%, var(--ir-text));
+  font-size: 15px;
+  font-weight: 600;
+}
+.best b {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.2;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.best .muted {
+  margin-top: 2px;
+  font-size: 13px;
+}
+.best .pts {
+  margin-top: 10px;
+  font-size: 28px;
+  font-weight: 600;
+  line-height: 1.1;
+}
+.best:hover {
+  border-color: rgba(var(--ir-ink), 0.2);
+}
+.best.me {
+  border-color: rgba(var(--ir-accent-rgb), 0.5);
+}
+.face {
+  position: relative;
+  aspect-ratio: 1;
+  border-radius: 14px;
+  overflow: hidden;
+  color: #fff;
+}
+.face .av {
+  width: 100%;
+  height: 100%;
+  border-radius: 0;
+  box-shadow: none;
+  font-size: 44px;
+}
+.face .av img {
+  border-radius: 0;
+  object-position: 50% 20%;
+  transition: transform 0.3s ease-out;
+}
+.face:hover img {
+  transform: scale(1.06);
+}
+/* Dark under the name, and a line around that any photo shows. */
+.face::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(0deg, rgba(5, 7, 10, 0.92), rgba(5, 7, 10, 0.55) 28%, transparent 55%);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1);
+}
+.face.me::after {
+  box-shadow: inset 0 0 0 2px var(--ir-accent);
+}
+.face .place {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  z-index: 1;
+  min-width: 26px;
+  padding: 2px 7px;
+  border-radius: 8px;
+  background: rgba(5, 7, 10, 0.62);
+  font-size: 13px;
+  font-weight: 600;
+  text-align: center;
+}
+.face .info {
+  position: absolute;
+  right: 11px;
+  bottom: 9px;
+  left: 11px;
+  z-index: 1;
+}
+.face b {
+  display: block;
+  overflow: hidden;
+  font-size: 13.5px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.face .info span {
+  font-size: 19px;
+  font-weight: 700;
+  line-height: 1.15;
+}
+.recent {
+  display: flex;
+  flex-direction: column;
+}
+/* Like the home page's card titles. */
+.card > h3 {
+  margin: 0 0 8px;
+  color: rgba(var(--ir-ink-text), 0.66);
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+/* One line each, so every row is as high (coalitions.ts counts how many fit). */
+.recent .text span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.recent .list {
+  margin-bottom: 14px;
+}
+.recent .more {
+  margin-top: auto;
+}
+.stack {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  gap: 20px;
+  min-width: 0;
+}
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  min-height: 32px;
+  margin-bottom: 10px;
+}
+/* the four, in order */
+.race {
+  display: grid;
+  grid-template-columns: repeat(4,1fr);
+  gap: 20px;
+}
+/* Each a small banner (.hero, below); the card is what its @container sizes go by. */
+.coal {
+  position: relative;
+  min-width: 0;
+  border-radius: 18px;
+  container-type: inline-size;
+  transition: transform 0.18s ease-out;
+}
+.coal:hover {
+  transform: translateY(-3px);
+}
+/* Yours: a border drawn over the card, so nothing in it moves. */
+.coal.mine::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  border: 1px solid color-mix(in srgb, var(--brand) 70%, #fff);
+  border-radius: inherit;
+  pointer-events: none;
+}
+.crest {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 76px;
+  padding-bottom: 12px;
+  background: var(--brand);
+  clip-path: polygon(0 0,100% 0,100% 82%,50% 100%,0 82%);
+}
+.crest img {
+  width: 34px;
+  height: 34px;
+}
+.cols {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) 380px;
+  gap: 20px;
+}
+.page > .seg {
+  justify-self: start;
+  max-width: 100%;
+  overflow-x: auto;
+}
+/* chart */
+.chart {
+  position: relative;
+  height: 320px;
+}
+.chart svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.chart text {
+  font-size: 12px;
+  fill: var(--ir-muted);
+}
+.chart .dot {
+  stroke: var(--ir-surface);
+  stroke-width: 2;
+}
+.chart .end {
+  font-size: 13px;
+  font-weight: 600;
+  fill: var(--ir-text);
+}
+.grid {
+  stroke: rgba(var(--ir-ink),.08);
+}
+.band {
+  fill: rgba(var(--ir-ink), 0.07);
+}
+.tip {
+  position: absolute;
+  top: 10px;
+  z-index: 3;
+  pointer-events: none;
+  min-width: 170px;
+  padding: 9px 12px;
+  border-radius: 9px;
+  background: var(--ir-surface-3);
+  box-shadow: 0 8px 24px rgba(0,0,0,.35);
+  font-size: 13px;
+}
+.tip div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+}
+.tip div b {
+  margin-left: auto;
+}
+/* What that day added. */
+.tip em {
+  min-width: 48px;
+  color: var(--ir-muted);
+  font-style: normal;
+  text-align: right;
+}
+.key {
+  margin-top: 12px;
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.key button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: none;
+  font-size: 13px;
+  cursor: pointer;
+}
+.key button[aria-pressed=false] {
+  color: var(--ir-faint);
+  text-decoration: line-through;
+}
+.key button[aria-pressed=false] i {
+  opacity: .3;
+}
+i.sw {
+  flex: none;
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  background: var(--c);
+}
+/* people */
+.who {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.av {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--ir-surface-3);
+  color: var(--ir-muted);
+  font-size: 13px;
+  font-weight: 600;
+  box-shadow: 0 0 0 2px var(--ir-surface),0 0 0 3.5px var(--c,transparent);
+}
+.av {
+  position: relative;
+}
+.av img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+}
+.who .text {
+  min-width: 0;
+}
+.who b {
+  display: block;
+  font-weight: 600;
+  font-size: 14px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.who .text span {
+  display: block;
+  font-size: 12.5px;
+  color: var(--ir-muted);
+}
+a.who:hover b {
+  text-decoration: underline;
+}
+.list {
+  display: grid;
+}
+.item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--line);
+}
+.item:last-child {
+  border: 0;
+}
+.item .who {
+  flex: 1;
+}
+.item .pos {
+  width: 22px;
+  color: var(--ir-faint);
+  font-size: 13px;
+  text-align: right;
+}
+.item .p {
+  min-width: 48px;
+  text-align: right;
+  font-weight: 600;
+}
+.item .did {
+  flex: 1;
+  min-width: 0;
+  color: var(--ir-muted);
+  font-size: 14px;
+}
+.list > .note {
+  padding: 12px 10px;
+}
+.item.me {
+  background: rgba(var(--ir-accent-rgb),.1);
+}
+.item.me {
+  border-radius: 8px;
+}
+.neg {
+  color: #e2685f;
+}
+/* one coalition */
+.hero {
+  --cut: 84px; /* how far the master's edge leans */
+  --portrait: 380px;
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  min-height: 320px;
+  border-radius: 22px;
+  overflow: hidden;
+  isolation: isolate;
+  background: color-mix(in srgb, var(--brand) 30%, #05070a) center/cover;
+  color: #fff;
+}
+/* The picture goes dark toward the text, in the coalition's own shade. */
+.hero::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  background:
+    linear-gradient(0deg, rgba(5, 7, 10, 0.72), transparent 65%),
+    linear-gradient(95deg, color-mix(in srgb, var(--brand) 16%, #05070a) 8%, color-mix(in srgb, var(--brand) 20%, rgba(5, 7, 10, 0.72)) 42%, color-mix(in srgb, var(--brand) 25%, rgba(5, 7, 10, 0.15)) 78%);
+}
+.flag {
+  position: absolute;
+  top: 0;
+  left: 38px;
+  filter: drop-shadow(0 10px 18px rgba(0, 0, 0, 0.5));
+}
+.flag .crest {
+  position: relative;
+  width: 116px;
+  height: 206px;
+  padding-bottom: 26px;
+  background:
+    linear-gradient(90deg, rgba(0, 0, 0, 0.28), transparent 18% 82%, rgba(0, 0, 0, 0.28)),
+    linear-gradient(180deg, rgba(0, 0, 0, 0.35), transparent 30%, rgba(255, 255, 255, 0.14)),
+    var(--brand);
+  clip-path: polygon(0 0, 100% 0, 100% 86%, 50% 100%, 0 86%);
+}
+/* Its seam. */
+.flag .crest::after {
+  content: '';
+  position: absolute;
+  inset: 0 8px 8px;
+  background: rgba(255, 255, 255, 0.4);
+  clip-path: polygon(0 0, 1.5px 0, 1.5px 85.5%, 50% 98.9%, calc(100% - 1.5px) 85.5%, calc(100% - 1.5px) 0, 100% 0, 100% 86%, 50% 100%, 0 86%);
+}
+.flag .crest img {
+  width: 78px;
+  height: 78px;
+}
+.title {
+  flex: 1;
+  min-width: 0;
+  padding: 28px 32px 28px 186px;
+}
+.led .title {
+  margin-right: var(--portrait);
+}
+.title .place {
+  color: color-mix(in srgb, var(--brand) 45%, #fff);
+  font-size: 18px;
+  font-weight: 600;
+}
+.title :is(h1, h2) {
+  margin: 0;
+  font-size: clamp(38px, 5cqw, 72px);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  line-height: 1;
+  overflow-wrap: anywhere;
+  text-shadow: 0 4px 24px rgba(0, 0, 0, 0.45);
+}
+/* Room for the dot of a name's İ. */
+.yours .title h1 {
+  margin-top: 0.2em;
+}
+.stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 40px;
+  margin-top: 24px;
+}
+.stats span {
+  display: block;
+  color: rgba(255, 255, 255, 0.72);
+  font-size: 14px;
+}
+.stats b {
+  display: block;
+  font-size: 27px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+/* The master, cut in along the same slant as the two stripes. */
+.leader,
+.slash {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: var(--portrait);
+}
+.leader {
+  clip-path: polygon(var(--cut) 0, 100% 0, 100% 100%, 0 100%);
+}
+.slash {
+  right: 14px;
+  pointer-events: none;
+  background: var(--brand);
+  clip-path: polygon(calc(var(--cut) - 1px) 0, calc(var(--cut) + 9px) 0, 9px 100%, -1px 100%);
+}
+.slash.thin {
+  right: 30px;
+  opacity: 0.45;
+  clip-path: polygon(var(--cut) 0, calc(var(--cut) + 4px) 0, 4px 100%, 0 100%);
+}
+.leader .av {
+  position: absolute;
+  inset: 0;
+  width: auto;
+  height: auto;
+  border-radius: 0;
+  box-shadow: none;
+  font-size: 90px;
+}
+.leader .av img {
+  border-radius: 0;
+  object-position: 50% 25%;
+  transition: transform 0.4s ease-out;
+}
+.leader:hover img {
+  transform: scale(1.04);
+}
+/* Dark under the name. */
+.leader .av::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(0deg, color-mix(in srgb, var(--brand) 14%, rgba(5, 7, 10, 0.95)) 8%, transparent 68%);
+}
+.leader .name {
+  position: absolute;
+  right: 26px;
+  bottom: 24px;
+  left: 50px;
+  text-align: right;
+}
+.leader .name span {
+  color: color-mix(in srgb, var(--brand) 45%, #fff);
+  font-size: 14px;
+  font-weight: 600;
+}
+.leader b {
+  display: block;
+  font-size: 23px;
+  font-weight: 600;
+  line-height: 1.15;
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.5);
+}
+.open::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+/* The links to the students are over the card's own. */
+.coal :is(.leader, .scorer) {
+  z-index: 1;
+}
+.coal .scorer {
+  position: relative;
+  color: #fff;
+  font-weight: 600;
+}
+.coal .scorer:hover {
+  text-decoration: underline;
+}
+/* Under the master. */
+.coal .score {
+  position: absolute;
+  right: 14px;
+  bottom: 16px;
+  text-align: right;
+  pointer-events: none;
+}
+.coal .pts {
+  display: block;
+  font-size: 34px;
+  font-weight: 700;
+  line-height: 1.05;
+}
+.coal .sub {
+  display: block;
+  margin-top: 3px;
+  color: rgba(255, 255, 255, 0.78);
+  font-size: 13.5px;
+}
+/* Beside the chart: the first with a photo, in their coalition's color, then a list. */
+.top .best {
+  --medal: var(--c);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--c) 8%, transparent) 30%, color-mix(in srgb, var(--c) 32%, transparent));
+  min-height: 132px;
+  margin-bottom: 6px;
+}
+.race + .cols .chart {
+  height: 352px;
+}
+.word {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.says {
+  font-size: 16px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+/* The master's Markdown (message.ts). */
+.says > * {
+  margin: 0 0 8px;
+}
+.says > :last-child {
+  margin-bottom: 0;
+}
+.says :is(h1, h2, h3, h4, h5, h6) {
+  font-weight: 700;
+  line-height: 1.2;
+}
+.says h1 {
+  font-size: 30px;
+}
+.says h2 {
+  font-size: 24px;
+}
+.says h3 {
+  font-size: 20px;
+}
+.says :is(h4, h5, h6) {
+  font-size: 17px;
+}
+.says :is(strong, b) {
+  font-weight: 700;
+}
+.says a {
+  color: var(--ir-accent-hi);
+  text-decoration: underline;
+}
+.says :is(ul, ol) {
+  padding-left: 22px;
+}
+.says blockquote {
+  padding-left: 12px;
+  border-left: 3px solid var(--ir-border);
+  color: var(--ir-muted);
+}
+.says :is(code, pre) {
+  border-radius: 6px;
+  background: var(--ir-surface-3);
+  font: 14px ui-monospace, monospace;
+}
+.says code {
+  padding: 1px 5px;
+}
+.says pre {
+  padding: 10px 12px;
+  overflow-x: auto;
+}
+.says pre code {
+  padding: 0;
+}
+.says hr {
+  border: 0;
+  border-top: 1px solid var(--ir-border);
+}
+.says img {
+  max-width: 100%;
+  max-height: 280px;
+  border-radius: 8px;
+}
+.says :is(th, td) {
+  padding: 4px 12px 4px 0;
+  text-align: left;
+}
+.word > div {
+  flex: 1;
+  min-width: 0;
+}
+.go {
+  display: inline-grid;
+  place-items: center;
+  height: 34px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 9px;
+  background: rgba(var(--ir-accent-rgb),.18);
+  color: var(--ir-accent-hi);
+  font-size: 14px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.more {
+  display: block;
+  margin: 14px auto 0;
+}
+.more + .note {
+  margin-top: 10px;
+  text-align: center;
+}
+.tools {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.tools input {
+  height: 32px;
+  padding: 0 10px;
+  border: 1px solid rgba(var(--ir-ink),.14);
+  border-radius: 8px;
+  background: rgba(var(--ir-ink), 0.05);
+  font-size: 13.5px;
+}
+.bars {
+  display: grid;
+  gap: 13px;
+}
+.bars .l {
+  display: flex;
+  justify-content: space-between;
+  font-size: 13.5px;
+  margin-bottom: 5px;
+}
+.bars .t {
+  height: 10px;
+  border-radius: 0 4px 4px 0;
+  background: rgba(var(--ir-ink),.06);
+}
+.bars .t i {
+  display: block;
+  height: 100%;
+  border-radius: 0 4px 4px 0;
+  background: var(--c, var(--ir-accent));
+}
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 20px;
+}
+.tile b {
+  display: block;
+  margin: 2px 0;
+  font-size: 30px;
+  font-weight: 600;
+  line-height: 1.15;
+}
+.day {
+  padding: 16px 10px 6px;
+  color: var(--ir-muted);
+  font-size: 13px;
+}
+/* Activity: each coalition's day, over the feed. */
+.days {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 20px;
+}
+.today {
+  position: relative;
+  display: flex;
+  gap: 18px;
+  min-width: 0;
+  padding: 0 18px;
+  border-radius: 18px;
+  overflow: hidden;
+  background: linear-gradient(100deg, color-mix(in srgb, var(--brand) 18%, #05070a), color-mix(in srgb, var(--brand) 48%, #05070a));
+  color: #fff;
+}
+.today .crest {
+  flex: none;
+  width: 54px;
+  height: 88px;
+  padding-bottom: 12px;
+}
+.today .crest img {
+  width: 36px;
+  height: 36px;
+}
+.today > div {
+  flex: 1;
+  min-width: 0;
+  padding: 15px 0 16px;
+}
+.today div span {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.today em {
+  padding: 1px 8px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.18);
+  font-size: 12px;
+  font-style: normal;
+  white-space: nowrap;
+}
+.today b {
+  display: block;
+  font-size: 32px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+.today div .by {
+  color: rgba(255, 255, 255, 0.75);
+  font-size: 13px;
+  font-weight: 400;
+}
+.side {
+  display: grid;
+  align-content: start;
+  gap: 20px;
+  min-width: 0;
+}
+/* Activity's cards, two by two: beside the feed if there's room, under it on a tablet. */
+@container (min-width:1240px) {
+  .wide {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+  }
+}
+@container (min-width:1240px) or ((min-width:700px) and (max-width:980px)) {
+  .wide > .side {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .reasons {
+    grid-column: 1 / -1;
+  }
+  .reasons .bars {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 13px 28px;
+  }
+}
+.feed .item {
+  margin-bottom: 4px;
+  border: 0;
+  border-radius: 10px;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--c) 15%, transparent), rgba(var(--ir-ink), 0.02) 45%);
+}
+.found button {
+  margin-left: 6px;
+  padding: 2px 9px;
+  border: 0;
+  border-radius: 99px;
+  background: rgba(var(--ir-accent-rgb), 0.16);
+  color: var(--ir-accent-hi);
+  cursor: pointer;
+}
+.cal {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+  text-align: center;
+}
+.cal > span:not(.ahead) {
+  color: var(--ir-faint);
+  font-size: 12px;
+}
+/* Days to come. */
+.ahead {
+  display: grid;
+  place-items: center;
+  min-height: 34px;
+  border: 1px dashed rgba(var(--ir-ink), 0.14);
+  border-radius: 9px;
+  color: var(--ir-faint);
+  font-size: 11.5px;
+  white-space: nowrap;
+}
+.cal .now span {
+  color: var(--ir-accent-hi);
+  font-weight: 700;
+  opacity: 1;
+}
+.cal + .note {
+  margin-top: 8px;
+}
+.cal button {
+  display: grid;
+  align-content: center;
+  gap: 1px;
+  height: 46px;
+  padding: 0;
+  border: 0;
+  border-radius: 9px;
+  background: linear-gradient(color-mix(in srgb, var(--c) var(--a), transparent), color-mix(in srgb, var(--c) var(--a), transparent)) rgba(var(--ir-ink), 0.04);
+  line-height: 1.15;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.cal button span {
+  font-size: 11.5px;
+  opacity: 0.75;
+}
+.cal button b {
+  font-size: 13px;
+  font-weight: 600;
+}
+.cal button:hover,
+.cal button[aria-pressed=true] {
+  box-shadow: inset 0 0 0 2px var(--ir-text);
+}
+/* The busiest days: how the coalitions shared it, and what gave the most. */
+.bigs {
+  display: grid;
+  gap: 4px;
+  margin: 12px -10px -8px;
+}
+.big {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  padding: 9px 10px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+.big:hover {
+  background: rgba(var(--ir-ink), 0.05);
+}
+.big .l,
+.big .why {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
+}
+.big .l {
+  font-size: 14px;
+  font-weight: 600;
+}
+.big .l i {
+  margin-right: 8px;
+  color: var(--ir-faint);
+  font-style: normal;
+}
+/* An event's whole name, and each coalition's part in numbers. */
+.event .l > span {
+  overflow-wrap: anywhere;
+}
+.events .bigs {
+  margin-top: 0;
+}
+.event[aria-pressed=true] {
+  background: rgba(var(--ir-accent-rgb), 0.1);
+}
+.parts {
+  display: grid;
+  grid-template-columns: repeat(4, auto);
+  justify-content: space-between;
+  gap: 4px 10px;
+  font-size: 13px;
+}
+.parts span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.split {
+  display: flex;
+  gap: 2px;
+}
+.split i {
+  flex: 1 1 0;
+  height: 8px;
+  border-radius: 2px;
+  background: var(--c);
+}
+.big .why {
+  color: var(--ir-muted);
+  font-size: 12.5px;
+}
+.big .why span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bars button {
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+.bars button:hover .l span {
+  text-decoration: underline;
+}
+.bars.picked button[aria-pressed=false] {
+  opacity: 0.45;
+}
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  font-size: 13px;
+}
+.legend span {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+/* A dotted line's. */
+.legend .dots {
+  width: 14px;
+  height: 3px;
+  border-radius: 0;
+  background: repeating-linear-gradient(90deg, var(--c) 0 3px, transparent 3px 5.5px);
+}
+.none h2 {
+  margin: 0;
+  font-size: 24px;
+}
+.none .muted {
+  margin: 4px 0 18px;
+}
+@container (max-width:980px) {
+  .cols {
+    grid-template-columns: minmax(0,1fr);
+  }
+}
+@container (max-width:1400px) {
+  .rest {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}
+@container (max-width:1180px) {
+  .race,
+  .days,
+  .tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .hero {
+    --portrait: 290px;
+    --cut: 64px;
+  }
+  .rest {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+@container (max-width:760px) {
+  .hero {
+    --portrait: 46%;
+    --cut: 44px;
+    display: block;
+  }
+  .leader,
+  .slash {
+    bottom: auto;
+    height: 210px;
+  }
+  .leader .av,
+  .slash {
+    mask-image: linear-gradient(#000 72%, transparent);
+  }
+  .leader .name {
+    right: 14px;
+    bottom: 12px;
+    left: 34px;
+  }
+  .leader b {
+    font-size: 16px;
+  }
+  .flag {
+    left: 18px;
+  }
+  .flag .crest {
+    width: 72px;
+    height: 122px;
+    padding-bottom: 16px;
+  }
+  .flag .crest img {
+    width: 48px;
+    height: 48px;
+  }
+  .title,
+  .led .title {
+    margin: 0;
+    padding: 138px 18px 20px;
+  }
+  .title :is(h1, h2) {
+    font-size: 36px;
+  }
+  /* Your name can be long: under your photo. */
+  .yours .title {
+    padding-top: 210px;
+  }
+  .yours .title h1 {
+    font-size: 32px;
+  }
+  .stats {
+    gap: 10px 28px;
+    margin-top: 32px;
+  }
+  .stats b {
+    font-size: 22px;
+  }
+}
+/* A card of the Overview: the phone's banner, lower. */
+@container (max-width:760px) {
+  .coal .hero {
+    --portrait: 45%;
+    display: flex;
+    min-height: 236px;
+    border-radius: 18px;
+  }
+  .coal .title {
+    padding: 122px 18px 16px;
+  }
+  .coal .title h2 {
+    font-size: clamp(21px, 7.6cqw, 26px);
+    line-height: 1.1;
+  }
+  .coal .title .place {
+    font-size: 14px;
+  }
+  .coal :is(.leader, .slash) {
+    height: 168px;
+  }
+  .coal .leader .name {
+    left: 4px;
+  }
+  .coal .leader b {
+    font-size: clamp(14px, 5cqw, 16px);
+  }
+  .coal .flag .crest {
+    width: 64px;
+    height: 108px;
+    padding-bottom: 14px;
+  }
+  .coal .flag .crest img {
+    width: 43px;
+    height: 43px;
+  }
+}
+@container (max-width:560px) {
+  .rest {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .bests {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .best {
+    min-height: 130px;
+  }
+  .page {
+    padding: 16px 14px 50px;
+  }
+  .race {
+    grid-template-columns: minmax(0,1fr);
+  }
+  .days,
+  .tiles {
+    gap: 12px;
+  }
+  .today {
+    padding: 0 12px;
+  }
+  .today .crest {
+    display: none;
+  }
+  .today em {
+    display: none;
+  }
+  .feed .item {
+    flex-wrap: wrap;
+  }
+  .feed .did {
+    flex-basis: 100%;
+    order: 1;
+  }
+  .word {
+    flex-wrap: wrap;
+  }
+}
+@media (prefers-reduced-motion:reduce) {
+  * {
+    animation: none!important;
+  }
+}
+/* loading, errors */
+.msg {
+  display: grid;
+  place-items: center;
+  min-height: 50vh;
+  padding: 24px;
+  color: var(--ir-muted);
+  font-size: 15px;
+  text-align: center;
+}
+@media (max-width:767px) {
+  .tip {
+    display: none;
+  }
+}

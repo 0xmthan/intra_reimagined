@@ -759,7 +759,7 @@ export async function fetchContributors(): Promise<Contributor[] | undefined> {
   );
 }
 
-export type IrUser = { user: boolean; hidden?: boolean; announcementPopups?: boolean; ownThemeOnly?: boolean; contributor?: boolean; theme?: IrTheme };
+export type IrUser = { user: boolean; hidden?: boolean; announcementPopups?: boolean; ownThemeOnly?: boolean; intraCoalitions?: boolean; contributor?: boolean; theme?: IrTheme };
 
 export async function fetchIrUser(login: string): Promise<IrUser | undefined> {
   if (!IR_API) return undefined;
@@ -768,7 +768,7 @@ export async function fetchIrUser(login: string): Promise<IrUser | undefined> {
 }
 
 function parseIrUser(v: unknown): IrUser {
-  const j = (v ?? {}) as { user?: unknown; hidden?: unknown; announcementPopups?: unknown; ownThemeOnly?: unknown; contributor?: unknown; theme?: Record<string, unknown> };
+  const j = (v ?? {}) as { user?: unknown; hidden?: unknown; announcementPopups?: unknown; ownThemeOnly?: unknown; intraCoalitions?: unknown; contributor?: unknown; theme?: Record<string, unknown> };
   const t = j.theme && typeof j.theme === 'object' ? j.theme : undefined;
   const theme =
     t && typeof t.mode === 'string' && typeof t.accent === 'string'
@@ -779,6 +779,7 @@ function parseIrUser(v: unknown): IrUser {
     hidden: typeof j.hidden === 'boolean' ? j.hidden : undefined,
     announcementPopups: typeof j.announcementPopups === 'boolean' ? j.announcementPopups : undefined,
     ownThemeOnly: typeof j.ownThemeOnly === 'boolean' ? j.ownThemeOnly : undefined,
+    intraCoalitions: typeof j.intraCoalitions === 'boolean' ? j.intraCoalitions : undefined,
     contributor: j.contributor === true,
     theme,
   };
@@ -809,6 +810,9 @@ export const saveIrHidden = (hidden: boolean) => saveIr({ hidden });
 
 /** Whether every profile shows in your theme: the server then leaves other people's out. */
 export const saveOwnThemeOnly = (on: boolean) => saveIr({ ownThemeOnly: on });
+
+/** Whether you see intra's own coalition pages (coalitions.ts also remembers it here). */
+export const saveIntraCoalitions = (on: boolean) => saveIr({ intraCoalitions: on });
 
 /** Whether important announcements pop up for you. */
 export const saveAnnouncementPopups = (on: boolean) => saveIr({ announcementPopups: on });
@@ -1374,6 +1378,62 @@ async function milestoneList(path: string): Promise<Milestones> {
   const at = typeof j.refreshedAt === 'string' || typeof j.refreshedAt === 'number' ? new Date(j.refreshedAt).getTime() : NaN;
   const irTotal = typeof j.irTotal === 'number' && Number.isInteger(j.irTotal) && j.irTotal >= 0 ? j.irTotal : undefined;
   return { state: 'ok', refreshedAt: Number.isNaN(at) ? Date.now() : at, students, anon, irTotal, partial: j.partial === true };
+}
+
+// ---------- the coalition tournament (server: /v1/coalitions) ----------
+
+const POINT_KINDS = ['project', 'exam', 'evaluation', 'dollars', 'logtime', 'patronage', 'service', 'other'] as const;
+/** `coalition`: its index in the tournament's list. */
+export interface TournamentPerson { login: string; name: string; image: string | null; /** Larger, only for the first few. */ photo?: string; coalition: number }
+/** `person`: their index in the list, -1 if they left. `reason`: 42's words. */
+export interface Point { person: number; coalition: number; value: number; kind: (typeof POINT_KINDS)[number]; reason: string; at: number }
+export interface Tournament {
+  blocId: number;
+  start: number;
+  refreshedAt: number;
+  coalitions: { id: number; name: string; slug: string; color: string; image: string | null; cover: string | null; score: number; members: number; master: TournamentPerson | null }[];
+  people: TournamentPerson[];
+  /** Newest first. */
+  points: Point[];
+}
+
+/** The running tournament at your campus; 'none': it has no coalitions. */
+export async function fetchTournament(): Promise<{ state: 'ok'; tournament: Tournament } | { state: 'pending' | 'auth' | 'none' | 'error' }> {
+  const j = await irGet<Record<string, unknown>>('/v1/coalitions', 'no-cache');
+  if (j === 'auth') return { state: 'auth' };
+  if (!j) return { state: 'error' };
+  if (j.pending === true) return { state: 'pending' };
+  if (j.none === true) return { state: 'none' };
+  if (!Array.isArray(j.coalitions) || !Array.isArray(j.people) || !Array.isArray(j.points) || !Array.isArray(j.reasons)) return { state: 'error' };
+  const str = (v: unknown) => (typeof v === 'string' ? v : '');
+  const num = (v: unknown) => (Number.isFinite(v) ? (v as number) : 0);
+  const img = (v: unknown) => (typeof v === 'string' && IMG.test(v) ? v : null);
+  const person = (p: Record<string, unknown>): TournamentPerson => ({ login: LOGIN_RE.test(str(p.login)) ? str(p.login) : '', name: str(p.name) || str(p.login), image: img(p.image), photo: img(p.photo) ?? undefined, coalition: num(p.coalition) });
+  const coalitions = (j.coalitions as Record<string, unknown>[]).map((c) => ({
+    id: num(c.id),
+    name: str(c.name),
+    slug: /^[\w-]{1,80}$/.test(str(c.slug)) ? str(c.slug) : String(num(c.id)),
+    color: /^#[0-9a-f]{6}$/i.test(str(c.color)) ? str(c.color) : '#888888',
+    image: img(c.image),
+    cover: img(c.cover),
+    score: num(c.score),
+    members: num(c.members),
+    master: c.master && typeof c.master === 'object' ? person(c.master as Record<string, unknown>) : null,
+  }));
+  if (!coalitions.length) return { state: 'none' };
+  const reasons = j.reasons.map(str);
+  const points = (j.points as unknown[][]).filter(Array.isArray).map(([who, coalition, value, kind, reason, at]): Point => ({
+    person: num(who),
+    coalition: num(coalition),
+    value: num(value),
+    kind: POINT_KINDS.find((k) => k === kind) ?? 'other',
+    reason: reasons[num(reason)] ?? '',
+    at: num(at) * 1000,
+  }));
+  return {
+    state: 'ok',
+    tournament: { blocId: num(j.blocId), start: Date.parse(str(j.start)) || Date.now(), refreshedAt: Date.parse(str(j.refreshedAt)) || Date.now(), coalitions, people: (j.people as Record<string, unknown>[]).map(person), points },
+  };
 }
 
 // ---------- our own announcements, and the admin panel (server: /v1/announcements, /v1/admin) ----------

@@ -66,6 +66,33 @@ export interface MilestoneStudent {
   level: number;
 }
 
+/** One gain or loss of coalition points (tournament.ts). `member`: the coalitions_user it's for, if any. */
+export interface TournamentPoint {
+  id: number;
+  member: number | null;
+  coalition: number;
+  value: number;
+  kind: string;
+  reason: string;
+  at: number; // ms
+}
+
+/** A campus's running coalition tournament (tournament.ts). Times in ms. */
+export interface Tournament {
+  blocId: number;
+  start: number;
+  refreshedAt: number;
+  /** When all the points were last read, not just the new ones. */
+  fullAt: number;
+  /** `master`: the 42 user id of who leads it. */
+  coalitions: { id: number; name: string; slug: string; color: string; image: string | null; cover: string | null; score: number; master: number | null }[];
+  /** Every member; `id` is their coalitions_user id, `user` their 42 user id, `photo` a larger `image` (the largest for masters). */
+  roster: { id: number; user: number; login: string; name: string; image: string | null; photo: string | null; coalition: number }[];
+  rosterAt: number;
+  /** Newest first. */
+  points: TournamentPoint[];
+}
+
 /** What a student did as an evaluator (counts over their filled-in evaluations). */
 export interface EvalStats {
   login: string;
@@ -111,6 +138,7 @@ export interface IrUser {
   announcementPopups: boolean;
   /** They see every profile in their own theme. */
   ownThemeOnly: boolean;
+  intraCoalitions: boolean;
 }
 
 /** Where a commenter stood on the project when they wrote (comments.ts). */

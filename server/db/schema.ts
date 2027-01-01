@@ -64,6 +64,13 @@ export async function createSchema(sql: postgres.Sql) {
       coalitions   jsonb not null,
       refreshed_at timestamptz not null default now()
     )`;
+  // Each campus's running coalition tournament, with all its points (tournament.ts).
+  await sql`
+    create table if not exists campus_tournaments (
+      campus_id    integer primary key,
+      tournament   jsonb not null,
+      refreshed_at timestamptz not null default now()
+    )`;
   // Every event of each campus, descriptions included (events.ts); full_at: when the whole history
   // was last fetched, not just the recent ones.
   await sql`
@@ -180,6 +187,8 @@ export async function createSchema(sql: postgres.Sql) {
   await sql`alter table ir_users add column if not exists announcement_popups boolean not null default true`;
   // Whether they see every profile in their own theme, whatever its owner shares.
   await sql`alter table ir_users add column if not exists own_theme_only boolean not null default false`;
+  // Whether they want intra's own coalition pages instead of ours.
+  await sql`alter table ir_users add column if not exists intra_coalitions boolean not null default false`;
   // The version of the Terms and Privacy Policy they last agreed to (its date), and when.
   await sql`alter table ir_users add column if not exists terms_version text`;
   await sql`alter table ir_users add column if not exists terms_at timestamptz`;

@@ -10,7 +10,7 @@ import type { TitleHolder, UserTitle } from '../services/titles.ts';
 import type { Status } from '../lib/status.ts';
 import type { BannerPosition } from '../lib/banners.ts';
 import type { Announcement, AnnouncementInput } from '../lib/announcements.ts';
-import type { EvalStats, IrUser, MilestoneStudent, Patronage, Piscine, PiscineList, ProjectComment, ProjectName, Session, Standing } from './types.ts';
+import type { EvalStats, IrUser, MilestoneStudent, Patronage, Piscine, PiscineList, ProjectComment, ProjectName, Session, Standing, Tournament } from './types.ts';
 
 export type * from './types.ts';
 
@@ -248,7 +248,7 @@ export class Db {
   /** undefined if they never signed in to the extension. */
   async getIrUser(login: string): Promise<IrUser | undefined> {
     const [row] = await this.#sql<IrUser[]>`
-      select hidden, mode, accent, share_theme as "shareTheme", announcement_popups as "announcementPopups", own_theme_only as "ownThemeOnly" from ir_users where login = ${login}`;
+      select hidden, mode, accent, share_theme as "shareTheme", announcement_popups as "announcementPopups", own_theme_only as "ownThemeOnly", intra_coalitions as "intraCoalitions" from ir_users where login = ${login}`;
     return row;
   }
 
@@ -289,6 +289,12 @@ export class Db {
     await this.#sql`
       insert into ir_users (login, own_theme_only) values (${login}, ${on})
       on conflict (login) do update set own_theme_only = excluded.own_theme_only, last_seen = now()`;
+  }
+
+  async setIntraCoalitions(login: string, on: boolean) {
+    await this.#sql`
+      insert into ir_users (login, intra_coalitions) values (${login}, ${on})
+      on conflict (login) do update set intra_coalitions = excluded.intra_coalitions, last_seen = now()`;
   }
 
   async setAnnouncementPopups(login: string, on: boolean) {
@@ -393,6 +399,17 @@ export class Db {
     await this.#sql`
       insert into campus_coalitions (campus_id, coalitions) values (${campusId}, ${this.#sql.json(coalitions as never)})
       on conflict (campus_id) do update set coalitions = excluded.coalitions, refreshed_at = now()`;
+  }
+
+  async getTournament(campusId: number): Promise<Tournament | undefined> {
+    const [row] = await this.#sql<{ tournament: Tournament }[]>`select tournament from campus_tournaments where campus_id = ${campusId}`;
+    return row?.tournament;
+  }
+
+  async saveTournament(campusId: number, t: Tournament) {
+    await this.#sql`
+      insert into campus_tournaments (campus_id, tournament) values (${campusId}, ${this.#sql.json(t as never)})
+      on conflict (campus_id) do update set tournament = excluded.tournament, refreshed_at = now()`;
   }
 
   async getCampusEvents(campusId: number): Promise<{ events: StoredEvent[]; refreshedAt: Date; fullAt: Date } | undefined> {

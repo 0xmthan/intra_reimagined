@@ -34,6 +34,10 @@
 //                                     502 with Retry-After if it failed (tried again after 5 minutes)
 //   GET /v1/milestones/users          →  { refreshedAt, students, anon, irTotal, partial }: the same, but only who uses the extension, at
 //                                     every campus; partial: some campus's first load isn't done yet
+//   GET /v1/coalitions                →  { campusId, blocId, start, refreshedAt, coalitions: [{ id, name, slug, color, image, cover, score, members, master }],
+//                                     people: [{ login, name, image, photo?, coalition }], reasons, points: [[person, coalition, value, kind, reason, at]] }:
+//                                     the running coalition tournament at the viewer's campus, every point of it, newest first (tournament.ts);
+//                                     202 and 502 as for milestones; { campusId, none: true } if the campus has no coalitions
 //   GET /v1/shops                     →  { refreshedAt, campuses: [{ id, name, country, products: [{ id, name, description, price, image }] }] }:
 //                                     every other campus's shop, by campus id (products.ts); 202 { pending: true } before the first pass
 //   GET /v1/piscines/:campusId/:year/:month  →  { campusId, year, month, students: [{ login, name, image, active }] }
@@ -45,7 +49,7 @@
 //   GET /v1/users/:login/pins, PUT /v1/me/pins  →  { pins: ["Bonus Hunter 4", …] }: up to 2 pinned achievements
 //   GET /v1/users/:login/status, PUT|DELETE /v1/me/status  →  { status: { emoji, text, expiresAt } | null }:
 //                                     a short status shown above their photo (lib/status.ts)
-//   GET /v1/users/:login/ir, PUT /v1/me/ir  →  { user, hidden?, contributor?, theme?, announcementPopups?, ownThemeOnly? }: are they an Intra Reimagined
+//   GET /v1/users/:login/ir, PUT /v1/me/ir  →  { user, hidden?, contributor?, theme?, announcementPopups?, ownThemeOnly?, intraCoalitions? }: are they an Intra Reimagined
 //     user (badge; gold if they're a contributor), and their theme (yours always; someone else's only if they share it)
 //   GET /v1/contributors              →  { contributors: [{ github, avatar, commits, intra? }] }: who built the
 //                                     extension, from GitHub + contributors.json (contributors.ts)
@@ -94,6 +98,7 @@ import { UserCards } from './services/cards.ts';
 import { CampusTitles } from './services/campus-titles.ts';
 import { TitleHolders, UserTitles } from './services/titles.ts';
 import { CampusMilestones } from './services/milestones.ts';
+import { CampusTournaments } from './services/tournament.ts';
 import { CampusEvents } from './services/events.ts';
 import { Contributors } from './services/contributors.ts';
 import { CampusCoalitions } from './services/coalitions.ts';
@@ -177,6 +182,7 @@ const ctx: Ctx = {
   titleHolders,
   campusTitles: new CampusTitles(db, campusMilestones, userTitles, titleHolders),
   campusMilestones,
+  campusTournaments: new CampusTournaments(api, db),
   campusEvents: new CampusEvents(api, db),
   contributors: new Contributors(),
   campusCoalitions: new CampusCoalitions(api, db),

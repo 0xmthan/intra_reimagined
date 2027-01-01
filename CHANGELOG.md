@@ -8,6 +8,7 @@ What changed in each version of Intra Reimagined.
 
 ### Added
 
+- **New coalition pages**: the tournament's scores and chart, each coalition's members, every point, and how you're doing. Prefer intra's? Switch at the bottom of the page.
 - **All campuses** in the Milestones window: the Intra Reimagined filter can show who uses the extension at every campus. It starts on your own.
 - **Kickoff and piscine filter** in the Milestones window: show only the students from one kickoff or one piscine.
 - **Level on the hover card**: hovering a student shows their level too.
@@ -25,6 +26,7 @@ What changed in each version of Intra Reimagined.
 
 ### Code
 
+- The new `GET /v1/coalitions` sends your campus's running tournament, and `PUT /v1/me/ir` takes `intraCoalitions`.
 - `GET /v1/milestones` sends how many use the extension in all (`irTotal`), and the new `GET /v1/milestones/users` sends the users of every campus.
 - Pushing a change to the extension submits the new version to the Chrome Web Store and Firefox Add-ons (`scripts/submit.mjs`), instead of releasing it on our server.
 - `/install` leads to the browser's store.

@@ -30,6 +30,7 @@ import { tidySidebar } from './nav/sidebar-links';
 import { isOwnProfilePath, myLogin, rememberLogin, rememberedLogin } from './core/me';
 import { addClustersButton } from './clusters/clusters';
 import { addShopWindow, confirmPurchase, reworkShopPage } from './pages/shop';
+import { initCoalitions } from './coalitions/coalitions';
 import { addMilestonesButton } from './milestones/milestones';
 import { interceptSlotLinks, reworkSlotsPage } from './pages/slots';
 import { initUserTooltips } from './ui/user-tooltip';
@@ -168,6 +169,7 @@ async function build(): Promise<'leaving' | void> {
   if (NEEDS_LOGIN) {
     initFriends();
     addMilestonesButton(); // the rings need our server
+    initCoalitions(); // /blocs/…: our coalition page
     void addAdminButton(); // admins only
   }
   if (location.origin === V2_ORIGIN && isProfilePage()) {

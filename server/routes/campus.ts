@@ -1,5 +1,5 @@
 // Lists for the viewer's campus, and the extension's contributors:
-//   GET /v1/patronages, /v1/shops, /v1/milestones, /v1/milestones/users, /v1/contributors, /v1/titles, /v1/events/search,
+//   GET /v1/patronages, /v1/shops, /v1/milestones, /v1/milestones/users, /v1/coalitions, /v1/contributors, /v1/titles, /v1/events/search,
 //   /v1/events/:id/(users|feedbacks), /v1/titles/:id/holders
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { guard, type Ctx } from '../http/context.ts';
@@ -7,6 +7,7 @@ import { send } from '../http/respond.ts';
 import { FtApiError } from '../lib/ft-api.ts';
 import type { MilestoneStudent } from '../db/db.ts';
 import { markIrUsers, mergeIrUsers } from '../services/milestones.ts';
+import { tournamentView } from '../services/tournament.ts';
 
 export async function campusRoutes(ctx: Ctx, req: IncomingMessage, res: ServerResponse, url: URL): Promise<boolean> {
   const route =
@@ -15,6 +16,7 @@ export async function campusRoutes(ctx: Ctx, req: IncomingMessage, res: ServerRe
     : url.pathname === '/v1/shops' ? shops
     : url.pathname === '/v1/milestones' ? milestones
     : url.pathname === '/v1/milestones/users' ? milestoneUsers
+    : url.pathname === '/v1/coalitions' ? coalitions
     : url.pathname === '/v1/titles' ? titles
     : undefined;
   if (route) {
@@ -118,6 +120,24 @@ async function milestoneUsers({ db, userPiscines, campusMilestones }: Ctx, res: 
       { refreshedAt: new Date(refreshedAt).toISOString(), ...mergeIrUsers(lists, users, me), partial },
       { 'Cache-Control': partial ? 'no-store' : 'private, max-age=600' },
     );
+  } catch (e) {
+    console.error(e);
+    return send(res, 502, { error: '42 API unavailable' });
+  }
+}
+
+async function coalitions({ userPiscines, campusTournaments }: Ctx, res: ServerResponse, me: string) {
+  try {
+    const campusId = (await userPiscines.get(me))?.campusId;
+    if (!campusId) return send(res, 404, { error: 'unknown campus' });
+    const hit = await campusTournaments.get(campusId);
+    if (hit.status === 'none') return send(res, 200, { campusId, none: true }, { 'Cache-Control': 'private, max-age=3600' });
+    if (hit.status === 'pending') return send(res, 202, { campusId, pending: true }, { 'Retry-After': '30', 'Cache-Control': 'no-store' });
+    if (hit.status === 'failed') {
+      const wait = Math.max(1, Math.ceil((hit.retryAt - Date.now()) / 1000));
+      return send(res, 502, { error: '42 API unavailable' }, { 'Retry-After': String(wait), 'Cache-Control': 'no-store' });
+    }
+    return send(res, 200, { campusId, ...tournamentView(hit.tournament, me) }, { 'Cache-Control': 'private, max-age=60' });
   } catch (e) {
     console.error(e);
     return send(res, 502, { error: '42 API unavailable' });

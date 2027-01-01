@@ -6,6 +6,7 @@ import { fetchCoalition, fetchContributors, fetchIrUser, saveAnnouncementPopups,
 import { IR_MARK, IR_MARK_GOLD } from '../profile/header/hero';
 import { ACCENTS, MODES, coalitionColor, currentAccent, currentMode, hasMainCoalition, rememberCoalitionColor, setPref } from '../theme/theme';
 import { setOff } from '../core/switches';
+import { setIntraCoalitions } from '../coalitions/coalitions';
 import { showChangelog } from '../news/whats-new';
 
 /** The installed version, from the manifest (vite.config.ts copies it from package.json). */
@@ -168,6 +169,13 @@ async function addAccountToggles(section: HTMLElement) {
     'Always use my theme',
     'Profiles show in your mode and accent, even when their owner shares a theme.',
     saveOwnThemeOnly,
+  );
+  addCheck(
+    section,
+    ir.intraCoalitions ?? false,
+    'Use intra’s own coalition pages',
+    'Shows the original pages instead of ours. You can also switch on the pages themselves.',
+    setIntraCoalitions,
   );
   addCheck(
     section,

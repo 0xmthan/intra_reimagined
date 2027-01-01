@@ -17,6 +17,7 @@ import type { CampusZones } from '../services/campus-zones.ts';
 import type { UserCards } from '../services/cards.ts';
 import type { TitleHolders, UserTitles } from '../services/titles.ts';
 import type { CampusMilestones } from '../services/milestones.ts';
+import type { CampusTournaments } from '../services/tournament.ts';
 import type { CampusEvents } from '../services/events.ts';
 import type { Contributors } from '../services/contributors.ts';
 import type { CampusCoalitions } from '../services/coalitions.ts';
@@ -60,6 +61,7 @@ export interface Ctx {
   titleHolders: TitleHolders;
   campusTitles: CampusTitles;
   campusMilestones: CampusMilestones;
+  campusTournaments: CampusTournaments;
   campusEvents: CampusEvents;
   contributors: Contributors;
   campusCoalitions: CampusCoalitions;
