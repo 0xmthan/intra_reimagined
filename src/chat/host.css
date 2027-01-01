@@ -1,0 +1,3 @@
+@media (max-width: 767px) {
+  html.ir-friends-open #ir-chat, html:has(#ir-milestones) #ir-chat { display: none !important; }
+}

@@ -1,4 +1,8 @@
 /* ---------- our settings section (on intra's edit page) ---------- */
+/* Our icon in intra's settings menu. */
+.ir-setting-pill { display: inline-block; width: 18px; height: 18px; border-radius: 5px; overflow: hidden; vertical-align: -4px; }
+.ir-setting-pill svg { width: 100%; height: 100%; display: block; }
+
 .ir-setting-title { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; margin: 10px 0 6px; }
 .ir-setting-title > div { flex: 1 1 0; min-width: 0; }
 .ir-setting-title h4 { margin: 0 0 4px; }

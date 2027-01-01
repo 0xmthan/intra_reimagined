@@ -8,6 +8,7 @@ What changed in each version of Intra Reimagined.
 
 ### Added
 
+- **Campus chat (beta)**: talk with everyone at your campus from any intra page, or in its own window. Don't want it? Turn it off in Settings → Intra Reimagined.
 - **New coalition pages**: the tournament's scores and chart, each coalition's members, every point, and how you're doing. Prefer intra's? Switch at the bottom of the page.
 - **All campuses** in the Milestones window: the Intra Reimagined filter can show who uses the extension at every campus. It starts on your own.
 - **Kickoff and piscine filter** in the Milestones window: show only the students from one kickoff or one piscine.

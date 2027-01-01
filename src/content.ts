@@ -48,6 +48,8 @@ import { initSideMenu } from './nav/side-menu';
 import { initNews, popupImportantNews } from './news/news';
 import { addAdminButton } from './news/admin';
 import { initFriends } from './pages/friends';
+import { fillChatWindow, initChat, isChatWindow, restartChat } from './chat';
+import { onChatSwitch } from './chat/prefs';
 import { acceptFirst, askTerms } from './core/terms';
 import { NEEDS_LOGIN, consumeAuthRedirect, getToken, loginHint, onSignIn, setLoginHint } from './core/auth';
 import { turnOnPill } from './core/gate';
@@ -116,6 +118,11 @@ async function main() {
 
   injectStyles();
   initTheme();
+  // The chat's own window: nothing but the chat.
+  if (NEEDS_LOGIN && location.origin === V2_ORIGIN && isChatWindow()) {
+    await domReady();
+    return fillChatWindow();
+  }
   initSearchShortcut();
   // Our header and sidebar tools need the parsed page; hide what they replace until then. The page
   // itself stays hidden too until our layout is in place, so intra's version never flashes (and
@@ -168,6 +175,8 @@ async function build(): Promise<'leaving' | void> {
   initSideMenu(); // intra's second sidebar column (projects pages) → a panel from the tools
   if (NEEDS_LOGIN) {
     initFriends();
+    void initChat().catch(() => {}); // Optional on older or offline servers.
+    onChatSwitch(restartChat);
     addMilestonesButton(); // the rings need our server
     initCoalitions(); // /blocs/…: our coalition page
     void addAdminButton(); // admins only

@@ -10,15 +10,18 @@ import type { TitleHolder, UserTitle } from '../services/titles.ts';
 import type { Status } from '../lib/status.ts';
 import type { BannerPosition } from '../lib/banners.ts';
 import type { Announcement, AnnouncementInput } from '../lib/announcements.ts';
+import { ChatStore } from '../chat/store.ts';
 import type { EvalStats, IrUser, MilestoneStudent, Patronage, Piscine, PiscineList, ProjectComment, ProjectName, Session, Standing, Tournament } from './types.ts';
 
 export type * from './types.ts';
 
 export class Db {
+  readonly chat: ChatStore;
   readonly #sql: postgres.Sql;
 
   constructor(url: string) {
     this.#sql = postgres(url, { max: 5, onnotice: () => {} });
+    this.chat = new ChatStore(this.#sql);
   }
 
   async init() {

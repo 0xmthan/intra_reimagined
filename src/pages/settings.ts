@@ -5,6 +5,7 @@ import { myLogin } from '../core/me';
 import { fetchCoalition, fetchContributors, fetchIrUser, saveAnnouncementPopups, saveIrHidden, saveIrTheme, saveOwnThemeOnly } from '../profile/data';
 import { IR_MARK, IR_MARK_GOLD } from '../profile/header/hero';
 import { ACCENTS, MODES, coalitionColor, currentAccent, currentMode, hasMainCoalition, rememberCoalitionColor, setPref } from '../theme/theme';
+import { chatPrefs, saveChatPrefs } from '../chat/prefs';
 import { setOff } from '../core/switches';
 import { setIntraCoalitions } from '../coalitions/coalitions';
 import { showChangelog } from '../news/whats-new';
@@ -151,6 +152,18 @@ function addOffToggle(section: HTMLElement) {
   );
 }
 
+async function addChatToggle(section: HTMLElement) {
+  const prefs = await chatPrefs();
+  if (!prefs) return;
+  addCheck(
+    section,
+    !prefs.off,
+    'Show the campus chat (beta)',
+    'The Chat button on every intra page, to talk with your campus.',
+    (on) => saveChatPrefs({ off: !on }),
+  );
+}
+
 /** The settings that live on the server: only once it knows you (signed in). */
 async function addAccountToggles(section: HTMLElement) {
   const login = myLogin();
@@ -243,8 +256,10 @@ function addSettingsSection() {
   const pill = document.createElement('li');
   pill.id = PILL_ID;
   pill.setAttribute('role', 'presentation');
-  setHTML(pill, `<a href="${HASH}"><span class="iconf-setting-gear"></span> Intra Reimagined </a>`);
-  pills.appendChild(pill);
+  setHTML(pill, `<a href="${HASH}"><span class="ir-setting-pill" aria-hidden="true">${IR_MARK}</span> Intra Reimagined </a>`);
+  // First of the links, under the "SETTINGS" heading and its line.
+  const first = [...pills.children].find((el) => el.querySelector('a'));
+  pills.insertBefore(pill, first ?? null);
 
   const section = document.createElement('div');
   section.id = SECTION_ID;
@@ -266,7 +281,7 @@ function addSettingsSection() {
   addThemePicker(section);
   // Contributors go last, after the toggles (some wait for the server).
   addOffToggle(section);
-  void addAccountToggles(section).finally(() => addContributors(section));
+  void addChatToggle(section).then(() => addAccountToggles(section)).finally(() => addContributors(section));
 
   const show = (ours: boolean) => {
     for (const child of pane.children) {
