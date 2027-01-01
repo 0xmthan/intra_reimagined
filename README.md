@@ -13,10 +13,14 @@
 </p>
 
 <p align="center">
+  <a href="https://addons.mozilla.org/firefox/addon/intra-reimagined/"><img src="docs/badges/firefox-add-ons.svg" alt="Get the add-on for Firefox" height="60" /></a>
+  &nbsp;&nbsp;
+  <a href="https://chromewebstore.google.com/detail/intra-reimagined/ncnfdmnampoedfljihbemmkolpcmecdk"><img src="docs/badges/chrome-web-store.png" alt="Available in the Chrome Web Store" height="60" /></a>
+</p>
+
+<p align="center">
   <a href="https://github.com/0xmthan/intra_reimagined/actions/workflows/ci.yml"><img src="https://github.com/0xmthan/intra_reimagined/actions/workflows/ci.yml/badge.svg?branch=master" alt="CI status" /></a>
   <a href="CHANGELOG.md"><img src="https://img.shields.io/github/package-json/v/0xmthan/intra_reimagined?label=version&amp;color=00babc" alt="Version" /></a>
-  <a href="#chrome"><img src="https://img.shields.io/badge/Chrome-install-00babc?logo=googlechrome&amp;logoColor=white" alt="Install for Chrome" /></a>
-  <a href="#firefox"><img src="https://img.shields.io/badge/Firefox-install-00babc?logo=firefoxbrowser&amp;logoColor=white" alt="Install for Firefox" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/github/license/0xmthan/intra_reimagined?color=00babc" alt="MIT license" /></a>
 </p>
 
@@ -82,31 +86,17 @@ Miss the original intra? Turn the extension off in its settings, and back on wit
 
 ## Install
 
-### Firefox
-
-Also for Zen, Floorp, LibreWolf and Firefox for Android.
-
-1. **[Install for Firefox](https://intra.mthan.dev/firefox/latest.xpi)**: open this link in Firefox, allow the installation, then click **Add**.
+1. Add it to your browser:
+   - **[Firefox Add-ons](https://addons.mozilla.org/firefox/addon/intra-reimagined/)**, also for Zen, Floorp, LibreWolf and Firefox for Android
+   - **[Chrome Web Store](https://chromewebstore.google.com/detail/intra-reimagined/ncnfdmnampoedfljihbemmkolpcmecdk)**, also for Brave, Edge, Arc, Vivaldi and other Chromium browsers
 2. Open the [intra](https://profile.intra.42.fr) and log in with 42.
 
-### Chrome
+Your browser keeps it up to date.
 
-Also for Brave, Edge, Arc, Vivaldi and other Chromium browsers.
+### Installed it before it was in the stores?
 
-1. **[Download for Chrome](https://intra.mthan.dev/chrome/latest.zip)** and unzip it into a folder you'll keep. The browser loads it from there, so don't delete it.
-2. Open `chrome://extensions` and turn on **Developer mode** (top right).
-3. Click **Load unpacked** and choose the unzipped folder.
-4. Open the [intra](https://profile.intra.42.fr) and log in with 42.
-
-### Update
-
-**Firefox** updates it by itself, about once a day. To get a new version right away, click **Update** on the "Update available" card. If it asks you to approve an update, accept it to get the new version.
-
-**Chrome** doesn't, so the extension shows that card when there's a new version. Then:
-
-1. [Download it](https://intra.mthan.dev/chrome/latest.zip) and unzip it.
-2. Delete the files in your **old folder** and move the new ones in. Keeping the same folder keeps you logged in, with your settings.
-3. In `chrome://extensions`, click **↻** on Intra Reimagined, then reload your intra tabs.
+- **Firefox:** add it from the store, over the one you have. You stay logged in, with your settings.
+- **Chrome:** add it from the store, then remove the old one in `chrome://extensions`, delete its folder and log in again.
 
 It works on the classic intra (`profile.intra.42.fr`), not on the new profile v3.
 
