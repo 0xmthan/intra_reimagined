@@ -10,6 +10,7 @@ import { connect } from '../core/auth';
 import { fetchFriends, fetchMilestones, fetchMilestoneUsers, type MilestoneStudent } from '../profile/data';
 import { myLogin, rememberedLogin } from '../core/me';
 import { GRAPH_ICON, IR_MARK } from '../profile/header/hero';
+import { kickoffs } from './kickoffs';
 import { funnel, layout, scatter, DOT } from './milestones-layout';
 import { zoomPan } from './milestones-zoom';
 import { graphUrl, onGraphPage, otherLogin, showGraph } from '../projects/holy-graph';
@@ -205,6 +206,7 @@ function show(view: View) {
   setHTML(
     tools,
     `<span class="count"></span>
+     <select class="from" aria-label="Kickoff and piscine" hidden></select>
      <div class="seg scope" hidden>
        <button type="button" data-s="mine" aria-pressed="true">Your campus</button>
        <button type="button" data-s="all" aria-pressed="false">All campuses</button>
@@ -284,6 +286,18 @@ function mount(root: ShadowRoot, { students, anon, irTotal }: List) {
   const scope = root.querySelector<HTMLElement>('.scope')!;
   let everywhere = irTotal !== undefined && scope.querySelector<HTMLElement>('[aria-pressed="true"]')?.dataset.s === 'all';
   let asking = false;
+  // In All: everyone, a kickoff, or one of its piscines. A remount keeps the choice, if it's still there.
+  const from = root.querySelector<HTMLSelectElement>('.from')!;
+  const groups = kickoffs(students);
+  const choices = new Map(groups.flatMap((g) => g.choices).map((c) => [c.key, c.students]));
+  const before = from.value;
+  from.replaceChildren(new Option('All students', ''), ...groups.map((g) => {
+    const group = document.createElement('optgroup');
+    group.label = g.label;
+    group.append(...g.choices.map((c) => new Option(c.label, c.key)));
+    return group;
+  }));
+  from.value = choices.has(before) ? before : '';
   const id = ++mounts;
   // Your friends (and you), for the Friends filter: asked for once per window.
   let friends: Set<string> | undefined;
@@ -298,6 +312,7 @@ function mount(root: ShadowRoot, { students, anon, irTotal }: List) {
   const press = () => {
     for (const x of seg.querySelectorAll('button')) x.setAttribute('aria-pressed', String(x.dataset.c === curr));
     for (const x of scope.querySelectorAll('button')) x.setAttribute('aria-pressed', String((x.dataset.s === 'all') === everywhere));
+    from.hidden = curr !== 'all' || !groups.length;
     scope.hidden = curr !== 'ir' || irTotal === undefined;
   };
   press();
@@ -338,7 +353,8 @@ function mount(root: ShadowRoot, { students, anon, irTotal }: List) {
     }
     const list: List = all ? lastUsers! : { refreshedAt: 0, students, anon, irTotal };
     if (curr === 'friends' && !friends) return message(root, 'Loading your friends…');
-    const shown = list.students.filter((s) => (curr === 'friends' ? friends!.has(s.login) : curr === 'ir' ? s.ir : curr === 'all' || s.curriculum === curr));
+    const picked = curr === 'all' ? choices.get(from.value) : undefined;
+    const shown = list.students.filter((s) => (picked ? picked.has(s) : curr === 'friends' ? friends!.has(s.login) : curr === 'ir' ? s.ir : curr === 'all' || s.curriculum === curr));
     if (curr === 'ir' && list.anon) shown.push(...spread(list.anon, shown));
     // Some who hide it have no dot (too few on their ring), but they still count.
     const total = curr === 'ir' ? Math.max(list.irTotal ?? 0, shown.length) : shown.length;
@@ -358,8 +374,10 @@ function mount(root: ShadowRoot, { students, anon, irTotal }: List) {
     const F = out.far + DOT + 20; // the farthest anything is from (0, -R)
     let rings = '';
     let dots = '';
+    // Only pisciners (picked in the piscine filter): just their funnel, no empty rings.
+    const noRings = pisciners.length === shown.length;
     // Outermost first, so the inner bands paint over the outer ones.
-    for (let k = bands.length - 1; k >= 0; k--) {
+    for (let k = noRings ? -1 : bands.length - 1; k >= 0; k--) {
       const b = bands[k];
       const cls = k === TRANS ? 'band trans' : k % 2 ? 'band alt' : 'band';
       rings += `<circle class="${cls}" cx="0" cy="${-b.r}" r="${b.r}"/>`;
@@ -375,8 +393,8 @@ function mount(root: ShadowRoot, { students, anon, irTotal }: List) {
     const YEAR = 365.25 * 86_400_000;
     alumni.forEach((s, i) => (dots += dot(s, out.points[i], ' al', 1 - 0.65 * Math.min(1, (now - (s.alumnizedAt ?? now)) / (4 * YEAR)))));
     // Pisciners: a funnel under the rings, its tip at milestone 0's bottom.
-    let bottom = Math.max(F - R, 20);
-    let half = F;
+    let bottom = noRings ? 0 : Math.max(F - R, 20);
+    let half = noRings ? 0 : F;
     if (pisciners.length) {
       const f = funnel(pisciners.map((s) => s.level));
       const h = f.bottom + 30;
@@ -387,7 +405,9 @@ function mount(root: ShadowRoot, { students, anon, irTotal }: List) {
       bottom = Math.max(bottom, h + 46);
       half = Math.max(half, w + 20);
     }
-    const box = { x: -half, y: -R - F, w: 2 * half, h: R + F + bottom };
+    const top = noRings ? -20 : -R - F;
+    const spare = noRings ? Math.max(0, 400 - (bottom - top)) : 0; // a few pisciners don't fill the window
+    const box = { x: -half, y: top - spare / 2, w: 2 * half, h: bottom - top + spare };
     setHTML(
       body,
       `<svg class="rings" viewBox="${box.x} ${box.y} ${box.w} ${box.h}"><defs><clipPath id="ir-dot" clipPathUnits="objectBoundingBox"><circle cx=".5" cy=".5" r=".5"/></clipPath>${curr === 'ir' ? ANON : ''}</defs>${rings}${dots}</svg>`,
@@ -427,6 +447,7 @@ function mount(root: ShadowRoot, { students, anon, irTotal }: List) {
     draw();
     if (curr === 'ir' && everywhere) void askUsers();
   };
+  from.onchange = draw;
   scope.onclick = (e) => {
     const b = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-s]');
     if (!b || (b.dataset.s === 'all') === everywhere) return;

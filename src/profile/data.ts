@@ -1089,9 +1089,7 @@ export interface PiscineStudent {
   piscineLevel?: number | null;
   /** 42cursus level; null = didn't get into the common core. */
   cursusLevel?: number | null;
-  /** 42cursus blackhole date (ISO); in the past = blackholed. */
-  blackholedAt?: string | null;
-  /** When 42 ended their 42cursus (ISO); in the past = blackholed too (pace system: blackholedAt can stay in the future). */
+  /** When 42 ended their 42cursus (ISO); in the past = blackholed. */
   cursusEndAt?: string | null;
 }
 
@@ -1292,6 +1290,9 @@ export interface MilestoneStudent {
   alumnizedAt: number | null;
   /** 'new' (Python) or 'old' (C/C++) Common Core; null/undefined when the server can't tell. */
   curriculum?: 'new' | 'old' | null;
+  /** The day they started the Common Core ("2026-08-03") and the month of their piscine ("2026-07"), if known. */
+  kickoff?: string;
+  pool?: string;
   level: number;
   /** Uses Intra Reimagined (and shows it). */
   ir?: boolean;
@@ -1353,6 +1354,8 @@ async function milestoneList(path: string): Promise<Milestones> {
         alumni: s.alumni === true,
         alumnizedAt: s.alumni === true && Number.isFinite(s.alumnizedAt) ? (s.alumnizedAt as number) : null,
         curriculum,
+        kickoff: typeof s.kickoff === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s.kickoff) ? s.kickoff : undefined,
+        pool: typeof s.pool === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(s.pool) ? s.pool : undefined,
         level: Number(s.level) || 0,
         ir: s.ir === true,
       },

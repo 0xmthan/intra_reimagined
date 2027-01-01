@@ -9,6 +9,7 @@ What changed in each version of Intra Reimagined.
 ### Added
 
 - **All campuses** in the Milestones window: the Intra Reimagined filter can show who uses the extension at every campus. It starts on your own.
+- **Kickoff and piscine filter** in the Milestones window: show only the students from one kickoff or one piscine.
 - **Level on the hover card**: hovering a student shows their level too.
 
 ### Changed
@@ -16,6 +17,11 @@ What changed in each version of Intra Reimagined.
 - The "Update available" card is gone: your browser's store now keeps the extension up to date.
 - The Intra Reimagined filter in the Milestones window counts everyone who uses the extension, also anonymous users who aren't drawn because their milestone has too few students.
 - The hover card no longer shows whether a student is online, or their seat.
+
+### Fixed
+
+- Students who got extra days were missing from the Milestones window, as if they were blackholed.
+- The piscine window showed those students as blackholed too.
 
 ### Code
 

@@ -18,9 +18,9 @@ export interface PiscineStudent {
   piscineLevel: number | null;
   /** 42cursus level; null = didn't get into the common core. */
   cursusLevel: number | null;
-  /** 42cursus blackhole date (ISO); in the past = blackholed. */
+  /** 42cursus blackhole date (ISO), for versions before 1.0.8. 42 doesn't update it for extra days: use cursusEndAt. */
   blackholedAt: string | null;
-  /** When 42 ended their 42cursus (ISO); in the past = blackholed, even when blackholedAt was never updated. */
+  /** When 42 ended their 42cursus (ISO); in the past = blackholed. */
   cursusEndAt: string | null;
 }
 
@@ -52,6 +52,9 @@ export interface MilestoneStudent {
   milestone: number;
   /** Done with the Common Core (rank 06 or the Common Core quest validated, or graded Transcender). */
   transcended: boolean;
+  /** The day they started the Common Core (UTC, "2026-08-03"), and the month of their piscine ("2026-07"). */
+  kickoff?: string | null;
+  pool?: string | null;
   /** In the C Piscine now (milestone -1). */
   piscine?: boolean;
   /** An alumnus: done and past their alumni date (42's `alumni?`); transcended too. */

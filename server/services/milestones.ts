@@ -2,7 +2,8 @@
 // milestone field, but each milestone ends with a Common Core rank quest (rank 00 closes milestone 0,
 // rank 01 milestone 1, …), so a student's milestone is one past the highest rank they validated.
 // Rank 06 or the "common-core" quest validated (or the Transcender grade) means transcended.
-// Blackholed students are left out, frozen ones aren't. A few pages of cursus_users plus a few per rank quest: kept in
+// Blackholed students are left out, frozen ones aren't: 42 ends the cursus of the blackholed (end_at). Their
+// blackholed_at says nothing: it isn't updated for extra days, so it can be long past for someone still in. A few pages of cursus_users plus a few per rank quest: kept in
 // Postgres and refreshed every 6 hours in the background. The first load takes a minute or two, so
 // nobody waits on it: get() starts it and says it's pending (the route answers 202). A refresh that
 // fails isn't tried again for RETRY_MS: a stale list is served meanwhile, and with none at all get()
@@ -37,15 +38,25 @@ interface CursusUser {
   begin_at: string | null;
   grade: string | null;
   level: number;
-  blackholed_at: string | null;
+  end_at: string | null;
   user: {
     login: string;
     kind?: string;
     'active?'?: boolean;
     'alumni?'?: boolean;
     alumnized_at?: string | null;
+    pool_month?: string | null;
+    pool_year?: string | null;
     image?: { link?: string | null; versions?: { small?: string | null } | null } | null;
   };
+}
+
+const MONTHS = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december'];
+
+/** A student's piscine as "2026-07". */
+function poolOf(u: CursusUser['user']): string | null {
+  const m = MONTHS.indexOf(u.pool_month?.toLowerCase() ?? '') + 1;
+  return m && /^\d{4}$/.test(u.pool_year ?? '') ? `${u.pool_year}-${String(m).padStart(2, '0')}` : null;
 }
 
 type Hit = { students: MilestoneStudent[]; refreshedAt: number };
@@ -161,7 +172,7 @@ export class CampusMilestones {
           if (u.kind !== 'student') continue;
           // 42's "active?" is false while an account is frozen too: their cursus is still running, so they stay.
           if (u['active?'] === false && u['alumni?'] === true) continue;
-          if (c.blackholed_at && Date.parse(c.blackholed_at) <= now) continue;
+          if (c.end_at && Date.parse(c.end_at) <= now) continue;
           let milestone = 0;
           ranks.forEach((set, i) => {
             if (set.has(u.login)) milestone = i + 1;
@@ -184,6 +195,8 @@ export class CampusMilestones {
             alumni,
             alumnizedAt: alumni && u.alumnized_at ? Date.parse(u.alumnized_at) || null : null,
             curriculum,
+            kickoff: Number.isNaN(began) ? null : new Date(began).toISOString().slice(0, 10),
+            pool: poolOf(u),
             level: Math.round(c.level * 100) / 100,
           });
         }
@@ -203,6 +216,7 @@ export class CampusMilestones {
             transcended: false,
             piscine: true,
             curriculum: null,
+            pool: poolOf(u),
             level: Math.round(c.level * 100) / 100,
           });
         }

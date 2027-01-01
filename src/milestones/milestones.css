@@ -28,6 +28,22 @@ header {
   font-size: 14px;
   outline: none;
 }
+.from {
+  height: 30px;
+  max-width: 190px;
+  padding: 0 6px;
+  border: 1px solid rgba(var(--ir-ink), 0.14);
+  border-radius: 8px;
+  background: var(--ir-surface-2);
+  color: var(--ir-text);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.from[hidden] {
+  display: none;
+}
+.from:focus-visible,
 .tools input:focus {
   border-color: var(--ir-accent);
 }
