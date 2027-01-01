@@ -23,7 +23,7 @@ import { eventOfPath, initEventHash } from './profile/cards/logtime-events';
 import { initFamiliesHash } from './profile/windows/families';
 import { renderFamilyTree } from './profile/cards/family';
 import { layoutUserPage } from './profile/user-page';
-import { mustUpdate, notifyUpdate } from './core/update';
+import { mustUpdate } from './core/update';
 import { showWhatsNew } from './news/whats-new';
 import { initSearchShortcut, setSidebarTools } from './nav/topbar';
 import { tidySidebar } from './nav/sidebar-links';
@@ -131,7 +131,6 @@ async function main() {
     if (!leaving) requestAnimationFrame(reveal); // after the layout above has been applied
   }
   if (await mustUpdate()) return;
-  notifyUpdate();
   // One popup at a time: our terms if they changed, what's new, then important announcements.
   if (leaving || !(await askTerms())) return;
   void showWhatsNew().then(() => (NEEDS_LOGIN && location.origin === V2_ORIGIN ? popupImportantNews() : undefined));

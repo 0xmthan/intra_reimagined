@@ -2,6 +2,19 @@
 
 What changed in each version of Intra Reimagined.
 
+## 1.0.8 - 2027-01-01
+
+[All commits](https://github.com/0xmthan/intra_reimagined/compare/v1.0.7...v1.0.8)
+
+### Changed
+
+- The "Update available" card is gone: your browser's store now keeps the extension up to date.
+
+### Code
+
+- Pushing a change to the extension submits the new version to the Chrome Web Store and Firefox Add-ons (`scripts/submit.mjs`), instead of releasing it on our server.
+- `/install` leads to the browser's store.
+
 ## 1.0.7 - 2026-12-29
 
 [All commits](https://github.com/0xmthan/intra_reimagined/compare/v1.0.6...v1.0.7)

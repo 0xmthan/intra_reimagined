@@ -2,7 +2,6 @@
 // (/users/<login>/edit), where we add an "Intra Reimagined" entry to its side menu.
 import { setHTML } from '../core/html';
 import { myLogin } from '../core/me';
-import { installUrl, updateInfo } from '../core/update';
 import { fetchCoalition, fetchContributors, fetchIrUser, saveAnnouncementPopups, saveIrHidden, saveIrTheme, saveOwnThemeOnly } from '../profile/data';
 import { IR_MARK, IR_MARK_GOLD } from '../profile/header/hero';
 import { ACCENTS, MODES, coalitionColor, currentAccent, currentMode, hasMainCoalition, rememberCoalitionColor, setPref } from '../theme/theme';
@@ -260,20 +259,6 @@ function addSettingsSection() {
   // Contributors go last, after the toggles (some wait for the server).
   addOffToggle(section);
   void addAccountToggles(section).finally(() => addContributors(section));
-
-  // Chrome copies don't update themselves: point at the new version next to the current one.
-  updateInfo().then((u) => {
-    const tag = section.querySelector('.ir-setting-version');
-    if (!u?.latest || !tag) return;
-    const link = document.createElement('a');
-    link.href = installUrl();
-    link.target = '_blank';
-    link.rel = 'noopener';
-    link.className = 'ir-setting-update';
-    link.textContent = `update to v${u.latest}`;
-    tag.append(' · ', link);
-  });
-
 
   const show = (ours: boolean) => {
     for (const child of pane.children) {

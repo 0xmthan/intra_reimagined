@@ -1,8 +1,4 @@
 /* ---------- our settings section (on intra's edit page) ---------- */
-.ir-setting-update {
-  color: var(--ir-accent);
-}
-
 .ir-setting-title { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; margin: 10px 0 6px; }
 .ir-setting-title > div { flex: 1 1 0; min-width: 0; }
 .ir-setting-title h4 { margin: 0 0 4px; }
