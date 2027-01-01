@@ -16,8 +16,11 @@ const DIR = process.env.RELEASES_DIR || new URL('../releases/', import.meta.url)
 const XPI = /^\/xpi\/(intra-reimagined-\d+\.\d+\.\d+\.xpi)$/;
 const CHROME_ZIP = /^intra-reimagined-(\d+\.\d+\.\d+)-chrome\.zip$/;
 export const REPO = 'https://github.com/0xmthan/intra_reimagined';
-/** Where /install leads, once the extension is in the stores. Empty: it shows our own page. */
-const STORE = { firefox: '', chrome: '' };
+/** Where /install leads: the extension's page in each browser's store. Empty: our own page. */
+const STORE = {
+  firefox: 'https://addons.mozilla.org/firefox/addon/intra-reimagined/',
+  chrome: 'https://chromewebstore.google.com/detail/intra-reimagined/ncnfdmnampoedfljihbemmkolpcmecdk',
+};
 /**
  * The oldest version that may still be used: older ones get a popup that only leaves updating or the
  * original intra (src/core/update.ts). Raise it when an old version would break or is unsafe, and

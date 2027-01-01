@@ -2,12 +2,16 @@
 # runs the small "put it live" steps, on a self-hosted runner labelled `digi` (~/actions-runner there).
 #
 #   every push and pull request     checks: lockfiles, typecheck, build, web-ext lint, audit, server image
-#   push to master, src changed     + release: patch bump, AMO signing, commit + tag   (GitHub)
-#                                     publish: signed files into digi's releases folder (digi)
+#   push to master, src changed     + release: patch bump, store zips, commit + tag    (GitHub)
+#                                     firefox, chrome: submit it to each store         (GitHub)
 #   push to master, server changed  + image: build and push to ghcr.io                 (GitHub)
 #                                     deploy: pull and start it, roll back if unhealthy (digi)
 #
-# Secrets: WEB_EXT_API_KEY, WEB_EXT_API_SECRET (AMO API credentials).
+# The stores review each version, then publish it and update everyone. If submitting to one of them
+# fails, "Re-run failed jobs" tries that one again with the same files.
+#
+# Secrets: WEB_EXT_API_KEY, WEB_EXT_API_SECRET (AMO API credentials); CWS_SERVICE_ACCOUNT,
+# CWS_PUBLISHER_ID (Chrome Web Store: a service account's JSON key, and our publisher id).
 # Forks only run the checks: releasing and deploying are for this repository alone.
 # digi's runner must only ever see master: its jobs are gated on refs/heads/master, and pull requests
 # from forks need approval before any workflow runs (repo Settings → Actions → General).
@@ -120,7 +124,7 @@ jobs:
         !startsWith(github.event.head_commit.message, 'release ')) ||
        (github.event_name == 'workflow_dispatch' && inputs.release_extension))
     runs-on: ubuntu-latest
-    concurrency: release-extension # never two releases at once (AMO versions must not collide)
+    concurrency: release-extension # never two releases at once (their versions must not collide)
     environment: production
     permissions:
       contents: write # pushes the version bump and its tag
@@ -135,13 +139,10 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
 
-      - name: Bump, build and sign on AMO
+      - name: Bump and build the stores' zips
         env:
-          WEB_EXT_API_KEY: ${{ secrets.WEB_EXT_API_KEY }}
-          WEB_EXT_API_SECRET: ${{ secrets.WEB_EXT_API_SECRET }}
-          IR_UPDATES_BASE: ${{ env.PUBLIC_URL }}
           BUMP: ${{ inputs.bump || 'patch' }}
-        run: pnpm release "$BUMP" --no-publish
+        run: pnpm package "$BUMP"
 
       - id: version
         run: echo "version=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
@@ -150,9 +151,9 @@ jobs:
         with:
           name: extension-${{ steps.version.outputs.version }}
           path: |
-            release/intra-reimagined-${{ steps.version.outputs.version }}.xpi
+            release/intra-reimagined-${{ steps.version.outputs.version }}-firefox-store.zip
+            release/intra-reimagined-${{ steps.version.outputs.version }}-source.zip
             release/intra-reimagined-${{ steps.version.outputs.version }}-chrome.zip
-            release/updates.json
           if-no-files-found: error
 
       - name: Commit and tag the new version
@@ -163,37 +164,62 @@ jobs:
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git commit -am "release $V"
           git tag "v$V"
-          # master may have moved while AMO was reviewing: replay the bump on top of it.
+          # master may have moved while this was building: replay the bump on top of it.
           for i in 1 2 3; do
             git pull --rebase origin master && git push origin HEAD:master "v$V" && exit 0
             sleep 5
           done
           exit 1
 
-  publish:
+  firefox:
     needs: release
-    runs-on: digi
-    concurrency: release-extension-publish
+    runs-on: ubuntu-latest
+    concurrency: submit-firefox
     environment: production
     steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
       - uses: actions/download-artifact@v8
         with:
           name: extension-${{ needs.release.outputs.version }}
-          path: incoming
+          path: release
 
-      - name: Into the releases folder (files first, then the updates.json that points at them)
+      - name: Submit to Firefox Add-ons
         env:
           V: ${{ needs.release.outputs.version }}
-        run: |
-          dest="$HOME/$APP_DIR/releases"
-          cp incoming/intra-reimagined-$V.xpi incoming/intra-reimagined-$V-chrome.zip "$dest/"
-          cp incoming/updates.json "$dest/updates.json.tmp" && mv "$dest/updates.json.tmp" "$dest/updates.json"
-          rm -rf incoming
+          WEB_EXT_API_KEY: ${{ secrets.WEB_EXT_API_KEY }}
+          WEB_EXT_API_SECRET: ${{ secrets.WEB_EXT_API_SECRET }}
+        run: node scripts/submit.mjs firefox "$V"
 
-      - name: Check it's live
+  chrome:
+    needs: release
+    runs-on: ubuntu-latest
+    concurrency: submit-chrome
+    environment: production
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - uses: actions/download-artifact@v8
+        with:
+          name: extension-${{ needs.release.outputs.version }}
+          path: release
+
+      - name: Submit to the Chrome Web Store
         env:
           V: ${{ needs.release.outputs.version }}
-        run: curl -fs "$PUBLIC_URL/updates.json" | grep -q "\"$V\""
+          CWS_SERVICE_ACCOUNT: ${{ secrets.CWS_SERVICE_ACCOUNT }}
+          CWS_PUBLISHER_ID: ${{ secrets.CWS_PUBLISHER_ID }}
+        run: node scripts/submit.mjs chrome "$V"
 
   # ---------- server ----------
 

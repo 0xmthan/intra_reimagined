@@ -27,7 +27,7 @@ services:
       CHROME_EXTENSION_ID: ${CHROME_EXTENSION_ID:-ncnfdmnampoedfljihbemmkolpcmecdk} # its Web Store id, so Chrome copies can renew logins
       TRUST_PROXY: '1' # requests arrive through the tunnel
     volumes:
-      - ./releases:/app/releases:ro # signed .xpi files + updates.json (pnpm release copies them here)
+      - ./releases:/app/releases:ro # what we hosted before the stores: signed .xpi files, updates.json, Chrome zips
     ports:
       - '127.0.0.1:${PORT:-8787}:8787' # local access only; the public way in is the tunnel
     healthcheck:

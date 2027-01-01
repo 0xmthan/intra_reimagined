@@ -82,7 +82,7 @@ Set `PUBLIC_URL` to `http://127.0.0.1:8787`, and give your 42 app the redirect U
 
 Keep commit messages short and lowercase, and say what the commit does: `clusters: zoom the map with the mouse wheel`.
 
-**Don't change the version number.** When a PR that touches the extension is merged, CI picks the next version, signs it and releases it to everyone. Server changes are deployed the same way.
+**Don't change the version number.** When a PR that touches the extension is merged, CI picks the next version and submits it to the Chrome Web Store and Firefox Add-ons, which review it and then update everyone. Server changes are deployed the same way.
 
 **You don't need to change [`CHANGELOG.md`](CHANGELOG.md) either.** Just write one line under "Changelog" in the PR, and we'll add it for you.
 
