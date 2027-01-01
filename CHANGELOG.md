@@ -23,6 +23,7 @@ What changed in each version of Intra Reimagined.
 
 - Students who got extra days were missing from the Milestones window, as if they were blackholed.
 - The piscine window showed those students as blackholed too.
+- Opening an event from its "days left to feedback" reminder on the home page didn't show everyone's feedback.
 
 ### Code
 

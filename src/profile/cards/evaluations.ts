@@ -5,6 +5,7 @@
 // (not yet booked) slots show with a way to remove each.
 import { post } from '../../core/intra-post';
 import { SLOTS_CHANGED } from '../../pages/slots';
+import { openEventPanel } from './logtime-events';
 
 const SECTION_ID = 'ir-patronage-reviews';
 
@@ -27,13 +28,16 @@ export function tidyEvaluations() {
   if (!list) return;
   list.classList.add('in');
 
-  // Event links ("3 days left to feedback: <event>") open intra's event popup, like the Agenda's do:
-  // ask for the same popup class so it gets the Agenda's popup look, and don't jump to the top
-  // (they link to "#").
-  for (const a of list.querySelectorAll<HTMLAnchorElement>('a[data-smart-modal][data-url^="/events/"]')) {
-    if (!a.dataset.class) a.dataset.class = 'event-modal';
-    a.addEventListener('click', (e) => e.preventDefault());
-  }
+  // Event links ("3 days left to feedback: <event>") open the event in the same panel as the Agenda's,
+  // with everyone's feedback. Caught on the way down, so intra's own handler on the link never runs.
+  list.addEventListener('click', (e) => {
+    const link = (e.target as Element).closest<HTMLElement>('a[data-smart-modal]');
+    const id = Number(link?.dataset.url?.match(/^\/events\/(\d+)$/)?.[1]);
+    if (!id) return;
+    e.preventDefault();
+    e.stopPropagation();
+    void openEventPanel(id);
+  }, { capture: true });
 
   const items = [...list.querySelectorAll(':scope > .project-item')];
   const reviews = items.filter(isPatronageReview);
