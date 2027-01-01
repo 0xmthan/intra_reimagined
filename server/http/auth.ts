@@ -17,7 +17,6 @@ const LOGIN = /^[a-z0-9-]{1,32}$/;
 const NONCE = /^[A-Za-z0-9_-]{16,64}$/;
 
 export class Auth {
-  onProfile?: (login: string, photo: string | null) => void;
   readonly #uid: string;
   readonly #secret: string;
   readonly #key: string;
@@ -131,9 +130,8 @@ export class Auth {
     const { access_token } = (await tok.json()) as { access_token: string };
     const me = await fetch(`${FT}/v2/me`, { headers: { Authorization: `Bearer ${access_token}` } });
     if (!me.ok) throw new Error(`42 /v2/me failed (${me.status})`);
-    const { login, image } = (await me.json()) as { login: string; image?: { versions?: { small?: string } } };
+    const { login } = (await me.json()) as { login: string };
     if (!LOGIN.test(login)) throw new Error(`unexpected login from 42: ${login}`);
-    this.onProfile?.(login, image?.versions?.small ?? null);
     return login;
   }
 }

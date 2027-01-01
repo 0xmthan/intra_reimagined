@@ -6,6 +6,7 @@ import { readBody } from '../lib/banners.ts';
 import { RateLimiter } from '../lib/rate-limit.ts';
 import { ChatError, OWNER, type ChatStore } from './store.ts';
 
+const MAX_OPEN = 10; // connections per login: one per tab with the chat open
 const originOK = (origin?: string) => !!origin && /^https:\/\/(?:[a-z0-9-]+\.)+intra\.42\.fr$/.test(origin);
 const errorText = (e: unknown) => (e instanceof ChatError ? e.message : 'Chat unavailable');
 const audience = (login: string) => 'user:' + login;
@@ -26,6 +27,7 @@ export function chat(
     maxHttpBufferSize: 16384,
     connectTimeout: 10000,
   });
+  io.use((_, next) => next(new Error('Unauthorized'))); // socket.io's default namespace, open to anyone: unused
   const ns = io.of('/chat');
   const connections = new RateLimiter(1200, 60000),
     requests = new RateLimiter(120, 60000);
@@ -82,6 +84,11 @@ export function chat(
   });
   ns.on('connection', (s) => {
     const { login, expires } = s.data;
+    if ((ns.adapter.rooms.get(audience(login))?.size ?? 0) >= MAX_OPEN) {
+      s.emit('chat:error', 'The chat is open in too many tabs');
+      s.disconnect(true);
+      return;
+    }
     s.join(audience(login));
     let joined = 0; // the campus, once joined
     function leave() {
