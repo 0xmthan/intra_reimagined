@@ -1,5 +1,7 @@
-// Settings: a gear in intra's left icon sidebar that opens intra's own settings page
-// (/users/<login>/edit), where we add an "Intra Reimagined" entry to its side menu.
+// Settings: a gear in intra's left icon sidebar that opens our single-page Settings window
+// (Intra Reimagined + 42 Intra sub-pages) via openPanel/setupWindow. Going directly to
+// /users/<login>/edit (Ctrl+click or "Open as a page") still includes the #intra-reimagined tab.
+import { bindPopupHash, openPanel } from '../clusters/clusters';
 import { setHTML } from '../core/html';
 import { myLogin } from '../core/me';
 import { fetchCoalition, fetchContributors, fetchIrUser, saveAnnouncementPopups, saveIrHidden, saveIrTheme, saveOwnThemeOnly } from '../profile/data';
@@ -9,6 +11,16 @@ import { chatPrefs, saveChatPrefs } from '../chat/prefs';
 import { setOff } from '../core/switches';
 import { setIntraCoalitions } from '../coalitions/coalitions';
 import { showChangelog } from '../news/whats-new';
+import {
+  PROFILE_ORIGIN,
+  createIntraSettings,
+  fallbackIntraTabs,
+  isIntraSettingsPath,
+  onProfileOrigin,
+  pathFromTabKey,
+  tabKeyFromPath,
+  type IntraTab,
+} from './settings-intra';
 
 /** The installed version, from the manifest (vite.config.ts copies it from package.json). */
 const VERSION = ((globalThis as { browser?: { runtime: { getManifest(): { version: string } } } }).browser ??
@@ -18,25 +30,289 @@ const BUTTON_ID = 'ir-settings-button';
 const PILL_ID = 'ir-settings-pill';
 const SECTION_ID = 'ir-settings-section';
 const HASH = '#intra-reimagined';
+const STYLE_KEY = 'ir_settings_style';
+const STYLE_STORAGE_KEY = 'irSettingsStyle';
+const STYLE_EVENT = 'ir-settings-style-change';
 
-// intra's own settings pages: they all share the stacked "SETTINGS" side menu.
-const SETTINGS_PATHS = [
-  /^\/users\/[^/]+\/edit\/?$/,
-  /^\/gitlab_users/,
-  /^\/languages/,
-  /^\/mails/,
-  /^\/securities/,
-  /^\/oauth\/applications/,
-  /^\/expertises_users/,
-  /^\/v3_early_access/,
-];
+type SettingsUiMode = 'native' | 'old';
 
-const onProfileSite = () => location.origin === 'https://profile.intra.42.fr';
-const onSettingsPage = () => onProfileSite() && SETTINGS_PATHS.some((re) => re.test(location.pathname));
-const onEditPage = () => onProfileSite() && /^\/users\/[^/]+\/edit\/?$/.test(location.pathname);
+const extStorage = ((globalThis as { browser?: { storage?: { local?: { get(k: string): Promise<Record<string, unknown>>; set(v: Record<string, unknown>): Promise<void> } } } }).browser ??
+  (globalThis as { chrome?: { storage?: { local?: { get(k: string): Promise<Record<string, unknown>>; set(v: Record<string, unknown>): Promise<void> } } } }).chrome)?.storage?.local;
+
+function getSettingsStyle(): SettingsUiMode {
+  try {
+    return localStorage.getItem(STYLE_KEY) === 'old' ? 'old' : 'native';
+  } catch {
+    return 'native';
+  }
+}
+
+function setSettingsStyle(mode: SettingsUiMode) {
+  try {
+    localStorage.setItem(STYLE_KEY, mode);
+  } catch {
+    /* ignore storage failures */
+  }
+  void extStorage?.set({ [STYLE_STORAGE_KEY]: mode }).catch(() => {});
+  window.dispatchEvent(new CustomEvent(STYLE_EVENT, { detail: mode }));
+}
+
+// Hydrate from extension storage so the preference follows across *.intra.42.fr subdomains.
+void extStorage
+  ?.get(STYLE_STORAGE_KEY)
+  .then((res) => {
+    const saved = res?.[STYLE_STORAGE_KEY];
+    if ((saved === 'old' || saved === 'native') && saved !== getSettingsStyle()) {
+      try {
+        localStorage.setItem(STYLE_KEY, saved);
+      } catch {
+        /* ignore */
+      }
+      window.dispatchEvent(new CustomEvent(STYLE_EVENT, { detail: saved }));
+    }
+  })
+  .catch(() => {});
+
+const onSettingsPage = () => onProfileOrigin() && isIntraSettingsPath(location.pathname);
+const onEditPage = () => onProfileOrigin() && /^\/users\/[^/]+\/edit\/?$/.test(location.pathname);
+const GEAR_ICON =
+  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l-.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>';
+let settingsLinksBound = false;
 
 export function settingsUrl() {
-  return `https://profile.intra.42.fr/users/${myLogin() ?? 'me'}/edit${HASH}`;
+  return `${PROFILE_ORIGIN}/users/${myLogin() ?? 'me'}/edit${HASH}`;
+}
+
+/** Opens the single-page Settings window on the given tab ('ir' by default, or an Intra tab key like 'general', 'gitlab_users'). */
+export function openSettings(initialTab = 'ir') {
+  const login = myLogin() ?? 'me';
+  const startTab = (initialTab || 'ir').replace(/^\/+|\/+$/g, '') || 'ir';
+  const startHash = startTab === 'ir' ? '#settings' : `#settings/${startTab}`;
+  const startUrl = startTab === 'ir' ? settingsUrl() : `${PROFILE_ORIGIN}${pathFromTabKey(startTab, login)}`;
+  let onModeChange: (() => void) | undefined;
+
+  openPanel({
+    url: startUrl,
+    title: 'Settings',
+    icon: GEAR_ICON,
+    hash: startHash,
+    className: 'ir-settings-win',
+    onClose: () => {
+      if (onModeChange) {
+        window.removeEventListener(STYLE_EVENT, onModeChange);
+        onModeChange = undefined;
+      }
+    },
+    render: (body, controls) => {
+      body.classList.add('ir-settings-body');
+      setHTML(
+        body,
+        `<div class="ir-settings-shell">
+          <nav class="ir-settings-nav" aria-label="Settings sections"></nav>
+          <div class="ir-settings-main">
+            <div class="ir-settings-pane ir-settings-ir"></div>
+            <div class="ir-settings-pane ir-settings-intra-host" hidden></div>
+          </div>
+        </div>`,
+      );
+
+      const shell = body.querySelector<HTMLElement>('.ir-settings-shell')!;
+      const nav = body.querySelector<HTMLElement>('.ir-settings-nav')!;
+      const irPane = body.querySelector<HTMLElement>('.ir-settings-ir')!;
+      const intraPane = body.querySelector<HTMLElement>('.ir-settings-intra-host')!;
+      renderIrSettings(irPane);
+
+      let tabs: IntraTab[] = fallbackIntraTabs(login);
+      let activeTab = startTab;
+      const isNative = () => getSettingsStyle() === 'native';
+
+      const syncNav = () => {
+        for (const btn of nav.querySelectorAll<HTMLButtonElement>('.ir-settings-tab')) {
+          const isActive = btn.dataset.tab === activeTab;
+          if (isActive) btn.setAttribute('aria-current', 'page');
+          else btn.removeAttribute('aria-current');
+        }
+        for (const li of nav.querySelectorAll<HTMLLIElement>('li[role="presentation"]')) {
+          const a = li.querySelector<HTMLAnchorElement>('a[data-tab]');
+          li.classList.toggle('active', !!a && a.dataset.tab === activeTab);
+        }
+      };
+
+      const renderNav = () => {
+        shell.classList.toggle('ir-settings-native', isNative());
+        nav.replaceChildren();
+        if (isNative()) {
+          const ul = document.createElement('ul');
+          ul.className = 'nav nav-pills nav-stacked';
+          const heading = document.createElement('li');
+          heading.className = 'nav-header';
+          heading.textContent = 'SETTINGS';
+          const divider = document.createElement('li');
+          divider.className = 'divider';
+          divider.setAttribute('role', 'separator');
+          ul.append(heading, divider);
+
+          const irLi = document.createElement('li');
+          irLi.setAttribute('role', 'presentation');
+          setHTML(
+            irLi,
+            `<a href="${HASH}" data-tab="ir"><span class="ir-setting-pill" aria-hidden="true">${IR_MARK}</span> Intra Reimagined </a>`,
+          );
+          ul.append(irLi);
+
+          for (const t of tabs) {
+            const li = document.createElement('li');
+            li.setAttribute('role', 'presentation');
+            const a = document.createElement('a');
+            a.href = t.external ? t.path : `${PROFILE_ORIGIN}${t.path}`;
+            if (t.external) {
+              a.target = '_blank';
+              a.rel = 'noopener noreferrer';
+            } else {
+              a.dataset.tab = t.key;
+            }
+            if (t.icon) {
+              const ic = document.createElement('span');
+              ic.className = t.icon;
+              ic.setAttribute('aria-hidden', 'true');
+              a.append(ic, ' ');
+            }
+            a.append(t.label);
+            li.append(a);
+            ul.append(li);
+          }
+          nav.append(ul);
+          syncNav();
+          return;
+        }
+
+        setHTML(
+          nav,
+          `<div class="ir-settings-group">
+            <p class="ir-settings-group-label">Extension</p>
+            <button type="button" class="ir-settings-tab" data-tab="ir">
+              <span class="ir-settings-tab-mark">${IR_MARK}</span>
+              <span>Intra Reimagined</span>
+            </button>
+          </div>
+          <div class="ir-settings-group">
+            <p class="ir-settings-group-label">42 Intra</p>
+            <div class="ir-settings-intra-tabs"></div>
+          </div>`,
+        );
+        const intraTabsWrap = nav.querySelector<HTMLElement>('.ir-settings-intra-tabs')!;
+        for (const t of tabs) {
+          const item = t.external ? document.createElement('a') : document.createElement('button');
+          item.className = t.external ? 'ir-settings-tab external' : 'ir-settings-tab';
+          if (item instanceof HTMLAnchorElement) {
+            item.href = t.path;
+            item.target = '_blank';
+            item.rel = 'noopener noreferrer';
+          } else {
+            item.type = 'button';
+            item.dataset.tab = t.key;
+          }
+          if (t.icon) {
+            const ic = document.createElement('span');
+            ic.className = t.icon;
+            ic.setAttribute('aria-hidden', 'true');
+            item.append(ic);
+          }
+          const lbl = document.createElement('span');
+          lbl.textContent = t.label;
+          item.append(lbl);
+          if (t.external) {
+            const ext = document.createElement('span');
+            ext.className = 'ir-settings-ext';
+            ext.textContent = '↗';
+            ext.setAttribute('aria-hidden', 'true');
+            item.append(ext);
+          }
+          intraTabsWrap.append(item);
+        }
+        syncNav();
+      };
+
+      const renderIntraTabs = (list: IntraTab[]) => {
+        tabs = list;
+        renderNav();
+      };
+
+      const intra = createIntraSettings(intraPane, {
+        login,
+        isNative,
+        onTabs: renderIntraTabs,
+        onLocation: (path, url) => {
+          if (activeTab === 'ir') return;
+          controls.setUrl(url);
+          const key = tabKeyFromPath(new URL(url).pathname);
+          if (tabs.some((t) => t.key === key)) {
+            activeTab = key;
+            syncNav();
+          }
+          controls.setHash(`#settings/${path.replace(/^\/+|\/+$/g, '') === tabKeyFromPath(`/users/${login}/edit`) ? 'general' : tabKeyFromPath(new URL(url).pathname)}`);
+        },
+      });
+
+      const activate = (tabKey: string) => {
+        const key = (tabKey || 'ir').replace(/^\/+|\/+$/g, '') || 'ir';
+        activeTab = key;
+        const isIr = key === 'ir';
+        irPane.hidden = !isIr;
+        intraPane.hidden = isIr;
+        syncNav();
+        if (isIr) {
+          controls.setUrl(settingsUrl());
+          controls.setHash('#settings');
+          return;
+        }
+        const match = tabs.find((t) => t.key === key);
+        const path = match ? match.path : pathFromTabKey(key, login);
+        controls.setUrl(`${PROFILE_ORIGIN}${path}`);
+        controls.setHash(`#settings/${key}`);
+        void intra.show(path, { resetStack: true });
+      };
+
+      nav.addEventListener('click', (e) => {
+        const target = e.target as Element;
+        const btn = target.closest<HTMLButtonElement>('.ir-settings-tab');
+        if (btn?.dataset.tab) {
+          activate(btn.dataset.tab);
+          return;
+        }
+        const link = target.closest<HTMLAnchorElement>('a[data-tab]');
+        if (link?.dataset.tab) {
+          e.preventDefault();
+          activate(link.dataset.tab);
+        }
+      });
+
+      onModeChange = () => {
+        if (!shell.isConnected) return;
+        renderNav();
+        if (activeTab !== 'ir') intra.rerender();
+      };
+      window.addEventListener(STYLE_EVENT, onModeChange);
+
+      renderIntraTabs(tabs);
+      activate(startTab);
+      void intra.discover();
+    },
+  });
+}
+
+/** Intercepts a link to any Intra settings page and opens it inside the Settings window instead. */
+export function openSettingsLink(href: string): boolean {
+  let u: URL;
+  try {
+    u = new URL(href, location.href);
+  } catch {
+    return false;
+  }
+  if (u.origin !== PROFILE_ORIGIN || !isIntraSettingsPath(u.pathname)) return false;
+  if (onSettingsPage()) return false;
+  openSettings(u.hash === HASH ? 'ir' : tabKeyFromPath(u.pathname));
+  return true;
 }
 
 export function addSettingsButton() {
@@ -54,14 +330,46 @@ export function addSettingsButton() {
     </a>`);
   list.appendChild(li);
 
+  li.querySelector('a')!.addEventListener('click', (e) => {
+    if (active || e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+    e.preventDefault();
+    openSettings('ir');
+  });
+
   // On settings pages the gear is the current section, not Profile.
   if (active) {
     for (const a of list.querySelectorAll(`a.active`)) {
       if (!a.closest(`#${BUTTON_ID}`)) a.classList.replace('active', 'inactive');
     }
+    if (onEditPage()) addSettingsSection();
+    return;
   }
 
-  if (onEditPage()) addSettingsSection();
+  bindPopupHash(/^#settings(?:\/(.+))?$/i, (m) => {
+    let tab = 'ir';
+    if (m[1]) {
+      try {
+        tab = decodeURIComponent(m[1]);
+      } catch {
+        tab = m[1];
+      }
+    }
+    openSettings(tab);
+  });
+
+  if (!settingsLinksBound) {
+    settingsLinksBound = true;
+    document.addEventListener(
+      'click',
+      (e) => {
+        const a = (e.target as Element).closest?.<HTMLAnchorElement>('a[href]');
+        if (!a || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+        if (!a.closest('.ir-account, .main-navbar-user-nav') && !a.matches('.link[href*="/edit"]')) return;
+        if (openSettingsLink(a.href)) e.preventDefault();
+      },
+      true,
+    );
+  }
 }
 
 /** Theme pickers (mode, then accent): applied right away, in every open intra tab. */
@@ -139,6 +447,42 @@ function addCheck(section: HTMLElement, checked: boolean, label: string, help: s
       err.hidden = false;
     }
   });
+}
+
+/** Lets the user switch between Intra's native look and the Reimagined look inside the Settings window. */
+function addSettingsStylePicker(section: HTMLElement) {
+  const row = document.createElement('div');
+  row.className = 'col-sm-12 ir-setting-row ir-settings-style-row';
+  const options: { id: SettingsUiMode; name: string }[] = [
+    { id: 'native', name: 'Intra (Default)' },
+    { id: 'old', name: 'Reimagined' },
+  ];
+  setHTML(
+    row,
+    `<p class="ir-setting-label">Settings window style</p>
+     <div class="ir-themes" role="radiogroup" aria-label="Settings window style">
+       ${options
+         .map(
+           (o) =>
+             `<button type="button" class="ir-theme ir-style-opt" role="radio" data-style="${o.id}" aria-checked="${o.id === getSettingsStyle()}">${o.name}</button>`,
+         )
+         .join('')}
+     </div>
+     <p class="ir-setting-help ir-style-help">Choose whether Intra’s own settings tabs inside this window keep Intra’s native look or use the Reimagined style.</p>`,
+  );
+  section.append(row);
+
+  const cards = [...row.querySelectorAll<HTMLButtonElement>('.ir-style-opt')];
+  const sync = () => {
+    const cur = getSettingsStyle();
+    for (const c of cards) c.setAttribute('aria-checked', String(c.dataset.style === cur));
+  };
+  for (const card of cards) {
+    card.addEventListener('click', () => {
+      setSettingsStyle(card.dataset.style === 'old' ? 'old' : 'native');
+    });
+  }
+  window.addEventListener(STYLE_EVENT, sync);
 }
 
 /** The setting that lives in this browser. */
@@ -247,6 +591,31 @@ const GITHUB_ICON = `<svg viewBox="0 0 16 16" aria-hidden="true"><path fill="cur
 
 const CHANGELOG_ICON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3.5 2"/></svg>`;
 
+/** Renders the Intra Reimagined settings content (shared by the Settings window and the native edit page). */
+function renderIrSettings(section: HTMLElement) {
+  setHTML(section, `
+    <div class="col-sm-12">
+      <div class="ir-setting-title">
+        <span class="ir-setting-logo">${IR_MARK}</span>
+        <div>
+          <h4 class="font-weight-bold text-uppercase">Intra Reimagined</h4>
+          <p class="ir-setting-meta">${VERSION ? `<span class="ir-setting-version">v${VERSION}</span>` : ''}<span class="ir-setting-links"><span class="ir-setting-sep">·</span><a href="${REPO}" target="_blank" rel="noopener">${GITHUB_ICON}GitHub</a><span class="ir-setting-sep">·</span><a href="${REPO}/blob/master/LICENSE" target="_blank" rel="noopener">MIT License</a>${LEGAL}</span></p>
+        </div>
+        <button type="button" class="ir-setting-changelog">${CHANGELOG_ICON}Changelog</button>
+      </div>
+    </div>`);
+  section.querySelector('.ir-setting-changelog')!.addEventListener('click', () => void showChangelog());
+  addThemePicker(section);
+  // Contributors go last, after the toggles (some wait for the server).
+  addOffToggle(section);
+  void addChatToggle(section)
+    .then(() => addAccountToggles(section))
+    .finally(() => {
+      addSettingsStylePicker(section);
+      void addContributors(section);
+    });
+}
+
 /** Adds our entry to the edit page's "SETTINGS" side menu and its content pane. */
 function addSettingsSection() {
   const pills = document.querySelector('.page-content .nav-pills.nav-stacked');
@@ -265,23 +634,8 @@ function addSettingsSection() {
   section.id = SECTION_ID;
   section.className = 'container-inner-item';
   section.hidden = true;
-  setHTML(section, `
-    <div class="col-sm-12">
-      <div class="ir-setting-title">
-        <span class="ir-setting-logo">${IR_MARK}</span>
-        <div>
-          <h4 class="font-weight-bold text-uppercase">Intra Reimagined</h4>
-          <p class="ir-setting-meta">${VERSION ? `<span class="ir-setting-version">v${VERSION}</span>` : ''}<span class="ir-setting-links"><span class="ir-setting-sep">·</span><a href="${REPO}" target="_blank" rel="noopener">${GITHUB_ICON}GitHub</a><span class="ir-setting-sep">·</span><a href="${REPO}/blob/master/LICENSE" target="_blank" rel="noopener">MIT License</a>${LEGAL}</span></p>
-        </div>
-        <button type="button" class="ir-setting-changelog">${CHANGELOG_ICON}Changelog</button>
-      </div>
-    </div>`);
   pane.appendChild(section);
-  section.querySelector('.ir-setting-changelog')!.addEventListener('click', () => void showChangelog());
-  addThemePicker(section);
-  // Contributors go last, after the toggles (some wait for the server).
-  addOffToggle(section);
-  void addChatToggle(section).then(() => addAccountToggles(section)).finally(() => addContributors(section));
+  renderIrSettings(section);
 
   const show = (ours: boolean) => {
     for (const child of pane.children) {
